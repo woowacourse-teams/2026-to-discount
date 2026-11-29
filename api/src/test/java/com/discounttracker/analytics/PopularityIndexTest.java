@@ -61,7 +61,7 @@ class PopularityIndexTest {
     void liveCountsSkipClicksOnOffersNoLongerShown(@TempDir Path dir) throws Exception {
         Path log = dir.resolve("events.jsonl");
         String b6 = "{\"ts\":\"2026-10-14T12:00:00+09:00\",\"event\":\"offer_link_click\",\"visitorId\":\"%s\","
-                + "\"props\":{\"brand\":\"교촌치킨\",\"platform\":\"%s\",\"amount\":%d}}";
+                + "\"props\":{\"brand\":\"교촌치킨\",\"platform\":\"%s\",\"amount\":\"%d\"}}";   // 원장은 글자로 적는다
         Files.writeString(log, String.join("\n",
                 String.format(b6, "v1", "baemin", 6000),
                 String.format(b6, "v2", "baemin", 6000),

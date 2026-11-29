@@ -69,7 +69,7 @@ public class PopularityIndex {
         this.eventLog = eventLog;
         this.mapper = mapper;
         this.clock = clock;
-        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.path(), "popularity", 3) : null;  // 2: 사람 키를 ipHash로(2026-11-26), 3: 오퍼 열쇠(2026-11-29)
+        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.path(), "popularity", 4) : null;  // 2: 사람 키를 ipHash로(2026-11-26), 3: 오퍼 열쇠, 4: 글자 금액(2026-11-29)
     }
 
     /** 브랜드 대표명 → 이번 주(7일) 누른 사람 수. 없으면 0. */
@@ -253,9 +253,10 @@ public class PopularityIndex {
         if (clicks.size() >= MAX_CLICKS) clicks.pollFirst();
         JsonNode props = n.path("props");
         String platform = props.path("platform").asString(null);
-        JsonNode amount = props.path("amount");
-        String offer = "offer_link_click".equals(event) && platform != null && amount.isNumber()
-                ? offerKey(platform, amount.asInt()) : ANY;
+        // 서버가 속성 값을 글자로 바꿔 적는다("amount":"6000"). 숫자로 읽히는 것만 오퍼 열쇠로 쓴다.
+        String amount = props.path("amount").asString("");
+        String offer = "offer_link_click".equals(event) && platform != null && amount.matches("\\d+")
+                ? offerKey(platform, Integer.valueOf(amount)) : ANY;
         clicks.add(new Click(at, brand, person, offer));
     }
 
