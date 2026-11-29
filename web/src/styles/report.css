@@ -100,6 +100,7 @@
 .my-reports { margin-top: .6rem; }
 .my-reports__title { margin: 0 0 .3rem; font-size: .85rem; font-weight: 700; }
 .my-reports__list { list-style: none; margin: 0; padding: 0; }
-.my-reports__row { display: flex; justify-content: space-between; gap: .6rem; padding: .4rem 0; border-top: 1px solid var(--border, rgba(0,0,0,.08)); font-size: .82rem; }
+.my-reports__row { display: flex; justify-content: space-between; gap: .6rem; padding: .4rem 0; border-top: 1px solid var(--border, rgba(0,0,0,.08)); font-size: .82rem; flex-wrap: wrap; }
+.my-reports__reply { flex-basis: 100%; margin: .2rem 0 0; padding: .35rem .5rem; border-radius: 6px; background: var(--surface-2, rgba(0,0,0,.04)); white-space: pre-wrap; overflow-wrap: anywhere; }
 .my-reports__what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .my-reports__status { flex: none; font-weight: 600; }
