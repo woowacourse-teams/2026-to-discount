@@ -73,6 +73,31 @@ class ReportAdminControllerTest {
     }
 
     @Test
+    void replyShowsInMineAndSurvivesStatusOnlyChanges() throws Exception {
+        String reply = "타겟쿠폰이었네요ㅠ 조치했습니다 <b>제보</b> 감사합니다!!";
+        mvc.perform(setStatus(PATH + "/" + id, JSON.writeValueAsString(java.util.Map.of("status", "applied", "reply", reply))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reply").value(reply));
+        mvc.perform(mine()).andExpect(jsonPath("$.reports[0].reply").value(reply));
+        mvc.perform(setStatus(PATH + "/" + id, "{\"status\":\"reviewing\"}"))
+                .andExpect(jsonPath("$.reply").value(reply));
+        // 새 원장으로 다시 읽어도(재시작) 남고, 빈 문자열은 지운다.
+        ReportLedger fresh = new ReportLedger(JSON, tmp.resolve("reports.jsonl"));
+        assertEquals(reply, fresh.recent(50).stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow().reply());
+        mvc.perform(setStatus(PATH + "/" + id, "{\"status\":\"applied\",\"reply\":\"\"}"))
+                .andExpect(jsonPath("$.reply").doesNotExist());
+        mvc.perform(mine()).andExpect(jsonPath("$.reports[0].reply").isEmpty());
+    }
+
+    @Test
+    void rejectsBadReply() throws Exception {
+        mvc.perform(setStatus(PATH + "/" + id, "{\"status\":\"applied\",\"reply\":3}")).andExpect(status().isBadRequest());
+        String tooLong = "가".repeat(ReportLedger.MAX_REPLY + 1);
+        mvc.perform(setStatus(PATH + "/" + id, "{\"status\":\"applied\",\"reply\":\"" + tooLong + "\"}"))
+                .andExpect(status().isBadRequest());
+        assertEquals(0, statusLines());
+    }
+
+    @Test
     void requiresAuth() throws Exception {
         String b = "{\"status\":\"applied\"}";
         mvc.perform(get(PATH)).andExpect(status().isForbidden());
@@ -106,7 +131,7 @@ class ReportAdminControllerTest {
         assertEquals(3, rows.size()); // visitorId "-" 행도 나온다
         Set<String> keys = new TreeSet<>();
         rows.get(0).propertyNames().forEach(keys::add);
-        assertEquals(new TreeSet<>(Set.of("id", "at", "type", "platform", "brand", "text", "status")), keys);
+        assertEquals(new TreeSet<>(Set.of("id", "at", "type", "platform", "brand", "text", "status", "reply")), keys);
         assertFalse(out.contains("visitorId") || out.contains("client"));
     }
 }

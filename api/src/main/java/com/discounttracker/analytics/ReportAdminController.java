@@ -57,12 +57,17 @@ public class ReportAdminController {
         OpsAuth.require(request);
         String by = OpsAuth.user(request);
         JsonNode s = body == null ? null : body.get("status");
+        // reply는 선택: 없거나 null이면 앞선 답변을 두고, 빈 문자열이면 지운다.
+        JsonNode r = body == null ? null : body.get("reply");
+        boolean replyOk = r == null || r.isNull()
+                || (r.isString() && r.asString().strip().length() <= ReportLedger.MAX_REPLY);
         if (!REPORT_ID.matcher(id).matches() || s == null || !s.isString()
-                || !ReportLedger.STATUSES.contains(s.asString())) {
+                || !ReportLedger.STATUSES.contains(s.asString()) || !replyOk) {
             return ResponseEntity.badRequest().body(Map.of("ok", false));
         }
+        String reply = r == null || r.isNull() ? null : r.asString().strip();
         try {
-            Optional<ReportLedger.Entry> done = ledger.setStatus(id, s.asString(), by);
+            Optional<ReportLedger.Entry> done = ledger.setStatus(id, s.asString(), by, reply);
             if (done.isEmpty()) return ResponseEntity.status(404).body(Map.of("ok", false));
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ReportController.adminRow(done.get()));
         } catch (IOException e) {

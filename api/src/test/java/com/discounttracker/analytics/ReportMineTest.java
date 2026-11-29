@@ -103,7 +103,7 @@ class ReportMineTest {
         JsonNode row = JSON.readTree(out).get("reports").get(0);
         Set<String> keys = new TreeSet<>();
         row.propertyNames().forEach(keys::add);
-        assertEquals(new TreeSet<>(Set.of("id", "at", "type", "brand", "status")), keys);
+        assertEquals(new TreeSet<>(Set.of("id", "at", "type", "brand", "status", "reply")), keys);
         for (String s : new String[]{"010-1234-5678", "secret", "visitorId", "client", "platform"}) {
             assertFalse(out.contains(s), s);
         }
