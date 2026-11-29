@@ -90,6 +90,7 @@ public class ReportController {
         m.put("type", type(e));
         m.put("brand", dashToNull(e.text("brand")));
         m.put("status", e.status());
+        m.put("reply", e.reply());
         return m;
     }
 
@@ -103,6 +104,7 @@ public class ReportController {
         m.put("brand", dashToNull(e.text("brand")));
         m.put("text", e.text("text"));
         m.put("status", e.status());
+        m.put("reply", e.reply());
         return m;
     }
 

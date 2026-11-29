@@ -42,9 +42,11 @@ public class ReportLedger {
 
     // 웹 report.test.js가 이 줄을 정규식으로 읽어 키를 맞댄다. 한 줄로 둔다.
     static final List<String> STATUSES = List.of("received", "reviewing", "applied", "declined");
+    /** 운영자 답변 상한. 사용자에게 보이는 글이라 그대로 저장하고 이스케이프는 웹이 한다. */
+    static final int MAX_REPLY = 300;
 
-    /** {@code rawAt}은 저장 문자열 그대로(응답에 싣는다). {@code at}은 못 읽으면 null. */
-    record Entry(String id, Instant at, String rawAt, JsonNode row, String status) {
+    /** {@code rawAt}은 저장 문자열 그대로(응답에 싣는다). {@code at}은 못 읽으면 null. {@code reply}는 답변이 없으면 null. */
+    record Entry(String id, Instant at, String rawAt, JsonNode row, String status, String reply) {
         String text(String key) {
             JsonNode n = row.get(key);
             return n == null || !n.isString() ? null : n.asString();
@@ -58,6 +60,7 @@ public class ReportLedger {
     // 읽은 자리와 쌓은 행. load()와 setStatus()가 this로 잠근다.
     private final List<Entry> rows = new ArrayList<>(); // status는 비워 두고 load()에서 붙인다
     private final Map<String, String> statuses = new HashMap<>();
+    private final Map<String, String> replies = new HashMap<>();
     private long reportOffset;
     private long statusOffset;
     private int reportLines;
@@ -102,8 +105,15 @@ public class ReportLedger {
         return load(limit, e -> true);
     }
 
-    /** 그 번호의 제보가 없으면 비어 있고 아무것도 쓰지 않는다. */
     synchronized Optional<Entry> setStatus(String id, String status, String by) throws IOException {
+        return setStatus(id, status, by, null);
+    }
+
+    /**
+     * 그 번호의 제보가 없으면 비어 있고 아무것도 쓰지 않는다.
+     * {@code reply}가 null이면 행에 싣지 않아 앞선 답변이 남고, 빈 문자열이면 답변을 지운다.
+     */
+    synchronized Optional<Entry> setStatus(String id, String status, String by, String reply) throws IOException {
         Optional<Entry> found = load(Integer.MAX_VALUE, e -> e.id().equals(id)).stream().findFirst();
         if (found.isEmpty()) return Optional.empty();
         Map<String, Object> row = new LinkedHashMap<>();
@@ -111,9 +121,11 @@ public class ReportLedger {
         row.put("id", id);
         row.put("status", status);
         row.put("by", by);
+        if (reply != null) row.put("reply", reply);
         write(statusPath, mapper.writeValueAsString(row));
         Entry e = found.get();
-        return Optional.of(new Entry(e.id(), e.at(), e.rawAt(), e.row(), status));
+        String nextReply = reply == null ? e.reply() : blankToNull(reply);
+        return Optional.of(new Entry(e.id(), e.at(), e.rawAt(), e.row(), status, nextReply));
     }
 
     private void write(Path path, String line) throws IOException {
@@ -137,7 +149,8 @@ public class ReportLedger {
         refresh();
         List<Entry> out = new ArrayList<>();
         for (Entry r : rows) {
-            Entry e = new Entry(r.id(), r.at(), r.rawAt(), r.row(), statuses.getOrDefault(r.id(), "received"));
+            Entry e = new Entry(r.id(), r.at(), r.rawAt(), r.row(), statuses.getOrDefault(r.id(), "received"),
+                    replies.get(r.id()));
             if (keep.test(e)) out.add(e);
         }
         // 추가 전용이라 뒤가 최신: 뒤집은 뒤 안정 정렬하면 같은 시각은 뒤쪽이 앞.
@@ -175,6 +188,7 @@ public class ReportLedger {
 
     private void clearStatuses() {
         statuses.clear();
+        replies.clear();
         statusOffset = 0;
         statusLines = 0;
     }
@@ -187,7 +201,7 @@ public class ReportLedger {
         if (row == null) return;
         JsonNode at = row.get("at");
         String rawAt = at != null && at.isString() ? at.asString() : null;
-        rows.add(new Entry(idOf(line), instant(rawAt), rawAt, row, null));
+        rows.add(new Entry(idOf(line), instant(rawAt), rawAt, row, null, null));
     }
 
     private void addStatus(String line) {
@@ -197,7 +211,19 @@ public class ReportLedger {
         JsonNode row = parse(line, statusLines, statusPath);
         if (row == null || !row.path("id").isString() || !row.path("status").isString()) return;
         String s = row.get("status").asString();
-        if (STATUSES.contains(s)) statuses.put(row.get("id").asString(), s); // 마지막 행이 이긴다
+        if (!STATUSES.contains(s)) return;
+        String id = row.get("id").asString();
+        statuses.put(id, s); // 마지막 행이 이긴다
+        // reply가 없는 옛 행과 상태만 바꾼 행은 앞선 답변을 그대로 둔다.
+        JsonNode reply = row.get("reply");
+        if (reply == null || !reply.isString()) return;
+        String text = blankToNull(reply.asString());
+        if (text == null) replies.remove(id);
+        else replies.put(id, text);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     // 예전 readAllLines처럼 CRLF의 \r을 떼야 제보 번호(줄 해시)가 그대로다.
