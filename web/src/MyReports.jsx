@@ -13,6 +13,7 @@ export default function MyReports({ reports }) {
               {[REPORT_TYPES.find((t) => t.key === r.type)?.label, r.brand, reportDate(r.at)].filter(Boolean).join(' · ')}
             </span>
             <span className="my-reports__status">{REPORT_STATUSES.find((s) => s.key === r.status)?.label ?? ''}</span>
+            {typeof r.reply === 'string' && r.reply && <p className="my-reports__reply">{r.reply}</p>}
           </li>
         ))}
       </ul>
