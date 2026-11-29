@@ -69,7 +69,7 @@ public class PopularityIndex {
         this.eventLog = eventLog;
         this.mapper = mapper;
         this.clock = clock;
-        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.path(), "popularity", 2) : null;  // 2: 사람 키를 ipHash로(2026-11-26)
+        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.path(), "popularity", 3) : null;  // 2: 사람 키를 ipHash로(2026-11-26), 3: 오퍼 열쇠(2026-11-29)
     }
 
     /** 브랜드 대표명 → 이번 주(7일) 누른 사람 수. 없으면 0. */
@@ -104,8 +104,36 @@ public class PopularityIndex {
         return scores;
     }
 
-    /** 누름 한 건. 7일이 지나면 버린다. visitor는 사람 키(ipHash, 없으면 visitorId)다. */
-    private record Click(Instant at, String brand, String visitor) {
+    /**
+     * 지금 걸린 오퍼(앱|금액, {@link #offerKey})를 누른 사람만 센다. 내려간 오퍼나 금액이 바뀐 오퍼의 누름은 빠진다
+     * (2026-11-29 사용자: 교촌치킨 배민 6천원을 보고 누른 것이지 4천원을 보고 누른 게 아니다). 금액 없는 누름(배너)은 센다.
+     * 순서: 이번 주, 오늘, 그 전 24시간, 직전 갱신의 오늘.
+     */
+    public int[] liveCounts(String brand, Set<String> live) {
+        refreshIfStale();
+        Map<String, Map<String, Set<String>>>[] maps = byOffer;
+        int[] out = new int[maps.length];
+        for (int i = 0; i < maps.length; i++) {
+            Set<String> who = new HashSet<>();
+            maps[i].getOrDefault(brand, Map.of()).forEach((key, people) -> {
+                if (key.equals(ANY) || live.contains(key)) who.addAll(people);
+            });
+            out[i] = who.size();
+        }
+        return out;
+    }
+
+    /** 오퍼 하나의 열쇠. 누름의 platform·amount와 오퍼의 앱·금액이 같은 꼴이어야 한다. */
+    public static String offerKey(String platform, Integer amount) {
+        return platform + "|" + amount;
+    }
+
+    private static final String ANY = "*";
+    @SuppressWarnings("unchecked")
+    private volatile Map<String, Map<String, Set<String>>>[] byOffer = new Map[]{Map.of(), Map.of(), Map.of(), Map.of()};
+
+    /** 누름 한 건. 7일이 지나면 버린다. visitor는 사람 키(ipHash, 없으면 visitorId)다. offer는 {@link #offerKey}, 모르면 ANY. */
+    private record Click(Instant at, String brand, String visitor, String offer) {
     }
 
     private final java.util.ArrayDeque<Click> clicks = new java.util.ArrayDeque<>();
@@ -139,17 +167,28 @@ public class PopularityIndex {
         Map<String, Set<String>> week = new HashMap<>();
         Map<String, Set<String>> day = new HashMap<>();
         Map<String, Set<String>> prev = new HashMap<>();
+        Map<String, Map<String, Set<String>>> weekO = new HashMap<>(), dayO = new HashMap<>(), prevO = new HashMap<>();
         for (Click c : clicks) {
             week.computeIfAbsent(c.brand(), k -> new HashSet<>()).add(c.visitor());
-            if (!c.at().isBefore(daySince)) day.computeIfAbsent(c.brand(), k -> new HashSet<>()).add(c.visitor());
-            else if (!c.at().isBefore(prevSince)) prev.computeIfAbsent(c.brand(), k -> new HashSet<>()).add(c.visitor());
+            put(weekO, c);
+            if (!c.at().isBefore(daySince)) {
+                day.computeIfAbsent(c.brand(), k -> new HashSet<>()).add(c.visitor());
+                put(dayO, c);
+            } else if (!c.at().isBefore(prevSince)) {
+                prev.computeIfAbsent(c.brand(), k -> new HashSet<>()).add(c.visitor());
+                put(prevO, c);
+            }
         }
         Map<String, Integer> before = today;
+        Map<String, Map<String, Set<String>>> beforeO = byOffer[1];
         boolean first = computedAt.equals(Instant.EPOCH);
         scores = counts(week);
         today = counts(day);
         yesterday = counts(prev);
         previous = first ? today : before;
+        @SuppressWarnings("unchecked")
+        Map<String, Map<String, Set<String>>>[] next = new Map[]{weekO, dayO, prevO, first ? dayO : beforeO};
+        byOffer = next;
         computedAt = clock.instant();
     }
 
@@ -168,7 +207,8 @@ public class PopularityIndex {
         try {
             java.util.List<Click> loaded = new java.util.ArrayList<>();
             for (JsonNode c : n.path("state").path("clicks")) {
-                loaded.add(new Click(Instant.parse(c.get(0).asString()), c.get(1).asString(), c.get(2).asString()));
+                loaded.add(new Click(Instant.parse(c.get(0).asString()), c.get(1).asString(), c.get(2).asString(),
+                        c.size() > 3 ? c.get(3).asString() : ANY));
             }
             clicks.addAll(loaded);
             offset = n.path("offset").asLong();
@@ -183,7 +223,7 @@ public class PopularityIndex {
     private JsonNode state() {
         tools.jackson.databind.node.ObjectNode st = EventLogSnapshot.MAPPER.createObjectNode();
         tools.jackson.databind.node.ArrayNode arr = st.putArray("clicks");
-        for (Click c : clicks) arr.addArray().add(c.at().toString()).add(c.brand()).add(c.visitor());
+        for (Click c : clicks) arr.addArray().add(c.at().toString()).add(c.brand()).add(c.visitor()).add(c.offer());
         return st;
     }
 
@@ -211,7 +251,12 @@ public class PopularityIndex {
         Instant at = parse(n.path("ts").asString(null));
         if (at == null || at.isBefore(clock.instant().minus(WEEK))) return;
         if (clicks.size() >= MAX_CLICKS) clicks.pollFirst();
-        clicks.add(new Click(at, brand, person));
+        JsonNode props = n.path("props");
+        String platform = props.path("platform").asString(null);
+        JsonNode amount = props.path("amount");
+        String offer = "offer_link_click".equals(event) && platform != null && amount.isNumber()
+                ? offerKey(platform, amount.asInt()) : ANY;
+        clicks.add(new Click(at, brand, person, offer));
     }
 
     private boolean stale() {
@@ -226,6 +271,10 @@ public class PopularityIndex {
                 if (stale()) reload();
             }
         }
+    }
+
+    private static void put(Map<String, Map<String, Set<String>>> m, Click c) {
+        m.computeIfAbsent(c.brand(), k -> new HashMap<>()).computeIfAbsent(c.offer(), k -> new HashSet<>()).add(c.visitor());
     }
 
     private static Map<String, Integer> counts(Map<String, Set<String>> people) {

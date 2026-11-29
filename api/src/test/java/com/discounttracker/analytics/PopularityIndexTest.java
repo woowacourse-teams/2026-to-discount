@@ -56,6 +56,27 @@ class PopularityIndexTest {
         assertEquals(0, idx.scoreOf("없는브랜드"));
     }
 
+    /** 내려간 오퍼(앱|금액)를 누른 사람은 인기에서 빠진다. 배너 누름은 금액이 없어 센다(2026-11-29 교촌치킨 배민 6천원). */
+    @Test
+    void liveCountsSkipClicksOnOffersNoLongerShown(@TempDir Path dir) throws Exception {
+        Path log = dir.resolve("events.jsonl");
+        String b6 = "{\"ts\":\"2026-10-14T12:00:00+09:00\",\"event\":\"offer_link_click\",\"visitorId\":\"%s\","
+                + "\"props\":{\"brand\":\"교촌치킨\",\"platform\":\"%s\",\"amount\":%d}}";
+        Files.writeString(log, String.join("\n",
+                String.format(b6, "v1", "baemin", 6000),
+                String.format(b6, "v2", "baemin", 6000),
+                String.format(b6, "v3", "coupangeats", 6000),
+                ev("2026-10-14T12:03:00+09:00", "banner_click", "v4", "교촌치킨", ""),
+                ""), StandardCharsets.UTF_8);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-14T06:00:00Z"), ZoneId.of("Asia/Seoul"));
+        PopularityIndex idx = new PopularityIndex(new EventLog(log.toString(), new ObjectMapper()), new ObjectMapper(), clock);
+
+        assertEquals(4, idx.todayOf("교촌치킨"));
+        int[] live = idx.liveCounts("교촌치킨", java.util.Set.of(PopularityIndex.offerKey("coupangeats", 6000)));
+        assertEquals(2, live[0]);   // v3, 배너 v4
+        assertEquals(2, live[1]);
+    }
+
     /** 다시 셀 때 새로 붙은 누름만 더 읽는다. 7일이 지난 누름은 표에서 빠진다. */
     @Test
     void addsNewClicksAndDropsOldOnReload(@TempDir Path dir) throws Exception {
