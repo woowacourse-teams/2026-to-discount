@@ -280,7 +280,12 @@ public class BrandComparisonService {
         // 신규 여부는 이력이 판정한다(설계 2026-10-09). 금액 없는 오퍼는 모름(null).
         OfferHistory h = history.current();
         List<BrandComparison> result = new ArrayList<>();
-        byBrand.forEach((name, offersByPlatform) -> result.add(new BrandComparison(
+        byBrand.forEach((name, offersByPlatform) -> {
+            // 인기는 지금 걸린 오퍼를 누른 사람만 센다. 내려간 금액을 보고 누른 사람이 순위를 받치지 않게(2026-11-29).
+            Set<String> live = new HashSet<>();
+            offersByPlatform.values().forEach(o -> live.add(PopularityIndex.offerKey(o.platform(), o.amount())));
+            int[] pop = popularity == null ? new int[4] : popularity.liveCounts(name, live);
+            result.add(new BrandComparison(
                 brands.find(name),
                 maxConfirmed.get(name),
                 maxHeld.get(name),
@@ -288,10 +293,8 @@ public class BrandComparisonService {
                         .map(o -> o.amount() == null ? o
                                 : o.withIsNew(h.novelty(o.platform(), name, o.amount(), today).asBoolean()))
                         .toList()),
-                popularity == null ? 0 : popularity.scoreOf(name),
-                popularity == null ? 0 : popularity.todayOf(name),
-                popularity == null ? 0 : popularity.yesterdayOf(name),
-                popularity == null ? 0 : popularity.previousOf(name))));
+                pop[0], pop[1], pop[2], pop[3]));
+        });
 
         result.sort(BrandComparison.byBestDiscount());
         return result;
