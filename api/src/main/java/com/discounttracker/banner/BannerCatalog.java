@@ -161,8 +161,9 @@ public class BannerCatalog {
      * 순서에 기대지 않는다.
      */
     public List<Banner> active() {
-        if (!groupFold) return activeMembers();
-        List<Banner> members = activeMembers();
+        // offerOnly 배너는 오퍼(activeMembers -> BannerOffers)로만 선다. 배너 줄에서는 뺀다(2026-11-30 실험).
+        List<Banner> members = activeMembers().stream().filter(b -> !Boolean.TRUE.equals(b.offerOnly())).toList();
+        if (!groupFold) return members;
         java.util.Map<String, Integer> originalPriority = all.stream()
                 .collect(java.util.stream.Collectors.toMap(Banner::id, Banner::priority, (a, b) -> a));
         Comparator<Banner> byOriginalPriority = Comparator
@@ -461,6 +462,7 @@ public class BannerCatalog {
                 .platform(platform)
                 .minOrder(minOrder)
                 .cap(cap)
+                .offerOnly(flag(attrs.get("offerOnly")))
                 .color(text(attrs.get("color")))
                 .startsAt(startsAt)
                 .endsAt(endsAt)
