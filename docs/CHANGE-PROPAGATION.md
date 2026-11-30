@@ -105,7 +105,7 @@
 
 ## 3. 묶음 배너 (group)
 
-2026-11-14부터 서버 묶기는 꺼져 있다(`discount.banner-group-fold`, #386). 끈 동안 `active()`와 `activeMembers()`가 같은 목록이라 이 묶음의 '접는 쪽'이 쉰다. 켜면 아래가 다시 산다.
+2026-11-14부터 서버 묶기는 꺼져 있다(`discount.banner-group-fold`, #386). 끈 동안 `active()`와 `activeMembers()`가 같은 목록(`offerOnly` 배너만 `active()`에서 빠진다, 2026-11-30 실험)이라 이 묶음의 '접는 쪽'이 쉰다. 켜면 아래가 다시 산다.
 
 여러 브랜드를 한 장으로 그리되 브랜드마다 오퍼를 세운다.
 

@@ -61,6 +61,25 @@ class BannerCatalogTest {
     }
 
     @Test
+    void offerOnlyBannerStaysOutOfTheBannerRowButStandsAsAnOffer() {
+        // 2026-11-30 실험: 네이버페이 현장결제는 오퍼 카드로만 선다.
+        String yaml = """
+            banners:
+              - id: sulbing-npay-1
+                brand: 설빙
+                via: naverpay
+                url: https://x
+                amount: {percent: 50, kind: points}
+                offerOnly: true
+                startsAt: '2026-11-30T00:00:00'
+                endsAt: '2026-12-05T23:59:59'
+            """;
+        BannerCatalog catalog = catalogOn(yaml, "2026-11-30");
+        assertEquals(List.of(), catalog.active());
+        assertEquals(1, BannerOffers.of(catalog.activeMembers(), Clock.systemDefaultZone()).size());
+    }
+
+    @Test
     void aBannerCanCarrySeveralBrandsAndTheFirstIsTheRepresentative() {
         // 2026-09-15: 쿠팡이츠 60계·처갓집·반올림이 같은 8,000원이라 한 장으로
         // 띄우는데, brand 하나만 그리면 나머지 둘이 눈에 안 띈다.

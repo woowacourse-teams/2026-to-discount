@@ -51,6 +51,8 @@ public record Banner(
         Integer minOrder,
         // 1인 혜택 상한(원). 최소주문처럼 조건 칸이다(2026-11-26 사용자). 오퍼에는 구간 하나의 cap으로 실린다. 배너 응답에는 안 싣는다(배너 계약 그대로).
         @JsonIgnore Integer cap,
+        // 오퍼 카드로만 세우고 배너 줄(/api/banners)에는 안 띄운다(2026-11-30 실험, 네이버페이 현장결제). 응답에는 안 싣는다.
+        @JsonIgnore Boolean offerOnly,
         String color,
         java.time.LocalDateTime startsAt,
         java.time.LocalDateTime endsAt,
@@ -119,7 +121,7 @@ public record Banner(
     /** 이 배너에서 한 칸만 바꾼 사본. */
     public Builder toBuilder() {
         return new Builder(id, url).brand(brand).platform(platform).amount(amount)
-                .period(period).extra(extra).minOrder(minOrder).cap(cap).color(color)
+                .period(period).extra(extra).minOrder(minOrder).cap(cap).offerOnly(offerOnly).color(color)
                 .startsAt(startsAt).endsAt(endsAt).soldOut(soldOut).soldOutOn(soldOutOn)
                 .priority(priority).brands(brands).spec(spec)
                 .notify(notifyFlag).notifyImmediately(notifyImmediately).brandLabels(brandLabels)
@@ -138,6 +140,7 @@ public record Banner(
         private String extra;
         private Integer minOrder;
         private Integer cap;
+        private Boolean offerOnly;
         private String color;
         private java.time.LocalDateTime startsAt;
         private java.time.LocalDateTime endsAt;
@@ -169,6 +172,7 @@ public record Banner(
         public Builder extra(String v) { this.extra = v; return this; }
         public Builder minOrder(Integer v) { this.minOrder = v; return this; }
         public Builder cap(Integer v) { this.cap = v; return this; }
+        public Builder offerOnly(Boolean v) { this.offerOnly = v; return this; }
         public Builder color(String v) { this.color = v; return this; }
         public Builder startsAt(java.time.LocalDateTime v) { this.startsAt = v; return this; }
         public Builder endsAt(java.time.LocalDateTime v) { this.endsAt = v; return this; }
@@ -212,7 +216,7 @@ public record Banner(
                 throw new IllegalArgumentException("배너 " + id + ": endsAt(" + endsAt
                         + ")이 startsAt(" + startsAt + ")보다 앞이다");
             }
-            return new Banner(id, brand, platform, url, amount, period, extra, minOrder, cap, color,
+            return new Banner(id, brand, platform, url, amount, period, extra, minOrder, cap, offerOnly, color,
                     startsAt, endsAt, soldOut, soldOutOn, priority, brands, spec,
                     notify, notifyImmediately, brandLabels,
                     group, via, amountSpec, targeted, firstCome, untilSoldOut, members);
