@@ -118,7 +118,7 @@ python scripts/experiments.py --help                      # 나머지 명령
 | `filters_apply` | 시트에서 "적용" | `platforms`, `categories`, `sort` |
 | `filters_reset` | 초기화 버튼 | 없음 |
 | `home_click` | (2026-10-13 버튼째 뺐다. 그 전 기록에만 있다) 바의 홈 버튼 | 없음 |
-| `first_guide` | (2026-10-14 안내째 뺐다. 10-12 23:23 ~ 10-14 기록에만 있다. 안내 뒤 신규 첫 세션 전환이 직접 유입 29%→14%, 첫 단계에서 나간 106명 전환 0) 첫 방문 안내(FirstVisitGuide). 첫 세션 첫 화면에서 한 번 | `action`(view/prev/next/skip/back/done), `step`, `index`, `total`, `arm`. back은 폰의 뒤로 버튼으로 닫은 것 |
+| `first_guide` | (2026-10-14 안내째 뺐다. 10-12 23:23 ~ 10-14 기록에만 있다. 첫 단계에서 나간 106명 전환 0. 뺄 때 근거로 쓴 "직접 유입 전환 29%→14%"는 집계 방법이 남지 않아 어느 제외 규칙으로도 재현되지 않는다. 다시 센 값은 `docs/metrics/FIRST-GUIDE-20261016.md`) 첫 방문 안내(FirstVisitGuide). 첫 세션 첫 화면에서 한 번 | `action`(view/prev/next/skip/back/done), `step`, `index`, `total`, `arm`. back은 폰의 뒤로 버튼으로 닫은 것 |
 | `membership_toggle` | 멤버십 라벨 (아직 미구현 기능) | `platform`, `state:'soon'`, `from` |
 | `brand_search_submitted` | 비어 있지 않은 검색어를 엔터나 검색 버튼으로 확정 | `inputLength`, `resultCount`(목록 로드 전에는 생략), `submitMethod`(`enter`/`button`) |
 
