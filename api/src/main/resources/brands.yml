@@ -1618,3 +1618,9 @@ brands:
   후라토식당:
     searchAliases: [후라토식당, 후라토 식당, 후라토, furato]
     category: japanese
+
+  # --- 2026-12-01 수집이 찾은 미등록 브랜드(8단계 [suspect], 사용자 등록 지시) ---
+  동근이숯불두마리치킨:
+    searchAliases: [동근이치킨, 동근이 숯불치킨, 동근이숯불치킨, donggeuni, donggeuni chicken]
+    aliases: [동근이치킨, 동근이 치킨, 동근이 숯불치킨, 동근이숯불치킨]
+    category: chicken
