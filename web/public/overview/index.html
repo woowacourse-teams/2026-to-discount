@@ -416,20 +416,19 @@
       <div class="box stat rise" style="--i:3"><span class="num" data-count="29">29</span><span class="lbl">설문에 답한 사용자</span></div>
     </div>
     <div>
-    <div class="chart rise" role="img" aria-label="화면 개편 실험. 기존 화면 623명, 쿠폰 카드 화면 661명. 링크 클릭 22.5%에서 27.2%, 전환 25.2%에서 29.5%, 무동작 방문 41.3%에서 36.3%, 검색 4.7%에서 11.0%.">
+    <div class="chart rise" role="img" aria-label="화면 개편 실험, 원장 재집계. 링크 클릭률 기존 27.4%에서 쿠폰 카드 32.0%, 7일 재방문 28.2%에서 31.5%.">
       <h3>화면 개편 실험: 가장 큰 할인을 앞세운 카드</h3>
-      <p class="legend"><span><i style="background:var(--base)"></i>기존 화면 623명</span><span><i style="background:var(--sale)"></i>쿠폰 카드 화면 661명</span></p>
-      <div class="metric"><b>링크 클릭<small>+21%</small></b><span class="bar" title="기존 22.5%"><i style="--w:45%"></i>22.5%</span><span class="bar new" title="쿠폰 카드 27.2%"><i style="--w:54.4%"></i>27.2%</span></div>
-      <div class="metric"><b>전환<small>+17%</small></b><span class="bar" title="기존 25.2%"><i style="--w:50.4%"></i>25.2%</span><span class="bar new" title="쿠폰 카드 29.5%"><i style="--w:59%"></i>29.5%</span></div>
-      <div class="metric"><b>무동작 방문<small>-12%</small></b><span class="bar" title="기존 41.3%"><i style="--w:82.6%"></i>41.3%</span><span class="bar new" title="쿠폰 카드 36.3%"><i style="--w:72.6%"></i>36.3%</span></div>
-      <div class="metric"><b>검색 사용<small>+137%</small></b><span class="bar" title="기존 4.7%"><i style="--w:9.4%"></i>4.7%</span><span class="bar new" title="쿠폰 카드 11.0%"><i style="--w:22%"></i>11.0%</span></div>
+      <p class="legend"><span><i style="background:var(--base)"></i>기존 화면</span><span><i style="background:var(--sale)"></i>쿠폰 카드 화면</span></p>
+      <div class="metric"><b>링크 클릭률<small>+17%</small></b><span class="bar" title="기존 27.4%"><i style="--w:54.8%"></i>27.4%</span><span class="bar new" title="쿠폰 카드 32.0%"><i style="--w:64%"></i>32.0%</span></div>
+      <div class="metric"><b>7일 재방문<small>+12%</small></b><span class="bar" title="기존 28.2%"><i style="--w:56.4%"></i>28.2%</span><span class="bar new" title="쿠폰 카드 31.5%"><i style="--w:63%"></i>31.5%</span></div>
+      <p class="note">원장 재집계(10-26) 값. 출처: 저장소 docs/incidents/2026-10-17-home-ab.md</p>
       <p class="note">진 쪽 코드 732줄 삭제</p>
     </div>
     </div>
     <p class="chips rise" role="group" aria-label="판정으로 거르기"><button type="button" data-f="all" aria-pressed="true">전체</button><button type="button" data-f="ok" aria-pressed="false">채택, 검증</button><button type="button" data-f="no" aria-pressed="false">기각</button><button type="button" data-f="na" aria-pressed="false">판단 불가, 진행 중</button></p>
     <div class="scroll rise"><table>
       <tr><th>실험</th><th>기준</th><th>결과</th><th>판정</th></tr>
-      <tr data-v="ok"><td>화면 개편: 가장 큰 할인을 앞세운 카드</td><td>핵심 지표 8% 이상 개선</td><td>링크 클릭 +21%, 검색 +137%</td><td><span class="v">채택</span></td></tr>
+      <tr data-v="ok"><td>화면 개편: 가장 큰 할인을 앞세운 카드</td><td>리텐션 유지 + 클릭률 상승</td><td>링크 클릭률 +17%, 7일 재방문 +12%(재집계)</td><td><span class="v">채택</span></td></tr>
       <tr data-v="ok"><td>검색 자동완성</td><td>검색 성공률 +5%p</td><td>33.3% → 39.5%, 성공 검색의 62%</td><td><span class="v">채택</span></td></tr>
       <tr data-v="ok"><td>필터 위치: 상단 메뉴바와 아래 시트</td><td>필터 탐색과 할인 클릭</td><td>클릭은 같고 탐색은 메뉴바가 높음</td><td><span class="v">채택</span></td></tr>
       <tr data-v="ok"><td>첫 방문 튜토리얼</td><td>이탈이 5% 넘게 늘면 검증</td><td>바로 떠나는 사람 20% 증가, 이틀 만에 제거</td><td><span class="v">검증</span></td></tr>
@@ -478,7 +477,7 @@
       <div class="box rise" style="--i:1"><h3>응답 크기</h3><p class="num big">-<span data-count="91">91</span><small>%</small></p><p>압축 없던 154KB 응답, p95 555ms</p></div>
       <div class="box rise" style="--i:2"><h3>이벤트 기록 읽기</h3><p class="num big"><span data-count="1900">1,900</span> → <span data-count="16" data-from="1900">16</span><small>ms</small></p><p>전체 읽기에서 증분 읽기로</p></div>
       <div class="box rise"><h3>백업 복원 시간</h3><p class="num big"><span data-count="17.64" data-dec="2">17.64</span><small>초</small></p><p>격리 환경 실제 복원, 지문 전부 일치</p></div>
-      <div class="box rise" style="--i:1"><h3>조용한 데이터 손실</h3><p class="num big"><span data-count="98">98</span> → <span data-count="21" data-from="98">21</span><small>건</small></p><p>6시간 52분 누락, 배포 전 검사 9단계 추가</p></div>
+      <div class="box rise" style="--i:1"><h3>조용한 데이터 손실</h3><p class="num big"><span data-count="98">98</span> → <span data-count="21" data-from="98">21</span><small>건</small></p><p>6시간 52분 누락, 사고마다 더한 가드 9개</p></div>
       <div class="box rise" style="--i:2"><h3>무중단 배포</h3><p class="num big"><span data-count="30">30</span><small>초</small></p><p>응답 없으면 이전 버전으로 자동 복구</p></div>
     </div>
   </div>
