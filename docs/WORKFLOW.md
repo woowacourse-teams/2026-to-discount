@@ -40,7 +40,7 @@ tracker(작업 사본) --커밋--> tracker origin
 
 1. `capture/`와 `scripts/`를 고친다. `python -m pytest -q`(700건 넘음)를 돌리고 커밋한다. 예약 실행 1단계는 `ci_only` 표식이 붙은 테스트를 빼고 돈다([`ARCHITECTURE.md`](ARCHITECTURE.md) 4절).
 2. 검증은 다음 예약 실행이 한다. 00:01(전수조사 포함), 08:30, 15:55. 실행이 끝나면 `python scripts/check_routine.py <날짜>`로 단계별 PASS, SUSPECT, FAIL을 본다. 진행은 대시보드 `https://bebeggars.duckdns.org/ops/`에서 본다(설계 [`design/32-ops-monitoring.md`](design/32-ops-monitoring.md)).
-3. 실기 확인이 필요하면 예약 시각을 피해 폰을 쓴다. 한 바퀴는 25분(낮)에서 130분(전수조사 포함)이다.
+3. 실기 확인이 필요하면 예약 시각을 피해 폰을 쓴다. 한 바퀴 걸리는 시간은 tracker 저장소(비공개) `docs/setup/ROUTINE-SPEC.md` 1절의 실측표에 있다.
 4. 실패, 원인, 조치는 tracker `docs/setup/COLLECTION-INCIDENTS.md`에 날짜별로 적는다. 규칙이 바뀌면 ADR을 쓴다. 실행 절차의 명세는 `docs/setup/ROUTINE-SPEC.md`, 소요 시간은 `ROUTINE-TIMING.md`에 있다.
 
 ### 3-2. API (mono/api)
@@ -87,7 +87,7 @@ CORS: 프리뷰 도메인 패턴은 `api/.../WebConfig.java`에 이미 열려 �
 - 미러 저장소 `main`에 직접 push하지 않는다.
 - 강제 push(`--force`, `--force-with-lease`, `-f`)를 하지 않는다. 자동화 세션은 승인을 받아도 하지 않는다(7절 규칙 표).
 - 웹 변경을 프리뷰 없이 main에 올리지 않는다.
-- 예약 실행 시각(하루 세 번, 각 25분에서 130분)에 폰을 만지지 않는다. 폰 잠금은 사람이 푼다. 자동화가 패턴을 넣지 않는다.
+- 예약 실행 시각(하루 세 번, 걸리는 시간은 ROUTINE-SPEC 1절)에 폰을 만지지 않는다. 폰 잠금은 사람이 푼다. 자동화가 패턴을 넣지 않는다.
 - 로그인이 필요한 화면과 자동 접근을 거부하는 곳은 수집하지 않는다(tracker 저장소(비공개) ADR-015-open-access-only-and-disclosure 참고).
 - 비밀(서버 키, 분석 토큰, 슬랙 토큰)은 저장소 밖에 둔다. 설문 자유 응답과 User-Agent 원문은 저장하지 않는다.
 
