@@ -45,7 +45,7 @@ brands:
     aliases: [BBQ, BBQ치킨, 비비큐, 비비큐치킨, bbq chicken]
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=31
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?AF9bQA1
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?3xS0mip
       baemin: https://baemin.com/bridge/brand-lounge/detail?brandHomeId=7&brandName=BBQ%EC%B9%98%ED%82%A8
   bhc:
     searchAliases: [비에이치씨, 비에이치씨치킨, bhc chicken, bhc치킨, BHC치킨]
@@ -54,7 +54,7 @@ brands:
     aliases: [bhc, bhc치킨, BHC, BHC치킨, 비에이치씨, 비에이치씨치킨, bhc chicken]
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=37
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?xdLqwHU
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?rWb4tuH
       baemin: https://s.baemin.com/Rw000Lpq6OXca
   감탄계숯불치킨:
     searchAliases: [감탄계, 감탄계 치킨, gamtangye, gamtangye chicken]
@@ -91,7 +91,7 @@ brands:
     aliases: [꾸브라꼬숯불치킨, 꾸브라꼬 숯불치킨, 꾸브라꼬치킨, 꾸브라꼬, 꾸브라코, kkuburakko, kkuburakko chicken, 꾸브라꼬숯불두마리치킨]
     category: chicken
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?eaJq4vo
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?cAk6u7b
       baemin: https://s.baemin.com/I6000Lps6Xkd2
       yogiyo: yogiyolink://push.page/franchise?fr_id=1692
   냠냠숯불두마리치킨:
@@ -106,7 +106,7 @@ brands:
     aliases: [네네, nene, nene chicken]
     category: chicken
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?ORgWEWY
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?8JbdZYj
       baemin: https://s.baemin.com/gc000LpvkZkOk
       yogiyo: yogiyolink://push.page/franchise?fr_id=7
   노랑통닭:
@@ -115,6 +115,7 @@ brands:
     aliases: [노랑치킨, norang tongdak, norang chicken]
     category: chicken
     links:
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?oXDLiaC
       baemin: https://s.baemin.com/t0000LqjYN6Dp
   두찜:
     searchAliases: [두찜 찜닭, 두찜찜닭, doojjim, doojjim chicken]
@@ -138,7 +139,7 @@ brands:
     category: chicken
     links:
       baemin: https://s.baemin.com/kT000LpLbpevS
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?F9c5ygf
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?Psskepe
   또래오래:
     searchAliases: [또래오래 치킨, 또래치킨, toreore, toreore chicken]
     menus: [갈반핫반, 뿌레카]
@@ -224,7 +225,7 @@ brands:
     aliases: [자담, jadam, jadam chicken]
     category: chicken
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?Zru9c0x
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?XDfV4p4
       baemin: https://s.baemin.com/cj000Lpq8RPiH
       yogiyo: yogiyolink://push.page/franchise?fr_id=418
   처갓집양념치킨:
@@ -233,6 +234,7 @@ brands:
     aliases: [처갓집, 처갓집 치킨, cheogatjip, cheogatjip chicken]
     category: chicken
     links:
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?HkG3sqB
       yogiyo: yogiyolink://push.page/franchise?fr_id=15
       baemin: https://s.baemin.com/jd000LpqbstBW
   치킨매니아:
@@ -270,7 +272,7 @@ brands:
     links:
       baemin: https://s.baemin.com/nd000LpuQezLy
       yogiyo: yogiyolink://push.page/franchise?fr_id=357
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?cFw6raA
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?JFMhUMP
   해두리치킨:
     searchAliases: [해두리, 해두리 치킨, haeduri, haeduri chicken]
     aliases: [해두리, haeduri, haeduri chicken]
@@ -367,7 +369,7 @@ brands:
     aliases: [보스, boss pizza, boseu pizza]
     category: pizza
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?vnqqGUU
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?gPqErRp
       yogiyo: yogiyolink://push.page/franchise?fr_id=20101
   빽보이피자:
     searchAliases: [빽보이, 빽보이 피자, 백피자, 빽피자]
@@ -392,7 +394,7 @@ brands:
     aliases: [아메리칸, american pizza, americane pizza]
     category: pizza
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?20SWvMC
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?i7Akhzr
   오구쌀피자:
     searchAliases: [오구 피자, 오구쌀 피자, 59 pizza, ogu rice pizza]
     menus: [반미터]
@@ -427,7 +429,7 @@ brands:
     category: pizza
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=36
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?Pm42g9D
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?eFezcQN
   프레드피자:
     searchAliases: [프레드 피자, 프레드, fred pizza, peuredeu pizza]
     aliases: [프레드, fred pizza, peuredeu pizza]
@@ -509,7 +511,7 @@ brands:
     aliases: [서브웨이, 섭웨, subway, subway korea]
     category: fastfood
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?bcMT0o3
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?TOoK72H
       yogiyo: yogiyolink://push.page/franchise?fr_id=653
       baemin: https://s.baemin.com/CW000Ltj5CaN6
   KFC:
@@ -548,19 +550,19 @@ brands:
     aliases: [이디야, ediya coffee, ediya]
     category: cafe
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?bWZ6JGP
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?ftBt38D
   파리크라상:
     searchAliases: [파리 크라상, 파크, paris croissant, pariscroissant]
     aliases: [파크]
     category: cafe
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?toy0Vo9
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?dFRvhtx
   텐퍼센트커피 픽업:
     searchAliases: [텐퍼센트커피, 텐퍼센트 커피, ten percent coffee, 10 percent coffee]
     aliases: [ten percent coffee, 10 percent coffee]
     category: cafe
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?nEk4j9c
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?otwyeM9
   카페인중독:
     searchAliases: [카페인 중독, 카중, caffeine addiction, caffeine jungdok]
     menus: [햅쌀와플]
@@ -594,7 +596,7 @@ brands:
     category: cafe
     links:
       baemin: https://s.baemin.com/0N000LpqdgOM4
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?5bgRyen
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?pfAdWEw
   폴바셋:
     searchAliases: [폴 바셋, 폴바셋커피, 풀바셋, paul bassett, paulbassett]
     aliases: [폴바셋커피, 풀바셋]
@@ -609,7 +611,7 @@ brands:
     aliases: [던킨, 던킨도너츠, dunkin, dunkindonuts]
     category: cafe
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?GkAhPUq
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?sHOpPap
       yogiyo: yogiyolink://push.page/franchise?fr_id=361
       baemin: https://s.baemin.com/LR000LpqbHpqH
   뚜레쥬르:
@@ -643,7 +645,7 @@ brands:
     category: cafe
     links:
       baemin: https://s.baemin.com/1M000LtNQqES8
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?pU0mpQL
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?9tG0GVv
   잠바주스:
     searchAliases: [잠바 주스, 잠바, jamba juice, jambajuice]
     menus: [망고고고]
@@ -673,7 +675,7 @@ brands:
     aliases: [메가MGC커피, 메가커피, 메가 엠지씨 커피, 메가, mega mgc coffee, mega coffee]
 
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?mSkWbVa
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?VSH91Vx
   # 브랜드 딥링크는 아직 모른다. 배짱할인 행사 페이지를 여기 적으면
   # 브랜드 카드가 행사 페이지로 나가므로 비워 둔다(ADR-016 취지).
   빽다방:
@@ -725,7 +727,7 @@ brands:
     aliases: [밥풀, bapflix, babflix]
     category: korean
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?CWVCQdH
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?og2pZ41
       baemin: https://s.baemin.com/io000LpqL4sGl
   숙성고기 육칠이:
     searchAliases: [육칠이, 숙성고기육칠이, yukchili, 672 meat]
@@ -753,7 +755,7 @@ brands:
     aliases: [마왕, mawang jokbal, mawang]
     category: korean
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?NO3A9BY
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?zS4zs3F
   유가네닭갈비:
     searchAliases: [유가네, 유가네 닭갈비, yoogane, yoogane dakgalbi]
     # 쿠폰이 앱마다 갈릴 때도 있는 같은 브랜드.
@@ -823,7 +825,7 @@ brands:
     category: chinese
 
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?X3XEQSh
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?0mGrJQa
       baemin: https://s.baemin.com/kZ000LtPRvP8G
   # --- 미분류 (전체에서만 노출) ---
   요아잇:
@@ -831,7 +833,7 @@ brands:
     aliases: [요거트아이스크림]
     category: snack
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?0rnsKFz
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?t5bAJUh
   떡참:
     searchAliases: [떡볶이참잘하는집, 떡참잘, 떡참 떡볶이, tteokcham, tteokbokki cham]
     menus: [대창떡볶이]
@@ -853,7 +855,7 @@ brands:
     aliases: [본도락, bon dosirak, bon lunchbox]
     category: korean
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?ZCtP8eT
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?auiHeCd
   아웃백스테이크하우스:
     searchAliases: [아웃백, 아웃백 스테이크, outback steakhouse, outback]
     aliases: [아웃백스테이크하우스, 아웃백, 아웃백스테이크, outback steakhouse, outback]
@@ -883,7 +885,7 @@ brands:
     aliases: [바른연어, 육회바른, yukhoe bareun yeoneo]
     category: korean
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?0mrAzgc
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?nctThUT
   전통숙성황실김치찜&찌개:
     searchAliases: [황실김치찜, 전통숙성 김치찜, royal kimchi jjim, hwangsil kimchi]
     aliases: [황실김치찜, 전통숙성 김치찜, royal kimchi jjim, hwangsil kimchi]
@@ -1011,7 +1013,7 @@ brands:
     aliases: [밥도둑, sin bapdoduk, rice thief]
     category: korean
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?dO9zww4
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?VUvpuRL
       baemin: https://baemin.com/bridge/brand-lounge/detail?brandHomeId=673&brandName=%EC%8B%A0%EB%B0%A5%EB%8F%84%EB%91%91
   쌀통닭:
     searchAliases: [쌀 통닭, 쌀치킨, ssal tongdak, rice chicken]
@@ -1221,7 +1223,7 @@ brands:
     category: pizza
     menus: [씬크러스트]
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?ViSOsqn
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?o0eHtoV
       yogiyo: yogiyolink://push.page/franchise?fr_id=20097
       baemin: https://s.baemin.com/DN000LpRIMwjE
   한식요리주점 막이오름:
@@ -1353,7 +1355,7 @@ brands:
     category: korean
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=709
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?FMBef0A
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?v00Xiw4
   땅스즉석떡볶이:
     searchAliases: [땅스즉석떡볶이, 땅스 떡볶이]
     category: snack
@@ -1370,7 +1372,7 @@ brands:
     category: korean
     # 행사 수집이 찾은 브랜드. 분류와 로고는 사람이 채운다
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?7pA2sKb
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?nJ8Eadk
 
   # --- 브랜드관에서 추가(2026-10-25, scripts/baemin_lounge_sweep.py) ---
   강릉엄지네꼬막집:
@@ -1382,7 +1384,7 @@ brands:
     searchAliases: [긴자료코]
     category: japanese
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?01DAG7F
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?z1qtFDf
       baemin: https://s.baemin.com/Zy000M11FLcX9
   김가네:
     searchAliases: [김가네]
@@ -1584,17 +1586,18 @@ brands:
     aliases: [지코바치킨, 지코바 숯불치킨, 지코바숯불치킨]
     category: chicken
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?hGv9qsM
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?NU8VBGY
       yogiyo: yogiyolink://push.page/franchise?fr_id=727
   샐러디:
     searchAliases: [샐러디, 샐러드, salady]
     category: western
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway1.html?j2B7ZP1
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?0iADNdG
   가장맛있는족발:
     searchAliases: [가장맛있는족발, 가장 맛있는 족발]
     category: korean
     links:
+      ddangyo: https://fdofd.ddangyo.com/gateway1.html?usbq4Ne
       yogiyo: yogiyolink://push.page/franchise?fr_id=306
   새마을옛날통닭:
     searchAliases: [새마을옛날통닭]
