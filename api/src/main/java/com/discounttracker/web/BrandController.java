@@ -65,7 +65,7 @@ public class BrandController {
     }
 
     /**
-     * 재배포 없이 파일만 갈아끼웠을 때 부른다 — 원장(export.json)과
+     * 재배포 없이 파일만 갈아끼웠을 때 부른다 — 오퍼(export.json)와
      * 배너(banners.yml) 둘 다 다시 읽는다. 배너 파일 경로를 jar 밖으로
      * 열어둔 의미가 여기 있다.
      *

@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * 브랜드 하나에 대해 우리가 아는 전부.
  *
- * <p>원장(export.json)에는 브랜드 이름만 찍힌다. 그 이름을 어떻게 묶고
+ * <p>export.json(원장에서 만든 오퍼 파일)에는 브랜드 이름만 찍힌다. 그 이름을 어떻게 묶고
  * (aliases), 무슨 분류이고(category), 어디로 보낼지(links)는 전부 사람이
  * 정하는 지식이라 {@code brands.yml}에 모아둔다.
  *

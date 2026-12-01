@@ -5,7 +5,8 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
- * 원장(export.json) 한 줄 그대로. 판독 파이프라인이 만든 값이라 여기서는
+ * export.json 한 줄 그대로. export.json은 원장(덧붙이기만 하는 tracker {@code data/log.jsonl})에서
+ * 만든 파생 파일이다. 판독 파이프라인이 만든 값이라 여기서는
  * 해석하지 않고 받기만 한다.
  *
  * <p>{@code minOrderAmount}·{@code tiers}·{@code conditions}는 쿠폰 상세를
@@ -46,7 +47,7 @@ public record OfferRecord(
         // 직접 export.json을 편집하다 실측, 2026-08-04). null은 false로
         // 본다(Offer.from에서 정규화).
         Boolean soldOut,
-        // 무엇을 주는가("discount"/"cashback"/"points"). 원장(export.json)에는 없는
+        // 무엇을 주는가("discount"/"cashback"/"points"). export.json에는 없는
         // 키다 — 수집기가 적은 적이 없어 전부 discount다. 배너의 구조 필드
         // (amount.kind)에서만 채운다(Task 8 fix round). Offer.from이
         // AmountKind.from으로 정규화한다 — 비어 있으면 discount다.
@@ -59,7 +60,7 @@ public record OfferRecord(
         List<String> qualifiers,
         // 날짜만 아는 관측일(yyyy-MM-dd). capturedAt이 없을 때만 있다(#285). 키가 없는 옛 export.json은 null.
         String capturedOn,
-        // 배너에서만 채운다. 원장 export.json에는 없는 키라 null이다. 혜택 칩(네이버페이, 포장)이 고른다.
+        // 배너에서만 채운다. export.json에는 없는 키라 null이다. 혜택 칩(네이버페이, 포장)이 고른다.
         String via,
         String channel
 ) {
