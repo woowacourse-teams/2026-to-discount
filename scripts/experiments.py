@@ -34,7 +34,9 @@ import math
 import os
 import subprocess
 import sys
+import time
 
+CACHE_MAX_AGE = 6 * 3600  # 초. 같은 날 여러 번 묻는 분석은 캐시를 쓴다.
 REMOTE_HOST = os.environ.get("EVENTS_HOST", "<서버>")
 REMOTE_KEY = os.environ.get("EVENTS_KEY", os.path.expanduser("<키 파일>"))
 REMOTE_PATH = os.environ.get(
@@ -107,8 +109,12 @@ class Visitor:
         return None
 
 
-def load(src):
-    """원장을 방문자 단위로 접는다. 이벤트 원문은 들고 있지 않는다."""
+def load(src, until=None):
+    """원장을 방문자 단위로 접는다. 이벤트 원문은 들고 있지 않는다.
+
+    until(YYYY-MM-DD)을 주면 그날 앞(KST 날짜 기준)까지만 읽는다. 지난
+    주의 스냅샷을 그 시점 원장으로 다시 만들 때 쓴다.
+    """
     people = {}
     rows = []  # (날짜, 방문자, 이벤트, props, 시각, 세션, 경로)
     with open(src, encoding="utf-8") as fh:
@@ -119,6 +125,8 @@ def load(src):
             try:
                 e = json.loads(line)
             except ValueError:
+                continue
+            if until and (e.get("ts") or "")[:10] >= until:
                 continue
             # 미리보기는 원장에 남기되 실험 방문자와 이벤트 집계에는 포함하지 않는다.
             props = e.get("props")
@@ -173,13 +181,19 @@ def load(src):
 def fetch(src):
     if src:
         return src
+    # 캐시가 있으면 영영 다시 안 받던 탓에 2026-10-15 사본 하나로 주간
+    # 스냅샷 6개(10-05~11-09)가 같은 값을 찍었다. 오래되면 새로 받는다.
     cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".events.jsonl")
-    if not os.path.exists(cache):
+    fresh = os.path.exists(cache) and time.time() - os.path.getmtime(cache) < CACHE_MAX_AGE
+    if not fresh:
         print("원장을 받아온다 (%s)" % REMOTE_HOST, file=sys.stderr)
-        with open(cache, "wb") as out:
+        # 받다 끊기면 반쪽 파일이 캐시로 남지 않게 임시 파일에 받고 바꾼다.
+        tmp = cache + ".part"
+        with open(tmp, "wb") as out:
             subprocess.check_call(
                 ["scp", "-i", REMOTE_KEY, "-o", "StrictHostKeyChecking=no",
                  "%s:%s" % (REMOTE_HOST, REMOTE_PATH), "/dev/stdout"], stdout=out)
+        os.replace(tmp, cache)
     return cache
 
 

@@ -29,6 +29,7 @@ DOC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 BRANDS_API = os.environ.get("DISCOUNT_BRANDS_API",
                             "https://bebeggars.duckdns.org/api/brands")
 RECENT_DAYS = 14
+STALE_DAYS = 2  # 원장 마지막 날이 스냅샷 날보다 이만큼 넘게 앞서면 멈춘다.
 
 
 def base_args(goal=ex.GOAL):
@@ -692,8 +693,8 @@ SECTIONS = (
 )
 
 
-def build(people, rows, args):
-    today = datetime.date.today().isoformat()
+def build(people, rows, args, today=None):
+    today = today or datetime.date.today().isoformat()
     span = sorted({day for day, *_ in rows})
     lines = [
         "# 지표 스냅샷 %s" % today,
@@ -715,17 +716,26 @@ def main(argv=None):
     p.add_argument("--src", help="원장 파일. 없으면 서버에서 받는다")
     p.add_argument("--goal", default=ex.GOAL, help="전환으로 볼 이벤트")
     p.add_argument("--stdout", action="store_true", help="파일 대신 화면으로")
+    p.add_argument("--date", help="이 날(YYYY-MM-DD) 앞까지의 원장으로 그날 스냅샷을 다시 만든다")
     args = p.parse_args(argv)
 
-    people, rows = ex.load(ex.fetch(args.src))
-    text = build(people, rows, base_args(args.goal))
+    today = args.date or datetime.date.today().isoformat()
+    people, rows = ex.load(ex.fetch(args.src), until=args.date)
+    # 얼어붙은 원장으로 지난주와 같은 문서를 또 쓰지 않는다(10-19~11-09 네 장이 그랬다).
+    last = max(day for day, *_ in rows)
+    stale = (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(last)).days
+    if stale > STALE_DAYS:
+        print("원장 마지막 날이 %s라 %s 스냅샷을 만들지 않는다(%d일 묵음)" % (last, today, stale),
+              file=sys.stderr)
+        return 1
+    text = build(people, rows, base_args(args.goal), today)
     if args.stdout:
         # 윈도우 콘솔은 기본이 cp949라 '—' 하나에 통째로 죽는다.
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         sys.stdout.write(text)
         return 0
     os.makedirs(DOC_DIR, exist_ok=True)
-    path = os.path.join(DOC_DIR, datetime.date.today().isoformat() + ".md")
+    path = os.path.join(DOC_DIR, today + ".md")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     print(os.path.relpath(path))

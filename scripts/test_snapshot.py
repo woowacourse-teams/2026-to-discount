@@ -156,3 +156,28 @@ def test_narrow_desktop_is_a_phone():
 def test_unknown_width_is_kept_apart():
     """가를 근거가 없는 방문자를 한쪽에 몰면 그 집단이 오염된다."""
     assert sn.real_device(NoWidthPerson()) == "폭 미상"
+
+
+def _ledger(tmp_path, *days):
+    import json
+    f = tmp_path / "events.jsonl"
+    f.write_text("".join(json.dumps({"ts": d + "T12:00:00+09:00", "event": "page_view",
+                                     "visitorId": "v_" + d, "viewport": "390x800"}) + "\n"
+                         for d in days), encoding="utf-8")
+    return str(f)
+
+
+def test_frozen_ledger_is_refused(tmp_path, capsys):
+    """10-15에 언 캐시로 10-19~11-09 문서 네 장이 같은 값을 찍었다."""
+    src = _ledger(tmp_path, "2026-10-14", "2026-10-15")
+    assert sn.main(["--src", src, "--date", "2026-10-19", "--stdout"]) == 1
+    assert sn.main(["--src", src, "--date", "2026-10-16", "--stdout"]) == 0
+    assert "2026-10-14 ~ 2026-10-15" in capsys.readouterr().out
+
+
+def test_date_cuts_ledger(tmp_path, capsys):
+    """지난 스냅샷은 그날 앞까지의 원장으로만 다시 만든다."""
+    src = _ledger(tmp_path, "2026-10-04", "2026-10-05", "2026-10-06")
+    assert sn.main(["--src", src, "--date", "2026-10-05", "--stdout"]) == 0
+    out = capsys.readouterr().out
+    assert "# 지표 스냅샷 2026-10-05" in out and "2026-10-04 ~ 2026-10-04" in out
