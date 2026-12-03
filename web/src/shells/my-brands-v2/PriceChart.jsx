@@ -8,7 +8,14 @@ import { track } from '../../analytics.js'
 
 // 기간: 2주는 API에 없어 1달을 받아 마지막 14일만 그린다(운영 BestHistoryChart와 같다).
 const RANGES = [['2w', '2주'], ['1m', '1달'], ['all', '전체']]
-const TWO_WEEKS_MS = 13 * 864e5
+// 기간 보기(2주, 1달)는 오늘(한국 시각)까지의 날짜 전체를 축에 깐다. 기록 있는 날만 깔면 브랜드마다 축이 줄었다(2026-12-03 사용자).
+const SPAN_DAYS = { '2w': 14, '1m': 30 }
+export function windowDates(range, today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })) {
+  const n = SPAN_DAYS[range]
+  if (!n) return null
+  const t = Date.parse(today)
+  return Array.from({ length: n }, (_, i) => new Date(t - (n - 1 - i) * 864e5).toISOString().slice(0, 10))
+}
 const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`
 const colorOf = (k) => APP_COLOR[k] ?? 'var(--sale)'
 const LABEL = { ...SHORT_LABEL, best: '최고' }
@@ -55,6 +62,15 @@ export function rowsOf(series) {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
 
+// 끊긴 실선의 끝에 작은 점. 끊긴 날은 할인이 없던 날이라 이어 그리면 없던 할인을 있었던 것처럼 보인다.
+// 점은 선이 거기서 멈췄다는 표시가 되고, 하루짜리 기록(선이 안 그려짐)도 보이게 한다. 점선(못 본 날)으로 이어지는 끝은 찍지 않는다.
+const edgeDot = (rows, k, c) => function EdgeDot({ cx, cy, index }) {
+  const r = rows[index]
+  const open = (q) => q == null || (q[k] == null && q[`${k}~`] == null)
+  if (r?.[k] == null || cy == null || !(open(rows[index - 1]) || open(rows[index + 1]))) return <g key={index} />
+  return <circle key={index} cx={cx} cy={cy} r={2.6} fill={c} stroke="#fff" strokeWidth={1} />
+}
+
 const lastOf = (rows, k) => { for (let i = rows.length - 1; i >= 0; i--) { const v = rows[i][k] ?? rows[i][`${k}~`]; if (v != null) return v } return null }
 
 function Tip({ active, payload, label, keys }) {
@@ -89,8 +105,8 @@ export default function PriceChart({ brand }) {
 
   const byPlatform = data?.byPlatform
   const best = data?.best ?? []
-  const lastT = best.length ? Date.parse(best[best.length - 1].date) : 0
-  const clip = (ps) => (range === '2w' ? ps.filter((p) => Date.parse(p.date) >= lastT - TWO_WEEKS_MS) : ps)
+  const span = windowDates(range)
+  const clip = (ps) => (span ? ps.filter((p) => p.date >= span[0] && p.date <= span[span.length - 1]) : ps)
   // 기록 없는 앱은 칩을 끄고 그리지 않는다. 고르면 차트가 빠져 높이가 바뀌고 포인터가 칩을 벗어나 점멸했다(2026-12-03 사용자).
   const all = (byPlatform
     ? PLATFORMS.map(({ key }) => ({ key, points: clip(byPlatform[key] ?? []) }))
@@ -100,7 +116,8 @@ export default function PriceChart({ brand }) {
   // 가리킨 앱이 잠시, 누른 앱이 고정으로 그 앱만 보인다. 둘 다 없으면 모든 앱을 제 색으로.
   const only = [hover, platform].find((k) => k && has.has(k)) ?? null
   const series = only ? all.filter((s) => s.key === only) : all
-  const rows = rowsOf(series)
+  const got = rowsOf(series)
+  const rows = span && got.length ? span.map((d) => got.find((r) => r.date === d) ?? { date: d }) : got
   const keys = series.map((s) => s.key)
   const lead = keys.reduce((a, k) => (a == null || (lastOf(rows, k) ?? -1) > (lastOf(rows, a) ?? -1) ? k : a), null)
   const hl = only ?? lead
@@ -160,7 +177,8 @@ export default function PriceChart({ brand }) {
               const c = colorOf(k)
               return [
                 <Area key={`a${k}`} dataKey={k} type="monotoneX" stroke="none" fill={`url(#${gid}-${k})`} connectNulls={false} activeDot={false} {...anim} />,
-                <Line key={`s${k}`} dataKey={k} type="monotoneX" stroke={c} strokeWidth={2.4} dot={false}
+                <Area key={`b${k}`} dataKey={`${k}~`} type="monotoneX" stroke="none" fill={`url(#${gid}-${k})`} fillOpacity={0.5} connectNulls={false} activeDot={false} legendType="none" {...anim} />,
+                <Line key={`s${k}`} dataKey={k} type="monotoneX" stroke={c} strokeWidth={2.4} dot={edgeDot(rows, k, c)}
                   activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff', fill: c }} connectNulls={false} {...anim} />,
                 <Line key={`c${k}`} dataKey={`${k}~`} type="monotoneX" stroke={c} strokeWidth={1.8} strokeDasharray="4 4" dot={false}
                   activeDot={false} connectNulls={false} legendType="none" {...anim} />,
