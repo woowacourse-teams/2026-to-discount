@@ -11,7 +11,6 @@ const RANGES = [['2w', '2주'], ['1m', '1달'], ['all', '전체']]
 const TWO_WEEKS_MS = 13 * 864e5
 const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`
 const colorOf = (k) => APP_COLOR[k] ?? 'var(--sale)'
-const MUTE = '#d1d6db'
 const LABEL = { ...SHORT_LABEL, best: '최고' }
 
 // 받은 이력은 이 브라우저 탭 안에서 브랜드별로 들고 있다. 카드를 누르는 순간 미리 받아 두면 탭을 열 때 바로 그린다.
@@ -75,10 +74,10 @@ function Tip({ active, payload, label, keys }) {
 // 전체는 앱마다 곡선을 겹치되 지금 할인이 가장 큰 앱만 색, 나머지는 회색. 가리키거나 누른 앱으로 색이 옮겨 간다(2026-11-28 사용자).
 export default function PriceChart({ brand }) {
   const [range, setRange] = useState('1m')
-  const [platform, setPlatform] = useState(null) // null = 전체
+  const [platform, setPlatform] = useState(null) // null = 모든 앱
   const [hover, setHover] = useState(null)
-  const [pin, setPin] = useState(null)
   const [data, setData] = useState(null)
+  const [drawn, setDrawn] = useState(false) // 첫 그리기만 애니메이션, 이후 전환은 바로(2026-12-03 사용자)
   const rangeRef = useSlide()
   const platRef = useSlide()
   const gid = useId().replace(/:/g, '')
@@ -92,18 +91,28 @@ export default function PriceChart({ brand }) {
   const best = data?.best ?? []
   const lastT = best.length ? Date.parse(best[best.length - 1].date) : 0
   const clip = (ps) => (range === '2w' ? ps.filter((p) => Date.parse(p.date) >= lastT - TWO_WEEKS_MS) : ps)
-  const series = (platform
-    ? [{ key: platform, points: clip(byPlatform?.[platform] ?? []) }]
-    : byPlatform
-      ? PLATFORMS.map(({ key }) => ({ key, points: clip(byPlatform[key] ?? []) }))
-      : [{ key: 'best', points: clip(best) }]
+  // 기록 없는 앱은 칩을 끄고 그리지 않는다. 고르면 차트가 빠져 높이가 바뀌고 포인터가 칩을 벗어나 점멸했다(2026-12-03 사용자).
+  const all = (byPlatform
+    ? PLATFORMS.map(({ key }) => ({ key, points: clip(byPlatform[key] ?? []) }))
+    : [{ key: 'best', points: clip(best) }]
   ).filter((s) => s.points.filter((p) => p.amount != null).length >= 2)
+  const has = new Set(all.map((s) => s.key))
+  // 가리킨 앱이 잠시, 누른 앱이 고정으로 그 앱만 보인다. 둘 다 없으면 모든 앱을 제 색으로.
+  const only = [hover, platform].find((k) => k && has.has(k)) ?? null
+  const series = only ? all.filter((s) => s.key === only) : all
   const rows = rowsOf(series)
   const keys = series.map((s) => s.key)
   const lead = keys.reduce((a, k) => (a == null || (lastOf(rows, k) ?? -1) > (lastOf(rows, a) ?? -1) ? k : a), null)
-  const hl = platform ?? hover ?? pin ?? lead
-  const order = [...keys.filter((k) => k !== hl), ...keys.filter((k) => k === hl)]
+  const hl = only ?? lead
   const cur = hl ? lastOf(rows, hl) : null
+  const anim = { isAnimationActive: !drawn, animationDuration: 800 }
+  // 끝 신호(onAnimationEnd)는 크기 맞춤으로 첫 애니메이션이 끊길 때도 와서 시간으로 끈다.
+  const ready = rows.length > 0
+  useEffect(() => {
+    if (!ready || drawn) return
+    const t = setTimeout(() => setDrawn(true), 1000)
+    return () => clearTimeout(t)
+  }, [ready, drawn])
 
   const ranges = (
     <div className="v2-seg" role="group" aria-label="기간" ref={rangeRef}>
@@ -114,15 +123,13 @@ export default function PriceChart({ brand }) {
     </div>
   )
   const plats = !byPlatform ? null : (
-    <div ref={platRef} className="v2-seg v2-seg--plats"
-      onMouseOver={(e) => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) setHover(k) }} onMouseLeave={() => setHover(null)}>
-      <HistoryPlatformChips value={platform} onChange={setPlatform} className="v2-seg__row" chipClassName="v2-seg__btn" />
+    <div ref={platRef} className={`v2-seg v2-seg--plats${only && only === platform ? '' : ' v2-seg--all'}`}
+      onMouseOver={(e) => { const k = e.target.closest('[data-k]')?.dataset.k; setHover(k && has.has(k) ? k : null) }} onMouseLeave={() => setHover(null)}>
+      <HistoryPlatformChips value={platform && has.has(platform) ? platform : null} has={has} showAll={false}
+        onChange={(k) => setPlatform((o) => (o === k ? null : k))} className="v2-seg__row" chipClassName="v2-seg__btn" />
     </div>
   )
-  if (!rows.length) {
-    if (platform) return <figure className="v2-hist">{plats}{ranges}{data && <p className="hist__empty">이 앱의 할인 기록이 아직 없어요</p>}</figure>
-    return range === '1m' ? null : <figure className="v2-hist">{ranges}</figure>
-  }
+  if (!rows.length) return range === '1m' ? null : <figure className="v2-hist">{ranges}</figure>
 
   return (
     <figure className="v2-hist" aria-label={`할인 기록${cur != null ? `, ${LABEL[hl]} 지금 ${won(cur)} 할인` : ''}`}>
@@ -149,30 +156,19 @@ export default function PriceChart({ brand }) {
             <YAxis width={44} tickLine={false} axisLine={false} tickCount={4} domain={[0, 'auto']}
               tickFormatter={(v) => (v >= 1000 ? `${v / 1000}천` : v)} tick={{ fontSize: 12, fill: '#8b95a1' }} />
             <Tooltip content={<Tip keys={keys} />} cursor={{ stroke: '#c9ced6', strokeDasharray: '3 3' }} />
-            {order.map((k) => {
-              const on = k === hl
-              const c = on ? colorOf(k) : MUTE
+            {keys.map((k) => {
+              const c = colorOf(k)
               return [
-                on && <Area key={`a${k}`} dataKey={k} type="monotoneX" stroke="none" fill={`url(#${gid}-${k})`} connectNulls={false} isAnimationActive={false} activeDot={false} />,
-                <Line key={`s${k}`} dataKey={k} type="monotoneX" stroke={c} strokeWidth={on ? 2.6 : 1.6} dot={false}
-                  activeDot={on ? { r: 4, strokeWidth: 2, stroke: '#fff', fill: c } : false} connectNulls={false} animationDuration={400} />,
-                <Line key={`c${k}`} dataKey={`${k}~`} type="monotoneX" stroke={c} strokeWidth={on ? 2 : 1.4} strokeDasharray="4 4" dot={false}
-                  activeDot={false} connectNulls={false} legendType="none" animationDuration={400} />,
+                <Area key={`a${k}`} dataKey={k} type="monotoneX" stroke="none" fill={`url(#${gid}-${k})`} connectNulls={false} activeDot={false} {...anim} />,
+                <Line key={`s${k}`} dataKey={k} type="monotoneX" stroke={c} strokeWidth={2.4} dot={false}
+                  activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff', fill: c }} connectNulls={false} {...anim} />,
+                <Line key={`c${k}`} dataKey={`${k}~`} type="monotoneX" stroke={c} strokeWidth={1.8} strokeDasharray="4 4" dot={false}
+                  activeDot={false} connectNulls={false} legendType="none" {...anim} />,
               ]
             })}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      {!platform && keys.length > 1 && (
-        <ul className="v2-hist__legend">
-          {keys.map((k) => (
-            <li key={k} style={{ '--c': k === hl ? colorOf(k) : MUTE }} aria-current={k === hl || undefined}>
-              <button type="button" onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)}
-                onClick={() => setPin((o) => (o === k ? null : k))}>{LABEL[k]}</button>
-            </li>
-          ))}
-        </ul>
-      )}
     </figure>
   )
 }
