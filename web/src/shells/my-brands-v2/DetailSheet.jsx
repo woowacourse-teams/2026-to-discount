@@ -19,6 +19,9 @@ export default function DetailSheet({ card, position, include, closing, sharedKe
   const offersRef = useRef(null)
   const scrimRef = useRef(null)
   const [tab, setTab] = useState('offers')
+  // 기록 그래프는 탭을 처음 열 때 그린다. 숨긴 채 그리면 첫 그리기 애니메이션을 아무도 못 본다(2026-12-03 사용자).
+  const [histSeen, setHistSeen] = useState(false)
+  if (tab === 'history' && !histSeen) setHistSeen(true)
   const exitedRef = useRef(onExited)
   exitedRef.current = onExited
   const animated = typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -90,7 +93,7 @@ export default function DetailSheet({ card, position, include, closing, sharedKe
         <div className="sheet__body v2-sheet__body">
           {/* 두 탭의 칸이 같은 자리에 겹쳐 있어(숨긴 쪽은 안 보일 뿐 자리는 차지) 팝업 높이는 더 긴 쪽에 맞고 탭을 바꿔도 안 변한다. */}
           <div role="tabpanel" id="v2panel-history" aria-labelledby="v2tab-history" className={`v2-panel v2-panel--history${tab === 'history' ? '' : ' v2-panel--off'}`} aria-hidden={tab !== 'history'} inert={tab !== 'history' ? '' : undefined}>
-            <PriceChart brand={card.name} />
+            {histSeen && <PriceChart brand={card.name} />}
           </div>
           <ul ref={offersRef} role="tabpanel" id="v2panel-offers" aria-labelledby="v2tab-offers" className={`v2-panel v2-panel--offers v2-sheet__offers${tab === 'offers' ? '' : ' v2-panel--off'}`} aria-hidden={tab !== 'offers'} inert={tab !== 'offers' ? '' : undefined}>
             {offers.map((o, i) => (
