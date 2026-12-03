@@ -189,10 +189,10 @@ def fetch(src):
         print("원장을 받아온다 (%s)" % REMOTE_HOST, file=sys.stderr)
         # 받다 끊기면 반쪽 파일이 캐시로 남지 않게 임시 파일에 받고 바꾼다.
         tmp = cache + ".part"
-        with open(tmp, "wb") as out:
-            subprocess.check_call(
-                ["scp", "-i", REMOTE_KEY, "-o", "StrictHostKeyChecking=no",
-                 "%s:%s" % (REMOTE_HOST, REMOTE_PATH), "/dev/stdout"], stdout=out)
+        # 윈도에는 /dev/stdout이 없어 scp가 매번 실패했다(2026-12-03 예약 실행). 파일로 바로 받는다.
+        subprocess.check_call(
+            ["scp", "-q", "-i", REMOTE_KEY, "-o", "StrictHostKeyChecking=no",
+             "%s:%s" % (REMOTE_HOST, REMOTE_PATH), tmp])
         os.replace(tmp, cache)
     return cache
 
