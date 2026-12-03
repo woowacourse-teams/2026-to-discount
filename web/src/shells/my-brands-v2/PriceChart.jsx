@@ -78,10 +78,14 @@ function Tip({ active, payload, label, keys }) {
   const r = payload[0].payload
   return (
     <div className="v2-hist__tip">
-      <span>{md(label)}</span>
+      <span className="v2-hist__tip-d">{md(label)}</span>
       {keys.map((k) => {
         const v = r[k] ?? r[`${k}~`]
-        return v == null ? null : <b key={k} style={{ '--c': colorOf(k) }}>{LABEL[k]} {won(v)}{r[k] == null && <em> 기록 없음</em>}</b>
+        return v == null ? null : (
+          <div key={k} className="v2-hist__tip-row" style={{ '--c': colorOf(k) }}>
+            <span>{LABEL[k]}</span><b>{won(v)}</b><em>{r[k] == null ? '기록 없음' : ''}</em>
+          </div>
+        )
       })}
     </div>
   )
@@ -107,14 +111,16 @@ export default function PriceChart({ brand }) {
   const best = data?.best ?? []
   const span = windowDates(range)
   const clip = (ps) => (span ? ps.filter((p) => p.date >= span[0] && p.date <= span[span.length - 1]) : ps)
-  // 기록 없는 앱은 칩을 끄고 그리지 않는다. 고르면 차트가 빠져 높이가 바뀌고 포인터가 칩을 벗어나 점멸했다(2026-12-03 사용자).
+  // 기록 없는 앱은 그리지 않는다. 고르거나 가리키면 같은 높이의 그래프 자리에 문구만(차트가 빠져 높이가 바뀌면 포인터가 칩을 벗어나 점멸했다, 2026-12-03 사용자).
   const all = (byPlatform
     ? PLATFORMS.map(({ key }) => ({ key, points: clip(byPlatform[key] ?? []) }))
     : [{ key: 'best', points: clip(best) }]
   ).filter((s) => s.points.filter((p) => p.amount != null).length >= 2)
   const has = new Set(all.map((s) => s.key))
   // 가리킨 앱이 잠시, 누른 앱이 고정으로 그 앱만 보인다. 둘 다 없으면 모든 앱을 제 색으로.
-  const only = [hover, platform].find((k) => k && has.has(k)) ?? null
+  const pick = hover ?? platform
+  const none = pick != null && !has.has(pick)
+  const only = none ? null : pick
   const series = only ? all.filter((s) => s.key === only) : all
   const got = rowsOf(series)
   const rows = span && got.length ? span.map((d) => got.find((r) => r.date === d) ?? { date: d }) : got
@@ -140,9 +146,9 @@ export default function PriceChart({ brand }) {
     </div>
   )
   const plats = !byPlatform ? null : (
-    <div ref={platRef} className={`v2-seg v2-seg--plats${only && only === platform ? '' : ' v2-seg--all'}`}
-      onMouseOver={(e) => { const k = e.target.closest('[data-k]')?.dataset.k; setHover(k && has.has(k) ? k : null) }} onMouseLeave={() => setHover(null)}>
-      <HistoryPlatformChips value={platform && has.has(platform) ? platform : null} has={has} showAll={false}
+    <div ref={platRef} className={`v2-seg v2-seg--plats${platform ? '' : ' v2-seg--all'}`}
+      onMouseOver={(e) => { const k = e.target.closest('[data-k]')?.dataset.k; setHover(k ?? null) }} onMouseLeave={() => setHover(null)}>
+      <HistoryPlatformChips value={platform} has={has} showAll={false}
         onChange={(k) => setPlatform((o) => (o === k ? null : k))} className="v2-seg__row" chipClassName="v2-seg__btn" />
     </div>
   )
@@ -152,12 +158,11 @@ export default function PriceChart({ brand }) {
     <figure className="v2-hist" aria-label={`할인 기록${cur != null ? `, ${LABEL[hl]} 지금 ${won(cur)} 할인` : ''}`}>
       {plats}
       {ranges}
-      {cur != null && (
-        <p className="v2-hist__now" style={{ '--c': colorOf(hl) }}>
-          <span>{LABEL[hl]} 지금</span><b>{won(cur)} 할인</b>
-        </p>
-      )}
+      <p className="v2-hist__now" style={{ '--c': colorOf(hl), visibility: none || cur == null ? 'hidden' : undefined }}>
+        <span>{LABEL[hl]} 지금</span><b>{won(cur ?? 0)} 할인</b>
+      </p>
       <div className="v2-hist__chart">
+        {none ? <p className="v2-hist__none">할인 기록이 없어요.</p> : (
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer>
             <defs>
@@ -186,6 +191,7 @@ export default function PriceChart({ brand }) {
             })}
           </ComposedChart>
         </ResponsiveContainer>
+        )}
       </div>
     </figure>
   )
