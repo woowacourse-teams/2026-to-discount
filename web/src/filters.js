@@ -449,7 +449,9 @@ export function sortBrands(brands, { sorts, includeRandom = false, include = nul
  * 미리 보이는 허브로 보내는 설계(API FirstComeLinkFilter)가 있어 건드리지 않는다.
  */
 const hiddenYogiyoFirstCome = (o, firstComeChip, now) =>
-  o.platform === 'yogiyo' && o.firstCome === true && (o.soldOut === true || (!firstComeChip && beforeOpen(o, now)))
+  (o.platform === 'yogiyo' && o.firstCome === true && (o.soldOut === true || (!firstComeChip && beforeOpen(o, now))))
+  // 특정메뉴 한정(배민 사전예약 케이크 등)은 한정 칩에서만 보인다(2026-12-03 사용자, tracker #692)
+  || (!firstComeChip && o.firstCome === true && o.qualifier === '특정메뉴')
 
 /**
  * 공유 링크로 연 브랜드(걸러지지 않은 원본)에서 공유 대상 오퍼는 그대로 두고, 나머지는 목록과 같은 규칙으로 거른다(#433 리뷰).

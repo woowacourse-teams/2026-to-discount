@@ -495,6 +495,14 @@ test('요기요 선착순: 오픈 전엔 한정 칩에서만, 오픈 뒤엔 둘 
   assert.equal(shown(hot({ platform: 'baemin' }), defaultFilters(), before), 1) // 배민 선착순은 오픈 전에도 보인다
 })
 
+test('특정메뉴 선착순(배민 사전예약)은 한정 칩에서만 보인다', () => {
+  const pre = { platform: 'baemin', amount: 11000, firstCome: true, qualifier: '특정메뉴', badge: '사전예약' }
+  const shown = (filters) => applyFilters([{ name: '파스쿠찌', category: 'cafe', offers: [{ platform: 'baemin', amount: 3500 }, pre] }], filters)
+    .flatMap((b) => b.offers).filter((o) => o === pre).length
+  assert.equal(shown({ ...defaultFilters(), minAmount5k: false }), 0)
+  assert.equal(shown({ ...withCats('firstCome'), minAmount5k: false }), 1)
+})
+
 test('공유 링크 브랜드: 공유 대상 오퍼는 오픈 전이어도 남기고, 나머지 요기요 선착순은 목록처럼 거른다', () => {
   const hot = (extra) => ({ platform: 'yogiyo', amount: 4000, firstCome: true, badge: '오후 3시 오픈', ...extra })
   const standing = { platform: 'baemin', amount: 5000 }
