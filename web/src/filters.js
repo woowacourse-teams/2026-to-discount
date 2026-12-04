@@ -254,6 +254,13 @@ export function sortingAmount(offer) {
   return offer.amount ?? null
 }
 
+/**
+ * 한정 칩이 꺼진 화면(includesFrom이 preorder: false)에서는 사전예약 오퍼가 정렬, 카드 대표 금액, 최고 앱에 안 낀다.
+ * 기본 할인이 대표로 서고, 한정 칩에서는 한정 할인이 대표로 선다(2026-12-04 사용자). 오퍼는 카드 목록에 남는다.
+ * preorder를 안 넘긴 호출(PopularDock 등)은 지금처럼 넣는다.
+ */
+const preorderOut = (offer, include) => include?.preorder === false && isPreorder(offer)
+
 /** 넣을 것. `true`는 예전 호출(랜덤만)과 같다. 객체면 {random, menu}. */
 function includesOf(include) {
   if (include === true) return { random: true, menu: false }
@@ -273,6 +280,7 @@ function includesOf(include) {
  * 아예 없다.
  */
 export function comparable(offer, include = false) {
+  if (preorderOut(offer, include)) return false
   if (isBestCandidate(offer)) return true
   if (!comparableAxes(offer)) return false
   const inc = includesOf(include)
@@ -295,6 +303,7 @@ export function comparable(offer, include = false) {
  * 꺼져 있으면 sortingAmount가 null이라 안 낀다. 켜면 액면이 오른다.
  */
 function comparisonAmount(offer, include) {
+  if (preorderOut(offer, include)) return null
   // 1+1 묶음 행사는 최고 할인 후보는 아니지만 정렬값(15,000)으로 목록에 선다(2026-10-11 사용자). API와 같다.
   if (isBundle(offer) && !offer.soldOut) return offer.amount ?? null
   if (!comparableAxes(offer)) return null
@@ -352,7 +361,7 @@ function sortValue(brand, key, include) {
 export function includesFrom(f) {
   // 한정, 랜덤 탭에서는 불확정(랜덤) 오퍼를 비교에서 빼지 않는다 — 그 탭의 목적이 그 오퍼를 보는 것이다(2026-11-07 사용자).
   const inSpecialTab = [...(f.categories ?? [])].some(isSpecialCategory)
-  return { random: !!f.includeRandom || inSpecialTab, menu: !!f.includeMenu }
+  return { random: !!f.includeRandom || inSpecialTab, menu: !!f.includeMenu, preorder: [...(f.categories ?? [])].includes('firstCome') }
 }
 
 // 인기·최신은 방향 버튼이 없다. 항상 높은 순(많이 눌린 순, 최근 순).
@@ -451,6 +460,25 @@ export function sortBrands(brands, { sorts, includeRandom = false, include = nul
 const hiddenYogiyoFirstCome = (o, firstComeChip, now) =>
   o.platform === 'yogiyo' && o.firstCome === true && (o.soldOut === true || (!firstComeChip && beforeOpen(o, now)))
 
+/** 특정메뉴 선착순(배민 사전예약 케이크 등, tracker #692). 숨기지 않고 정렬 밖에 둔다(2026-12-04 사용자). */
+export const isPreorder = (o) => o.firstCome === true && o.qualifier === '특정메뉴'
+
+/**
+ * 한정 칩이 꺼져 있으면 사전예약 오퍼는 정렬에 안 낀다: 다른 오퍼로 브랜드를 세우고, 사전예약뿐인 브랜드는
+ * 정렬된 목록 뒤에 저희끼리 정렬해 둔다. 한정 칩에서는 다른 오퍼와 같이 할인액으로 선다(2026-12-04 사용자).
+ */
+function sortOutPreorder(brands, opts) {
+  const back = new Map()
+  const main = []
+  const rest = []
+  for (const b of brands) {
+    const offers = b.offers.filter((o) => !isPreorder(o))
+    if (offers.length === 0) rest.push(b)
+    else { const v = offers.length === b.offers.length ? b : { ...b, offers }; back.set(v, b); main.push(v) }
+  }
+  return [...sortBrands(main, opts).map((v) => back.get(v)), ...sortBrands(rest, { ...opts, include: { ...opts.include, preorder: true } })]
+}
+
 /**
  * 공유 링크로 연 브랜드(걸러지지 않은 원본)에서 공유 대상 오퍼는 그대로 두고, 나머지는 목록과 같은 규칙으로 거른다(#433 리뷰).
  * 받은 사람은 링크가 가리키는 오퍼를 오픈 전이나 소진이어도 봐야 한다. 같은 브랜드의 다른 요기요 선착순까지 전체 화면에 끼면 안 된다.
@@ -511,7 +539,7 @@ export function applyFilters(brands, filters, now = pageNow()) {
       return filters.categories.has(b.category) || special.length > 0
     })
   const include = includesFrom(filters)
-  const sorted = sortBrands(visible, { ...filters, include })
+  const sorted = firstComeChip ? sortBrands(visible, { ...filters, include }) : sortOutPreorder(visible, { ...filters, include })
   // 2026-10-15 사용자: 신규 탭 대신 기본 정렬일 때 신규(최고 오퍼가 신규인 브랜드)를 맨 위로. 신규끼리도 기본 정렬 순서.
   // 정렬을 바꾸면 끌어올리지 않고 전체 정렬을 따른다.
   if (sortSignature(filters.sorts) !== sortSignature(DEFAULT_SCALARS.sorts)) return sorted
