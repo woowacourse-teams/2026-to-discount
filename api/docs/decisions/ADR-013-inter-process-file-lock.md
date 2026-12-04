@@ -1,6 +1,7 @@
 # ADR-013. 단일 인스턴스 가정을 버리고 잠금 파일의 OS 락을 쓴다
 
 - 날짜: 2026-10-28
+- 찾는 말: 파일 락, FileLock, 동시성, 경쟁 조건, race condition, 무중단 배포, PushStateStore, GifticonStore, 기프티콘, ReentrantLock
 - 상태: 확정
 - 관련: 이슈 #192, PR #188(무중단 배포), [ADR-001](ADR-001-external-export-path.md), 설계 `docs/design/192-inter-process-file-lock.md`
 

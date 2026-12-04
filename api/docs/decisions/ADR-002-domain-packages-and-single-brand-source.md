@@ -1,6 +1,7 @@
 # ADR-002. 도메인 기준 패키지 분리, 브랜드 지식은 brands.yml 단일 출처
 
 - 날짜: 2026-07-29
+- 찾는 말: 패키지 구조, 도메인 패키지, brand-aliases.yml, 별칭, 카테고리, BRAND_CATEGORY, DDANGYO_LINKS, 브랜드 추가
 - 상태: 확정
 - 관련: [ADR-001](ADR-001-external-export-path.md),
   tracker ADR-012(tracker 저장소 `docs/decisions/ADR-012-three-repo-split-and-deployment.md`)

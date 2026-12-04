@@ -1,6 +1,7 @@
 # ADR-003. 홈은 요청 시점 데이터로 서버에서 그린다(SSR)
 
 - 날짜: 2026-10-01
+- 찾는 말: 서버 렌더링, SSR, hydration, LCP, 3.47초, 2.69초, Vercel 함수, 첫 화면 속도, 사전 렌더링
 - 상태: 확정
 - 대체: `docs/TECH-CHOICES.md`, `docs/DEV-ENVIRONMENT.md`, `docs/SEO-ACTIONS.md`, `docs/CAPABILITIES.md`의 "SSR 안 씀" 판단(홈에 한해)
 

@@ -2,6 +2,7 @@
 
 - 상태: 확정
 - 날짜: 2026-08-06
+- 찾는 말: 만료, expiresAt, 종료일 지남, 응답 필터, 요청 시점, 지난 쿠폰, 굽네치킨, 47건
 - 관련: [ADR-003](ADR-003-offer-detail-fields.md)(비어 있음도 데이터로 두는 원칙과의 경계), [ADR-006](ADR-006-dedup-merges-loser-detail.md)(중복 정리 규칙을 건드리지 않는 이유), `DiscountTier.expiresAt`(667968e)(구간별 종료일)
 
 ## 전제

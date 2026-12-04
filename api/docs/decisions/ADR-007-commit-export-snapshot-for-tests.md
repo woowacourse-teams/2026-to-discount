@@ -1,6 +1,7 @@
 # ADR-007. classpath export.json 스냅샷을 커밋해 테스트 픽스처로 쓴다
 
 - 날짜: 2026-07-30
+- 찾는 말: 테스트 픽스처, fixture, 운영 데이터 커밋, BrandControllerTest, SpringBootTest, CI, 107건
 - 상태: 대체됨. [ADR-009](ADR-009-synthetic-fixture-over-production-snapshot.md) (2026-08-06)
 
 > 이 결정의 전제 두 개가 모두 깨졌다. 저장소가 public이 됐고("private이라 노출 위험 없다"가 무효), "브랜드 구성이 크게 바뀔 때마다 다시 복사해 커밋하는 습관"은 끝내 생기지 않아 스냅샷이 07-29(107건, 13필드)에서 멈췄다. 아래 "결과"에 적은 대가가 그대로 실현된 셈이다.

@@ -1,6 +1,7 @@
 # ADR-011. 이벤트 원장은 새로 붙은 줄만 읽어 메모리 집계에 더한다
 
 - 날짜: 2026-10-14
+- 찾는 말: 증분, 증분 읽기, incremental, tail, offset, 바이트 위치, events.jsonl, readFrom, 전체 재읽기, 1.9초, SurveyEligibility, PopularityIndex
 - 상태: 확정
 - 관련: [ADR-005](ADR-005-first-party-analytics.md), mono `docs/ANALYTICS.md`, tracker `docs/REFACTOR-BACKLOG.md` 17번
 

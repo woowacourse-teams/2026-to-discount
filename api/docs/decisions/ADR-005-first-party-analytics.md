@@ -2,6 +2,7 @@
 
 - 상태: 확정
 - 날짜: 2026-07-29
+- 찾는 말: 자체 분석, 방문 측정, POST /api/events, 익명, GA4 미사용, 쿠키 동의, 재방문, 체류, 개인정보
 - 관련: tracker ADR-015(tracker 저장소 `docs/decisions/ADR-015-open-access-only-and-disclosure.md`)
 
 ## 전제

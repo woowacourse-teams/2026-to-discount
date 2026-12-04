@@ -1,6 +1,7 @@
 # ADR-002. 재방문 측정 정확도를 위해 GA4를 임시로 병행 도입한다
 
 - 날짜: 2026-07-30
+- 찾는 말: Google Analytics, GA4, 재방문율, localStorage, visitCount, Vercel Analytics, 쿠키, 임시 도입
 - 상태: 확정 (임시 조치, 재검토 필요)
 
 ## 전제

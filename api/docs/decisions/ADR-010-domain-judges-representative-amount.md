@@ -1,6 +1,7 @@
 # ADR-010. 카드 대표 금액은 도메인이 판정한다
 
 - 날짜: 2026-08-13
+- 찾는 말: 대표 금액, amountAsOf, 카드 금액, 표시 금액, 올리기, 내리기, 멤버십 구간, 품절 구간, OfferRecord
 - 상태: 확정
 - 관련: [ADR-003](ADR-003-offer-detail-fields.md), [ADR-006](ADR-006-dedup-merges-loser-detail.md),
   [ADR-008](ADR-008-drop-expired-offers-at-request-time.md),

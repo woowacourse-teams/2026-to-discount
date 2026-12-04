@@ -2,6 +2,7 @@
 
 - 상태: 확정
 - 날짜: 2026-07-29
+- 찾는 말: 중복 제거, preferredOver, 진 쪽, 상세 병합, merge, 조건 소실, 별칭 충돌
 - 관련: [ADR-003](ADR-003-offer-detail-fields.md), tracker ADR-016(tracker 저장소 `docs/decisions/ADR-016-confirmed-beats-recency-on-dedup.md`)
 
 ## 전제

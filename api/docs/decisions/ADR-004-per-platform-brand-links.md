@@ -2,6 +2,7 @@
 
 - 상태: 확정
 - 날짜: 2026-07-29
+- 찾는 말: links 맵, link 필드, 앱별 링크, 바로가기, s.baemin.com, 딥링크, Map<String,String>, 61개
 
 ## 전제
 

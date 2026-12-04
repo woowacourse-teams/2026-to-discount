@@ -1,6 +1,7 @@
 # ADR-012. Spring Boot 4.1과 Jackson 3으로 올리고, JSON 모양은 Jackson 2 기본값으로 지킨다
 
 - 날짜: 2026-10-14
+- 찾는 말: 버전 업그레이드, 마이그레이션, Spring Boot 4.1.1, 3.3.5, JacksonException, IOException, use-jackson2-defaults, JsonMapper
 - 상태: 확정
 - 관련: mono `docs/TECH-CHOICES.md`, [ADR-011](ADR-011-event-log-incremental-read.md), tracker `docs/REFACTOR-BACKLOG.md` 14번, 18번
 

@@ -1,6 +1,7 @@
 # ADR-001. export.json을 classpath 리소스가 아니라 외부 파일로
 
 - 날짜: 2026-07-28
+- 찾는 말: discount.export-path, classpath, 외부 파일, jar, 빈 배열, /api/reload, 데이터 경로, file:
 - 상태: 확정
 
 ## 전제
