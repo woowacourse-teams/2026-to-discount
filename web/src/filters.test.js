@@ -495,12 +495,18 @@ test('요기요 선착순: 오픈 전엔 한정 칩에서만, 오픈 뒤엔 둘 
   assert.equal(shown(hot({ platform: 'baemin' }), defaultFilters(), before), 1) // 배민 선착순은 오픈 전에도 보인다
 })
 
-test('특정메뉴 선착순(배민 사전예약)은 한정 칩에서만 보인다', () => {
-  const pre = { platform: 'baemin', amount: 11000, firstCome: true, qualifier: '특정메뉴', badge: '사전예약' }
-  const shown = (filters) => applyFilters([{ name: '파스쿠찌', category: 'cafe', offers: [{ platform: 'baemin', amount: 3500 }, pre] }], filters)
-    .flatMap((b) => b.offers).filter((o) => o === pre).length
-  assert.equal(shown({ ...defaultFilters(), minAmount5k: false }), 0)
-  assert.equal(shown({ ...withCats('firstCome'), minAmount5k: false }), 1)
+test('특정메뉴 선착순(배민 사전예약)은 기본 목록에서 정렬 밖(뒤), 한정 칩에서는 할인액으로 선다', () => {
+  const pre = (amount) => ({ platform: 'baemin', amount, firstCome: true, qualifier: '특정메뉴', badge: '사전예약' })
+  const brands = [
+    { name: '파스쿠찌', category: 'cafe', offers: [{ platform: 'baemin', amount: 3000 }, pre(20000)] },
+    { name: '뚜레쥬르', category: 'cafe', offers: [pre(9000)] },
+    { name: '파리바게뜨', category: 'cafe', offers: [pre(12000)] },
+    { name: '이디야', category: 'cafe', offers: [{ platform: 'baemin', amount: 4000 }] },
+  ]
+  const names = (f) => applyFilters(brands, { ...f, minAmount5k: false }).map((b) => b.name)
+  assert.deepEqual(names(defaultFilters()), ['이디야', '파스쿠찌', '파리바게뜨', '뚜레쥬르'])
+  assert.equal(applyFilters(brands, { ...defaultFilters(), minAmount5k: false })[1].offers.length, 2) // 숨기지 않는다
+  assert.deepEqual(names(withCats('firstCome')), ['파스쿠찌', '파리바게뜨', '뚜레쥬르'])
 })
 
 test('공유 링크 브랜드: 공유 대상 오퍼는 오픈 전이어도 남기고, 나머지 요기요 선착순은 목록처럼 거른다', () => {

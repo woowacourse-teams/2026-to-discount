@@ -449,9 +449,26 @@ export function sortBrands(brands, { sorts, includeRandom = false, include = nul
  * 미리 보이는 허브로 보내는 설계(API FirstComeLinkFilter)가 있어 건드리지 않는다.
  */
 const hiddenYogiyoFirstCome = (o, firstComeChip, now) =>
-  (o.platform === 'yogiyo' && o.firstCome === true && (o.soldOut === true || (!firstComeChip && beforeOpen(o, now))))
-  // 특정메뉴 한정(배민 사전예약 케이크 등)은 한정 칩에서만 보인다(2026-12-03 사용자, tracker #692)
-  || (!firstComeChip && o.firstCome === true && o.qualifier === '특정메뉴')
+  o.platform === 'yogiyo' && o.firstCome === true && (o.soldOut === true || (!firstComeChip && beforeOpen(o, now)))
+
+/** 특정메뉴 선착순(배민 사전예약 케이크 등, tracker #692). 숨기지 않고 정렬 밖에 둔다(2026-12-04 사용자). */
+export const isPreorder = (o) => o.firstCome === true && o.qualifier === '특정메뉴'
+
+/**
+ * 한정 칩이 꺼져 있으면 사전예약 오퍼는 정렬에 안 낀다: 다른 오퍼로 브랜드를 세우고, 사전예약뿐인 브랜드는
+ * 정렬된 목록 뒤에 저희끼리 정렬해 둔다. 한정 칩에서는 다른 오퍼와 같이 할인액으로 선다(2026-12-04 사용자).
+ */
+function sortOutPreorder(brands, opts) {
+  const back = new Map()
+  const main = []
+  const rest = []
+  for (const b of brands) {
+    const offers = b.offers.filter((o) => !isPreorder(o))
+    if (offers.length === 0) rest.push(b)
+    else { const v = offers.length === b.offers.length ? b : { ...b, offers }; back.set(v, b); main.push(v) }
+  }
+  return [...sortBrands(main, opts).map((v) => back.get(v)), ...sortBrands(rest, opts)]
+}
 
 /**
  * 공유 링크로 연 브랜드(걸러지지 않은 원본)에서 공유 대상 오퍼는 그대로 두고, 나머지는 목록과 같은 규칙으로 거른다(#433 리뷰).
@@ -513,7 +530,7 @@ export function applyFilters(brands, filters, now = pageNow()) {
       return filters.categories.has(b.category) || special.length > 0
     })
   const include = includesFrom(filters)
-  const sorted = sortBrands(visible, { ...filters, include })
+  const sorted = firstComeChip ? sortBrands(visible, { ...filters, include }) : sortOutPreorder(visible, { ...filters, include })
   // 2026-10-15 사용자: 신규 탭 대신 기본 정렬일 때 신규(최고 오퍼가 신규인 브랜드)를 맨 위로. 신규끼리도 기본 정렬 순서.
   // 정렬을 바꾸면 끌어올리지 않고 전체 정렬을 따른다.
   if (sortSignature(filters.sorts) !== sortSignature(DEFAULT_SCALARS.sorts)) return sorted
