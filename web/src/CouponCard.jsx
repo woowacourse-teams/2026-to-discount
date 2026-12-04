@@ -293,7 +293,7 @@ function ThumbIcon({ down = false }) {
 const OPEN_MS = 280
 const LEAVE_MS = 220
 function CouponCard({ brand, position, highlighted, onInteract, include = null, onHide, onReact, reaction = 'none', leaving = false, photo = false, compact = false, sharedKey, onShareTargetVisible }) {
-  const { best, rest, hasBest, bundles } = useMemo(() => splitOffers(brand.offers, include), [brand.offers, include?.random, include?.menu])
+  const { best, rest, hasBest, bundles } = useMemo(() => splitOffers(brand.offers, include), [brand.offers, include?.random, include?.menu, include?.preorder])
   usePageMinute() // 오픈 전 표시가 시각에 따라 바뀐다. 하이드레이션 중엔 서버 시각, 이후 분마다 다시 그린다(pageNow.js)
   const [phase, setPhase] = useState(false)
   const [cur, setCur] = useState(0) // 캐러셀에서 보이는 쿠폰. 브랜드명 옆 배지가 이걸 따른다

@@ -509,6 +509,13 @@ test('특정메뉴 선착순(배민 사전예약)은 기본 목록에서 정렬 
   assert.deepEqual(names(withCats('firstCome')), ['파스쿠찌', '파리바게뜨', '뚜레쥬르'])
 })
 
+test('카드 대표 금액: 전체에서는 사전예약을 빼고 기본 할인, 한정 칩에서는 한정 할인', () => {
+  const offers = [{ platform: 'baemin', amount: 3000 }, { platform: 'baemin', amount: 20000, firstCome: true, qualifier: '특정메뉴', badge: '사전예약' }]
+  assert.equal(displayBestAmount(offers, includesFrom(defaultFilters())), 3000)
+  assert.equal(displayBestAmount(offers, includesFrom({ ...withCats('firstCome'), includeMenu: true })), 20000)
+  assert.equal(displayBestAmount(offers.slice(1), includesFrom(defaultFilters())), null) // 사전예약뿐이면 대표 금액 없음
+})
+
 test('공유 링크 브랜드: 공유 대상 오퍼는 오픈 전이어도 남기고, 나머지 요기요 선착순은 목록처럼 거른다', () => {
   const hot = (extra) => ({ platform: 'yogiyo', amount: 4000, firstCome: true, badge: '오후 3시 오픈', ...extra })
   const standing = { platform: 'baemin', amount: 5000 }

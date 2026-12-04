@@ -254,6 +254,13 @@ export function sortingAmount(offer) {
   return offer.amount ?? null
 }
 
+/**
+ * 한정 칩이 꺼진 화면(includesFrom이 preorder: false)에서는 사전예약 오퍼가 정렬, 카드 대표 금액, 최고 앱에 안 낀다.
+ * 기본 할인이 대표로 서고, 한정 칩에서는 한정 할인이 대표로 선다(2026-12-04 사용자). 오퍼는 카드 목록에 남는다.
+ * preorder를 안 넘긴 호출(PopularDock 등)은 지금처럼 넣는다.
+ */
+const preorderOut = (offer, include) => include?.preorder === false && isPreorder(offer)
+
 /** 넣을 것. `true`는 예전 호출(랜덤만)과 같다. 객체면 {random, menu}. */
 function includesOf(include) {
   if (include === true) return { random: true, menu: false }
@@ -273,6 +280,7 @@ function includesOf(include) {
  * 아예 없다.
  */
 export function comparable(offer, include = false) {
+  if (preorderOut(offer, include)) return false
   if (isBestCandidate(offer)) return true
   if (!comparableAxes(offer)) return false
   const inc = includesOf(include)
@@ -295,6 +303,7 @@ export function comparable(offer, include = false) {
  * 꺼져 있으면 sortingAmount가 null이라 안 낀다. 켜면 액면이 오른다.
  */
 function comparisonAmount(offer, include) {
+  if (preorderOut(offer, include)) return null
   // 1+1 묶음 행사는 최고 할인 후보는 아니지만 정렬값(15,000)으로 목록에 선다(2026-10-11 사용자). API와 같다.
   if (isBundle(offer) && !offer.soldOut) return offer.amount ?? null
   if (!comparableAxes(offer)) return null
@@ -352,7 +361,7 @@ function sortValue(brand, key, include) {
 export function includesFrom(f) {
   // 한정, 랜덤 탭에서는 불확정(랜덤) 오퍼를 비교에서 빼지 않는다 — 그 탭의 목적이 그 오퍼를 보는 것이다(2026-11-07 사용자).
   const inSpecialTab = [...(f.categories ?? [])].some(isSpecialCategory)
-  return { random: !!f.includeRandom || inSpecialTab, menu: !!f.includeMenu }
+  return { random: !!f.includeRandom || inSpecialTab, menu: !!f.includeMenu, preorder: [...(f.categories ?? [])].includes('firstCome') }
 }
 
 // 인기·최신은 방향 버튼이 없다. 항상 높은 순(많이 눌린 순, 최근 순).
@@ -467,7 +476,7 @@ function sortOutPreorder(brands, opts) {
     if (offers.length === 0) rest.push(b)
     else { const v = offers.length === b.offers.length ? b : { ...b, offers }; back.set(v, b); main.push(v) }
   }
-  return [...sortBrands(main, opts).map((v) => back.get(v)), ...sortBrands(rest, opts)]
+  return [...sortBrands(main, opts).map((v) => back.get(v)), ...sortBrands(rest, { ...opts, include: { ...opts.include, preorder: true } })]
 }
 
 /**
