@@ -79,7 +79,8 @@
 .v2-bar__more--l { left: 0; background: linear-gradient(to right, #fff 55%, transparent); }
 .v2-bar__more--r { right: 0; justify-content: flex-end; background: linear-gradient(to left, #fff 55%, transparent); }
 .v2-bar--plats .v2-bar__item { height: auto; padding: 0.25rem 0.4rem 0.625rem; }
-.v2-bar--plats .platform-badge { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 0.75rem; border: 0; background: none; box-shadow: none; transition: filter .2s, opacity .2s; }
+/* 아이콘 테두리선과 옅은 그림자는 버튼에 건다(버튼이 overflow: hidden이라 안쪽 .pi에 걸면 잘린다, 2026-12-05 사용자) */
+.v2-bar--plats .platform-badge { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 0.75rem; border: 0; background: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 1px 4px rgba(0, 0, 0, .12); transition: filter .2s, opacity .2s; }
 .v2-bar--plats .platform-badge .pi, .v2-bar--plats .platform-badge img { inset: 0; padding: 0; border-radius: 0.75rem; }
 .v2-bar--plats .platform-badge[aria-pressed="false"] { filter: grayscale(1); opacity: .45; }
 .v2-bar--plats .v2-bar__item:hover > .platform-badge, .v2-bar--plats .platform-badge:focus-visible { filter: none; opacity: 1; }
