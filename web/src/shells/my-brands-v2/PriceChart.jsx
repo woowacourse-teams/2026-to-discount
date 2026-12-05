@@ -146,12 +146,12 @@ export default function PriceChart({ brand }) {
       ))}
     </Bar>
   )
-  // 앱 칸마다 패딩을 둔 상자(v2-bar__item)가 붙어 있어 로고 사이를 지나도 가리킴이 풀리지 않는다(2026-12-05 사용자).
+  // 앱 줄은 필터 시트 플랫폼 줄과 같은 꼴(app-pick, filter-sheet.css): 칸 패딩이 가리킴 영역이라 로고 사이를 지나도 풀리지 않는다(2026-12-05 사용자).
   const plats = !byPlatform ? null : (
-    <Bar className={`v2-bar--plats${platform ? '' : ' v2-bar--all'}`}
+    <Bar
       onMouseOver={(e) => { const k = e.target.closest('[data-k]')?.dataset.k; setHover(k ?? null) }} onMouseLeave={() => setHover(null)}>
       <HistoryPlatformChips value={platform} has={has} showAll={false}
-        onChange={(k) => setPlatform((o) => (o === k ? null : k))} className="v2-bar__row" itemClassName="v2-bar__item" />
+        onChange={(k) => setPlatform((o) => (o === k ? null : k))} className="v2-bar__row page-head__apps app-pick" itemClassName="app-pick__item" />
     </Bar>
   )
   if (!rows.length) return range === '1m' ? null : <figure className="v2-hist">{ranges}</figure>

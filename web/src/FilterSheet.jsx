@@ -74,9 +74,11 @@ export default function FilterSheet({ open, filters, brands, onApply, onClose })
           {/* A안 바의 앱 버튼을 그대로 쓴다. 배지 자체가 버튼이어야
               aria-pressed가 붙고, 거기 걸린 A안 규칙(체크 배지·안 고른 앱
               흐리기)이 그대로 산다. */}
-          <div className="sheet__apps page-head__apps">
+          <div className="sheet__apps page-head__apps app-pick">
             {PLATFORMS.map((p) => (
-              <span key={p.key} className="platform-badge-wrap">
+              // 칸 패딩을 눌러도 그 앱이 골라진다(app-pick, filter-sheet.css)
+              <span key={p.key} className="platform-badge-wrap app-pick__item"
+                onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector('button')?.click() }}>
                 <PlatformBadge
                   platformKey={p.key}
                   active={draft.platforms.has(p.key)}
