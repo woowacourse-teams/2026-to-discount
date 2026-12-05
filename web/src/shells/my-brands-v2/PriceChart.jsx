@@ -1,8 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useEffect, useId, useState } from 'react'
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fetchHistory } from '../../api.js'
 import { won } from '../../OfferChip.jsx'
 import HistoryPlatformChips from '../../HistoryPlatformChips.jsx'
+import { useScrollMore } from '../../MenuBar.jsx'
 import { APP_COLOR, PLATFORMS, SHORT_LABEL } from '../../platforms.js'
 import { track } from '../../analytics.js'
 
@@ -32,19 +33,19 @@ export function prefetchHistory(brand, range = '1m') {
   return historyCache.get(key)
 }
 
-// 묶인 버튼 줄에서 고른 칸 표시 하나가 미끄러져 간다(2026-11-28 사용자). 고른 칸 자리를 재어 CSS 변수로 넘긴다.
-function useSlide() {
-  const ref = useRef(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    const a = el?.querySelector('[aria-pressed="true"]')
-    if (!a) return
-    for (const [k, v] of [['--x', a.offsetLeft], ['--y', a.offsetTop], ['--w', a.offsetWidth], ['--h', a.offsetHeight]]) el.style.setProperty(k, `${v}px`)
-  })
-  return ref
+// 앱 줄, 기간 줄은 홈 분류 바(MenuBar)와 같은 꼴이다: 판 없이 글자, 고른 칸은 밑줄, 넘치면 양끝 화살표(2026-12-05 사용자).
+function Bar({ label, className = '', children, ...rest }) {
+  const [ref, more] = useScrollMore()
+  return (
+    <div className={`v2-bar ${className}`} {...rest}>
+      <span className={`v2-bar__more v2-bar__more--l${more.left ? ' v2-bar__more--on' : ''}`} aria-hidden="true">‹</span>
+      <span className={`v2-bar__more v2-bar__more--r${more.right ? ' v2-bar__more--on' : ''}`} aria-hidden="true">›</span>
+      <div ref={ref} className="v2-bar__list" role={label ? 'group' : undefined} aria-label={label}>{children}</div>
+    </div>
+  )
 }
 
-// 날짜별 한 줄로 합친다. 앱마다 본 날(k)과 못 본 날 점선(k~)을 따로 둔다.
+// 날짜별 한 줄로 합친다. 앱마다 본 날(k)과 못 본 날(k~)을 따로 둔다. 둘 다 같은 실선으로 그리고(2026-12-05 사용자: 점선 없앰) 툴팁만 "기록 없음"으로 가른다.
 // 점선은 이어지는 본 날 끝점까지 포함해 실선과 끊김 없이 붙는다(떠 있는 점선 조각이 생기지 않게).
 export function rowsOf(series) {
   const byDate = new Map()
@@ -63,15 +64,16 @@ export function rowsOf(series) {
 }
 
 // 끊긴 실선의 끝에 작은 점. 끊긴 날은 할인이 없던 날이라 이어 그리면 없던 할인을 있었던 것처럼 보인다.
-// 점은 선이 거기서 멈췄다는 표시가 되고, 하루짜리 기록(선이 안 그려짐)도 보이게 한다. 점선(못 본 날)으로 이어지는 끝은 찍지 않는다.
+// 점은 선이 거기서 멈췄다는 표시가 되고, 하루짜리 기록(선이 안 그려짐)도 보이게 한다.
+// 본 날과 못 본 날을 한 실선으로 그린다(따로 그리면 겹친 바탕이 세로 띠로 진해졌다).
+const valOf = (k) => (r) => r[k] ?? r[`${k}~`]
 const edgeDot = (rows, k, c) => function EdgeDot({ cx, cy, index }) {
   const r = rows[index]
-  const open = (q) => q == null || (q[k] == null && q[`${k}~`] == null)
-  if (r?.[k] == null || cy == null || !(open(rows[index - 1]) || open(rows[index + 1]))) return <g key={index} />
+  const open = (q) => q == null || valOf(k)(q) == null
+  if (r == null || valOf(k)(r) == null || cy == null || !(open(rows[index - 1]) || open(rows[index + 1]))) return <g key={index} />
   return <circle key={index} cx={cx} cy={cy} r={2.6} fill={c} stroke="#fff" strokeWidth={1} />
 }
 
-const lastOf = (rows, k) => { for (let i = rows.length - 1; i >= 0; i--) { const v = rows[i][k] ?? rows[i][`${k}~`]; if (v != null) return v } return null }
 
 function Tip({ active, payload, label, keys }) {
   if (!active || !payload?.length) return null
@@ -92,14 +94,14 @@ function Tip({ active, payload, label, keys }) {
 }
 
 // 전체는 앱마다 곡선을 겹치되 지금 할인이 가장 큰 앱만 색, 나머지는 회색. 가리키거나 누른 앱으로 색이 옮겨 간다(2026-11-28 사용자).
-export default function PriceChart({ brand }) {
+// now: 앱별 지금 할인(시트의 할인 상세와 같은 오퍼). "지금" 줄은 이것만 쓴다. 기록의 마지막 점은 그날 최고값이고
+// 지금 오퍼가 없는 앱은 예전 기록까지 거슬러 잡혀 지금 할인이 아니었다(2026-12-06 사용자).
+export default function PriceChart({ brand, now = {} }) {
   const [range, setRange] = useState('1m')
   const [platform, setPlatform] = useState(null) // null = 모든 앱
   const [hover, setHover] = useState(null)
   const [data, setData] = useState(null)
   const [drawn, setDrawn] = useState(false) // 첫 그리기만 애니메이션, 이후 전환은 바로(2026-12-03 사용자)
-  const rangeRef = useSlide()
-  const platRef = useSlide()
   const gid = useId().replace(/:/g, '')
   useEffect(() => {
     let live = true
@@ -125,9 +127,10 @@ export default function PriceChart({ brand }) {
   const got = rowsOf(series)
   const rows = span && got.length ? span.map((d) => got.find((r) => r.date === d) ?? { date: d }) : got
   const keys = series.map((s) => s.key)
-  const lead = keys.reduce((a, k) => (a == null || (lastOf(rows, k) ?? -1) > (lastOf(rows, a) ?? -1) ? k : a), null)
+  const nowOf = (k) => (k === 'best' ? Math.max(...Object.values(now), -1) : now[k] ?? -1)
+  const lead = keys.reduce((a, k) => (a == null || nowOf(k) > nowOf(a) ? k : a), null)
   const hl = only ?? lead
-  const cur = hl ? lastOf(rows, hl) : null
+  const cur = hl && nowOf(hl) >= 0 ? nowOf(hl) : null
   const anim = { isAnimationActive: !drawn, animationDuration: 800 }
   // 끝 신호(onAnimationEnd)는 크기 맞춤으로 첫 애니메이션이 끊길 때도 와서 시간으로 끈다.
   const ready = rows.length > 0
@@ -138,19 +141,20 @@ export default function PriceChart({ brand }) {
   }, [ready, drawn])
 
   const ranges = (
-    <div className="v2-seg" role="group" aria-label="기간" ref={rangeRef}>
+    <Bar label="기간">
       {RANGES.map(([k, label]) => (
-        <button key={k} type="button" className="v2-seg__btn" aria-pressed={range === k}
+        <button key={k} type="button" className={`v2-bar__item${range === k ? ' v2-bar__item--on' : ''}`} aria-pressed={range === k}
           onClick={() => { if (k !== range) track('history_range_change', { brand, from: range, to: k }); setRange(k) }}>{label}</button>
       ))}
-    </div>
+    </Bar>
   )
+  // 앱 줄은 필터 시트 플랫폼 줄과 같은 꼴(app-pick, filter-sheet.css): 칸 패딩이 가리킴 영역이라 로고 사이를 지나도 풀리지 않는다(2026-12-05 사용자).
   const plats = !byPlatform ? null : (
-    <div ref={platRef} className={`v2-seg v2-seg--plats${platform ? '' : ' v2-seg--all'}`}
+    <Bar
       onMouseOver={(e) => { const k = e.target.closest('[data-k]')?.dataset.k; setHover(k ?? null) }} onMouseLeave={() => setHover(null)}>
       <HistoryPlatformChips value={platform} has={has} showAll={false}
-        onChange={(k) => setPlatform((o) => (o === k ? null : k))} className="v2-seg__row" chipClassName="v2-seg__btn" />
-    </div>
+        onChange={(k) => setPlatform((o) => (o === k ? null : k))} className="v2-bar__row page-head__apps app-pick" itemClassName="app-pick__item" />
+    </Bar>
   )
   if (!rows.length) return range === '1m' ? null : <figure className="v2-hist">{ranges}</figure>
 
@@ -174,6 +178,8 @@ export default function PriceChart({ brand }) {
               ))}
             </defs>
             <CartesianGrid vertical={false} stroke="#eef0f3" />
+            {/* 매주 월요일에 세로 구분선. 주 단위로 끊어 읽힌다(2026-12-05 사용자) */}
+            {rows.filter((r) => new Date(r.date).getUTCDay() === 1).map((r) => <ReferenceLine key={r.date} x={r.date} stroke="#dfe3e8" ifOverflow="hidden" />)}
             <XAxis dataKey="date" tickFormatter={md} tickLine={false} axisLine={false} minTickGap={24} tick={{ fontSize: 12, fill: '#8b95a1' }} />
             <YAxis width={44} tickLine={false} axisLine={false} tickCount={4} domain={[0, 'auto']}
               tickFormatter={(v) => (v >= 1000 ? `${v / 1000}천` : v)} tick={{ fontSize: 12, fill: '#8b95a1' }} />
@@ -181,12 +187,9 @@ export default function PriceChart({ brand }) {
             {keys.map((k) => {
               const c = colorOf(k)
               return [
-                <Area key={`a${k}`} dataKey={k} type="monotoneX" stroke="none" fill={`url(#${gid}-${k})`} connectNulls={false} activeDot={false} {...anim} />,
-                <Area key={`b${k}`} dataKey={`${k}~`} type="monotoneX" stroke="none" fill={`url(#${gid}-${k})`} fillOpacity={0.5} connectNulls={false} activeDot={false} legendType="none" {...anim} />,
-                <Line key={`s${k}`} dataKey={k} type="monotoneX" stroke={c} strokeWidth={2.4} dot={edgeDot(rows, k, c)}
+                <Area key={`a${k}`} dataKey={valOf(k)} type="monotoneX" stroke="none" fill={`url(#${gid}-${k})`} connectNulls={false} activeDot={false} {...anim} />,
+                <Line key={`s${k}`} dataKey={valOf(k)} type="monotoneX" stroke={c} strokeWidth={2.4} dot={edgeDot(rows, k, c)}
                   activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff', fill: c }} connectNulls={false} {...anim} />,
-                <Line key={`c${k}`} dataKey={`${k}~`} type="monotoneX" stroke={c} strokeWidth={1.8} strokeDasharray="4 4" dot={false}
-                  activeDot={false} connectNulls={false} legendType="none" {...anim} />,
               ]
             })}
           </ComposedChart>

@@ -55,6 +55,18 @@
 /* A 바의 앱 줄 규칙(멤버십 라벨 자리 21px, 회색 판, 위 여백)은 시트 안에선
    군더더기다 — 체크 배지가 위로 삐져나오고 빈 판이 남았다(2026-09-16 360px). */
 .sheet__apps.page-head__apps { padding: 6px 0 0 6px; margin: 0; background: none; }
+/* 앱 고르기 공용 꼴(2026-12-05 사용자): 필터 시트 플랫폼 줄과 할인 기록 앱 줄이 같이 쓴다. 배지는 홈 앱 줄(.page-head__apps)
+   규칙(체크, 흐리기, 앱 색)을 그대로 받고, 여기서 셋을 더한다.
+   - 칸(app-pick__item)의 패딩이 누름, 가리킴 영역이다. 칸 사이 틈은 0 — 틈이 있으면 로고 사이를 지날 때 가리킴이 풀렸다.
+   - 고른 앱은 체크에 더해 분류 바처럼 밑줄.
+   - 그림자는 얇은 테두리선을 더해 흰 아이콘(쿠팡이츠)도 바탕에서 갈린다. */
+.page-head__apps.app-pick { gap: 0; margin: 0; padding: 0; background: none; flex-wrap: nowrap; }
+.app-pick__item { position: relative; flex: none; display: flex; padding: 9px 7px 11px; cursor: pointer; }
+.app-pick__item:has(> [aria-pressed="true"])::after { content: ''; position: absolute; left: 3px; right: 3px; bottom: 0; height: 2.5px; border-radius: 2px; background: var(--sale); }
+.app-pick .platform-badge { box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 1px 3px rgba(0, 0, 0, .2); transition: transform 140ms ease, filter .2s, opacity .2s; }
+.app-pick .platform-badge[aria-pressed="true"] { box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 2px 7px rgba(0, 0, 0, .26); }
+.app-pick .platform-badge[aria-pressed="false"] { box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .12); }
+.app-pick__item:hover > .platform-badge { transform: translateY(-1px); opacity: 1; filter: none; }
 .sheet__chips { display: flex; gap: .4rem; flex-wrap: wrap; }
 .sheet__chip {
   border: 1px solid var(--border);

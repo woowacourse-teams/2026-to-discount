@@ -27,6 +27,9 @@ export default function DetailSheet({ card, position, include, closing, sharedKe
   const animated = typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
   const downOnScrim = useRef(false)
   const offers = detailOf(card.brand, include)
+  // 할인 기록 "지금" 줄: 앱별로 이 시트에 보이는 오퍼 중 가장 큰 할인(채도 뺀 품절, 랜덤 등은 뺀다)
+  const now = {}
+  for (const o of offers) if (!o.dim && o.offer.amount != null) now[o.platform] = Math.max(now[o.platform] ?? 0, o.offer.amount)
 
   // 열려 있는 동안 뒤 목록은 스크롤되지 않는다(FilterSheet와 같은 방식).
   useEffect(() => {
@@ -93,7 +96,7 @@ export default function DetailSheet({ card, position, include, closing, sharedKe
         <div className="sheet__body v2-sheet__body">
           {/* 두 탭의 칸이 같은 자리에 겹쳐 있어(숨긴 쪽은 안 보일 뿐 자리는 차지) 팝업 높이는 더 긴 쪽에 맞고 탭을 바꿔도 안 변한다. */}
           <div role="tabpanel" id="v2panel-history" aria-labelledby="v2tab-history" className={`v2-panel v2-panel--history${tab === 'history' ? '' : ' v2-panel--off'}`} aria-hidden={tab !== 'history'} inert={tab !== 'history' ? '' : undefined}>
-            {histSeen && <PriceChart brand={card.name} />}
+            {histSeen && <PriceChart brand={card.name} now={now} />}
           </div>
           <ul ref={offersRef} role="tabpanel" id="v2panel-offers" aria-labelledby="v2tab-offers" className={`v2-panel v2-panel--offers v2-sheet__offers${tab === 'offers' ? '' : ' v2-panel--off'}`} aria-hidden={tab !== 'offers'} inert={tab !== 'offers' ? '' : undefined}>
             {offers.map((o, i) => (
