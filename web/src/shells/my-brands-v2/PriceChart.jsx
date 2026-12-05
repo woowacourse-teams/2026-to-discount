@@ -74,7 +74,6 @@ const edgeDot = (rows, k, c) => function EdgeDot({ cx, cy, index }) {
   return <circle key={index} cx={cx} cy={cy} r={2.6} fill={c} stroke="#fff" strokeWidth={1} />
 }
 
-const lastOf = (rows, k) => { for (let i = rows.length - 1; i >= 0; i--) { const v = rows[i][k] ?? rows[i][`${k}~`]; if (v != null) return v } return null }
 
 function Tip({ active, payload, label, keys }) {
   if (!active || !payload?.length) return null
@@ -95,7 +94,9 @@ function Tip({ active, payload, label, keys }) {
 }
 
 // 전체는 앱마다 곡선을 겹치되 지금 할인이 가장 큰 앱만 색, 나머지는 회색. 가리키거나 누른 앱으로 색이 옮겨 간다(2026-11-28 사용자).
-export default function PriceChart({ brand }) {
+// now: 앱별 지금 할인(시트의 할인 상세와 같은 오퍼). "지금" 줄은 이것만 쓴다. 기록의 마지막 점은 그날 최고값이고
+// 지금 오퍼가 없는 앱은 예전 기록까지 거슬러 잡혀 지금 할인이 아니었다(2026-12-06 사용자).
+export default function PriceChart({ brand, now = {} }) {
   const [range, setRange] = useState('1m')
   const [platform, setPlatform] = useState(null) // null = 모든 앱
   const [hover, setHover] = useState(null)
@@ -126,9 +127,10 @@ export default function PriceChart({ brand }) {
   const got = rowsOf(series)
   const rows = span && got.length ? span.map((d) => got.find((r) => r.date === d) ?? { date: d }) : got
   const keys = series.map((s) => s.key)
-  const lead = keys.reduce((a, k) => (a == null || (lastOf(rows, k) ?? -1) > (lastOf(rows, a) ?? -1) ? k : a), null)
+  const nowOf = (k) => (k === 'best' ? Math.max(...Object.values(now), -1) : now[k] ?? -1)
+  const lead = keys.reduce((a, k) => (a == null || nowOf(k) > nowOf(a) ? k : a), null)
   const hl = only ?? lead
-  const cur = hl ? lastOf(rows, hl) : null
+  const cur = hl && nowOf(hl) >= 0 ? nowOf(hl) : null
   const anim = { isAnimationActive: !drawn, animationDuration: 800 }
   // 끝 신호(onAnimationEnd)는 크기 맞춤으로 첫 애니메이션이 끊길 때도 와서 시간으로 끈다.
   const ready = rows.length > 0
