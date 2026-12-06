@@ -1417,4 +1417,29 @@ class BrandComparisonServiceTest {
         assertNull(o.link());
         assertEquals(LinkSource.NONE, o.linkSource());
     }
+
+    @Test
+    void firstComeBeforeOpeningDoesNotReplaceTheStandingOffer() {
+        // 2026-12-06 요기요: "오후 3시 오픈" 선착순이 상시보다 커 상시 자리를 차지했고 오픈 전 웹이 숨겨 상시까지 사라졌다.
+        String brands = """
+                brands:
+                  BBQ:
+                    category: chicken
+                """;
+        List<OfferRecord> records = List.of(
+                ledger("yogiyo", "BBQ", "배짱할인 선착순", "오후 3시 오픈 선착순", "https://example.test/yogiyo", 8000),
+                ledger("yogiyo", "BBQ", "쿠폰함 보유쿠폰", null, "https://example.test/yogiyo", 3000));
+
+        List<Offer> before = serviceWith(records, brands, Clock.fixed(Instant.parse("2026-10-24T05:00:00Z"), SEOUL)) // KST 14:00
+                .compare().get(0).offers();
+        assertEquals(2, before.size(), "오픈 전에는 상시와 선착순이 따로 내려간다");
+        assertTrue(before.stream().anyMatch(o -> !o.firstCome() && o.amount() == 3000), "상시가 남는다");
+        assertTrue(before.stream().anyMatch(o -> o.firstCome() && o.amount() == 8000));
+
+        List<Offer> after = serviceWith(records, brands, Clock.fixed(Instant.parse("2026-10-24T06:30:00Z"), SEOUL)) // KST 15:30
+                .compare().get(0).offers();
+        assertEquals(1, after.size(), "오픈 뒤에는 예전처럼 한 칸으로 합친다");
+        assertTrue(after.get(0).firstCome());
+        assertEquals(8000, after.get(0).amount());
+    }
 }

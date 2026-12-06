@@ -95,7 +95,7 @@ public class BrandComparisonService {
     }
 
     /** 같은 앱의 선착순 칸과 상시 칸을(확실성이 같다) 한 칸으로 합친다. */
-    private static void mergeSameFirstCome(Map<String, Offer> offersBySlot) {
+    private static void mergeSameFirstCome(Map<String, Offer> offersBySlot, LocalTime now) {
         for (String slot : List.copyOf(offersBySlot.keySet())) {
             if (!slot.endsWith("#first-come")) continue;
             String platform = slot.substring(0, slot.length() - "#first-come".length());
@@ -103,6 +103,10 @@ public class BrandComparisonService {
             Offer standing = offersBySlot.get(platform);
             // 확실성이 다르면(랜덤·상한 대 확정) 금액으로 견줄 수 없어 둘 다 둔다.
             if (standing == null || first.certainty() != standing.certainty()) continue;
+            // 오픈 전 선착순은 상시를 대체하지 않는다. 둘 다 두고 웹 규칙(오픈 전은 한정 칩에서만)에 맡긴다.
+            // 2026-12-06 요기요 "오후 3시 오픈" 선착순이 상시보다 커 상시 자리를 차지했고, 웹이 오픈 전 요기요 선착순을
+            // 숨겨 14~15시에 그 브랜드의 요기요 상시 할인이 화면에서 사라졌다. 소진은 아래에서 상시가 선다.
+            if (!first.soldOut() && FirstComeLinkFilter.beforeOpen(first, now)) continue;
             // 금액이 다르면 선착순을 상시의 한 구간으로 붙인다(2026-10-15 사용자, Offer#withFirstComeTier).
             // 2026-09-30 청년피자 쿠팡이츠 선착순 10,000원과 상시 7,000원이 두 오퍼로 떴고, 그 뒤 큰 쪽만
             // 세웠더니 선착순이 소진된 줄 모르는 사이 상시를 가렸다.
@@ -270,11 +274,11 @@ public class BrandComparisonService {
 
         // 선착순 배너가 원장 오퍼와 같은 쿠폰이면(금액과 확실성이 같다) 따로 세우지 않고 예전처럼
         // 한 칸으로 합친다. 2026-09-30 던킨 땡겨요: 배너와 원장이 같은 7,000원인데 두 번 떴다.
-        byBrand.values().forEach(BrandComparisonService::mergeSameFirstCome);
+        LocalTime now = LocalTime.now(clock);
+        byBrand.values().forEach(slots -> mergeSameFirstCome(slots, now));
 
         // 오픈 전 배민 선착순은 브랜드 페이지에 쿠폰이 없어 배짱할인 허브로 보낸다(오픈 뒤엔 원래 링크). 칸을 합친 뒤에
         // 건다: 합치면서 오픈 시각 조건이 다른 기록에서 오는 경우가 있어 합친 오퍼의 조건과 링크로 판정해야 한다.
-        LocalTime now = LocalTime.now(clock);
         byBrand.values().forEach(slots -> slots.replaceAll((slot, o) -> FirstComeLinkFilter.apply(o, now)));
 
         // 신규 여부는 이력이 판정한다(설계 2026-10-09). 금액 없는 오퍼는 모름(null).
