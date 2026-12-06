@@ -44,6 +44,13 @@ public final class FirstComeLinkFilter {
         return offer.withFilterLink(BAEMIN_BAEJJANG_HUB_LINK);
     }
 
+    /** 오픈 시각(배지 먼저, 없으면 조건 글자)이 아직 안 됐나. 웹 pageNow.js beforeOpen과 같은 판정. 못 읽으면 false. */
+    public static boolean beforeOpen(Offer offer, LocalTime now) {
+        LocalTime opens = opensAt(offer.badge());
+        if (opens == null) opens = opensAt(offer.conditions());
+        return opens != null && now.isBefore(opens);
+    }
+
     static LocalTime opensAt(String conditions) {
         if (conditions == null) {
             return null;
