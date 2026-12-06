@@ -29,6 +29,7 @@
 4. [실험과 검증](#실험과-검증)
 5. [트러블슈팅](#트러블슈팅)
 6. [기타 상세](#기타-상세)
+7. [실행 방법](#실행-방법)
 
 ## 오버뷰
 
@@ -265,6 +266,17 @@ flowchart LR
 | [`docs/`](docs/) | 설계, 결정 기록, 회고, 실험 판정 |
 
 수집기는 비공개 저장소에 있습니다([ADR-002](docs/decisions/ADR-002-mono-is-the-public-source.md)). 처음이면 [온보딩](ONBOARDING.md)부터 읽습니다.
+
+### 실행 방법
+
+```bash
+cd api && ./gradlew bootRun            # http://localhost:8080/api/brands
+cd web && npm install && npm run dev   # http://localhost:5173
+```
+
+- 요구 사항: Java 17, Node.js
+- 할인 데이터 경로(`DISCOUNT_EXPORT_PATH`)를 주지 않으면 스키마 예시 데이터만 뜹니다. 데이터 경로, 로컬 api 연결, 테스트 명령은 [온보딩](ONBOARDING.md#실행)에 있습니다.
+- 수집기(폰 판독)는 비공개 저장소라 이 저장소에서는 돌리지 않습니다.
 
 ### 팀
 
