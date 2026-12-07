@@ -714,7 +714,9 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
             const card = <Card key={b.name} {...props} photo={homePhoto} compact={homeCompact} />
             // 한정 오퍼는 세 번째 카드 뒤에 유지한다.
             // 비노출군(#348)은 배너 자리(자리 잡기 상자 포함)를 그리지 않는다. 배너 데이터는 허브 링크 때문에 그대로 받는다.
-            const banner = index === 2 && !bannerHoldout() && (banners == null
+            // 서버 렌더와 첫 하이드레이션은 비노출군을 모르니 모두 자리 잡기 상자만 그리고, 배너는 마운트 뒤 노출군에만 그린다
+            // (서버 HTML에 배너가 실려 비노출군에 보이거나 하이드레이션이 어긋나지 않게).
+            const banner = index === 2 && !(mounted && bannerHoldout()) && (!mounted || banners == null
               ? <div key="inline-banners" className="inline-banners banner-slot banner-slot--pending" aria-hidden="true" />
               : banners.length > 0 && <div key="inline-banners" className="inline-banners"><EventBanner banners={banners} inline /></div>)
             return [card, banner, index + 1 === surveyPosition && inlineSurvey]
