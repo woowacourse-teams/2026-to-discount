@@ -72,6 +72,11 @@
       "permanent": false
     },
     {
+      "source": "/insight",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/brand/:name.html",
       "destination": "/brand/:name",
       "permanent": true
