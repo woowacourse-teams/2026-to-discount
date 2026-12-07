@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { availableMetrics, metricPoints, plotLines, rangeStats, shareRows, sliceByRange, toPoint, trendPoints } from './insightModel.js'
+import { availableMetrics, metricPoints, plotLines, rangeStats, shareRows, sliceByRange, toPoint, brandWeekPoints } from './insightModel.js'
 
 const D = (date, baemin, carriedShare = 0) => ({ date, median: { baemin }, carriedShare: { baemin: carriedShare } })
 
@@ -10,8 +10,8 @@ test('이어 쓴 값은 점선, null은 끊김, 0은 0으로 그린다', () => {
   assert.deepEqual(toPoint('d', { amount: 0, carried: false }), { date: 'd', amount: 0, line: 'solid' })
 
   // 전부 이어 쓴 날(carriedShare 1)만 점선, 일부 이어 쓴 날은 실선
-  const pts = trendPoints([D('2026-09-01', 4000), D('2026-09-02', 4000, 1), D('2026-09-03', 3000, 0.5),
-    D('2026-09-04', null), D('2026-09-05', 0), D('2026-09-06', 0)], 'baemin')
+  const pts = metricPoints([D('2026-09-01', 4000), D('2026-09-02', 4000, 1), D('2026-09-03', 3000, 0.5),
+    D('2026-09-04', null), D('2026-09-05', 0), D('2026-09-06', 0)], 'baemin', 'median')
   assert.deepEqual(pts.map((p) => p.line), ['solid', 'carried', 'solid', 'break', 'solid', 'solid'])
 
   const m = plotLines([{ key: 'baemin', points: pts }])
@@ -24,10 +24,11 @@ test('이어 쓴 값은 점선, null은 끊김, 0은 0으로 그린다', () => {
   assert.ok(!solid[0].includes(`${xy[3].x} `), '끊긴 날을 지나가는 선이 없다')
 })
 
-test('지수는 기준일 첫 값을 100으로, 기준값이 없으면 그리지 않는다', () => {
-  const pts = trendPoints([D('2026-08-31', 2000), D('2026-09-01', 4000), D('2026-09-02', 5000)], 'baemin', 'index')
-  assert.deepEqual(pts.map((p) => p.amount), [50, 100, 125])
-  assert.ok(trendPoints([D('2026-09-01', null)], 'baemin', 'index').every((p) => p.amount == null))
+test('히트맵 행 곡선: 빈 주는 끊김, 이어 쓴 주는 점선', () => {
+  const row = { cells: { baemin: [{ max: 3000, carried: false }, null, { max: 2000, carried: true }] } }
+  assert.deepEqual(brandWeekPoints(row, 'baemin', ['w1', 'w2', 'w3']).map((p) => [p.amount, p.line]),
+    [[3000, 'solid'], [null, 'break'], [2000, 'carried']])
+  assert.ok(brandWeekPoints(row, 'yogiyo', ['w1']).every((p) => p.line === 'break'))
 })
 
 test('비율은 분모 30 미만이거나 null이면 그리지 않는다', () => {

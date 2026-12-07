@@ -7,7 +7,6 @@ export const MIN_N = 30
 export const APPS = ['baemin', 'coupangeats', 'yogiyo', 'ddangyo']
 export const SHORT = SHORT_LABEL
 export const COLOR = APP_COLOR
-export const INDEX_BASE = '2026-09-01' // 지수 100인 날(설계 §요소 평가표)
 
 export const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`
 
@@ -17,15 +16,12 @@ export function toPoint(date, v) {
   return { date, amount: v.amount, line: v.carried ? 'carried' : 'solid' }
 }
 
-// B 추이의 한 앱 값. 그날 그 앱을 하나도 못 보고 전부 이어 쓴 날(carriedShare 1)만 점선으로 본다.
-// ponytail: 중앙값은 이어 쓴 값이 섞여도 한 숫자라 "전부 이어 쓴 날"만 가른다. 비율로 가르려면 문턱을 정해야 한다.
-export function trendPoints(days, app, mode = 'won') {
-  const raw = days.map((d) => toPoint(d.date, d.median?.[app] == null ? null
-    : { amount: d.median[app], carried: (d.carriedShare?.[app] ?? 0) >= 1 }))
-  if (mode !== 'index') return raw
-  const base = raw.find((p) => p.date >= INDEX_BASE && p.amount > 0)?.amount
-  if (!base) return raw.map((p) => ({ ...p, amount: null, line: 'break' }))
-  return raw.map((p) => (p.amount == null ? p : { ...p, amount: Math.round((p.amount / base) * 1000) / 10 }))
+// 히트맵 한 브랜드의 앱별 주간 최고 할인 → 곡선 점(행을 눌러 펼친다). 빈 주는 끊김, 이어 쓴 주는 점선.
+export function brandWeekPoints(row, app, weeks) {
+  return weeks.map((w, i) => {
+    const c = row.cells?.[app]?.[i]
+    return toPoint(w, c == null ? null : { amount: c.max, carried: c.carried })
+  })
 }
 
 // 여러 선을 같은 축에 놓는다. series: [{key, points}] (points 길이는 모두 같다). 반환 y가 null이면 끊김.

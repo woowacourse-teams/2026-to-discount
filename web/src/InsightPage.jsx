@@ -4,7 +4,7 @@
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { resolveApiBase } from './apiBase.js'
-import { APPS, COLOR, HEAT_STEPS, RANGES, SHORT, availableMetrics, heatLevel, md, metricPoints, plotLines, rangeStats, shareRows, sliceByRange, weekly } from './insightModel.js'
+import { APPS, COLOR, HEAT_STEPS, RANGES, SHORT, availableMetrics, brandWeekPoints, heatLevel, md, metricPoints, plotLines, rangeStats, shareRows, sliceByRange, weekly } from './insightModel.js'
 import './styles/insight.css'
 
 const API_BASE = resolveApiBase(import.meta.env?.VITE_API_BASE_URL, import.meta.env?.VITE_APP_ENV)
@@ -144,12 +144,38 @@ function Daily({ days, apps, range }) {
   )
 }
 
-function HeatCell({ cell, label }) {
+// text: 칸 안에 금액을 적을지(앱 넷 보기). 앱 하나 보기는 칸이 좁아 글 대신 title, aria-label로만 단다.
+function HeatCell({ cell, label, text = true }) {
   const lv = heatLevel(cell)
-  return <span className={`ins-heat ins-heat--${lv ?? 'none'}${cell?.carried ? ' ins-heat--carried' : ''}`} title={label}>{label && lv != null ? chun(cell.max) : ''}</span>
+  const tip = label && lv != null ? `${label} ${won(cell.max)}${cell.carried ? ' (이어 씀)' : ''}` : undefined
+  return <span className={`ins-heat ins-heat--${lv ?? 'none'}${cell?.carried ? ' ins-heat--carried' : ''}`} title={tip} aria-label={tip} role={tip ? 'img' : undefined}>{text && tip ? chun(cell.max) : ''}</span>
+}
+
+// 브랜드 이름을 누르면 펼치는 앱별 주간 최고 할인 곡선. 데이터는 이미 받은 히트맵 칸이다.
+function BrandCurve({ row, weeks, apps }) {
+  const W = 360
+  const H = 140
+  const m = plotLines(apps.map((a) => ({ key: a, points: brandWeekPoints(row, a, weeks) })), { w: W, h: H, left: 40, top: 10, bottom: 20 })
+  if (!m) return <p className="ins-empty ins-heat__curve">표본 부족</p>
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="ins-svg ins-heat__curve" role="img" aria-label={`${row.brand} 앱별 주간 최고 할인`}>
+      {[[m.yHi, m.hi], [m.yLo, m.lo]].map(([y, v]) => (
+        <g key={y}><line x1={40} x2={W} y1={y} y2={y} className="ins-gridline" /><text x={34} y={y} className="ins-ytick">{chun(v)}</text></g>
+      ))}
+      <text x={m.x(0)} y={H - 5} className="ins-xtick">{md(weeks[0])}</text>
+      <text x={m.x(weeks.length - 1)} y={H - 5} textAnchor="end" className="ins-xtick">{md(weeks.at(-1))}</text>
+      {m.lines.map((l) => (
+        <g key={l.key} stroke={COLOR[l.key]}>
+          {l.solid.map((d, k) => <path key={`s${k}`} d={d} className="ins-line" />)}
+          {l.carried.map((d, k) => <path key={`c${k}`} d={d} className="ins-line ins-line--carried" />)}
+        </g>
+      ))}
+    </svg>
+  )
 }
 
 function Heatmap({ heatmap, apps, one }) {
+  const [open, setOpen] = useState(null)
   const weeks = heatmap.weeks ?? []
   const last = weeks.length - 1
   const rows = (heatmap.rows ?? []).filter((r) => apps.some((a) => r.cells?.[a]?.some((c) => c != null)))
@@ -161,10 +187,12 @@ function Heatmap({ heatmap, apps, one }) {
           ? weeks.map((w, i) => <span key={w} className="ins-heat__h">{i % 4 === 0 ? md(w) : ''}</span>)
           : apps.map((a) => <span key={a} className="ins-heat__h">{SHORT[a]}</span>)}
         {rows.map((r) => [
-          <span key={r.brand} className="ins-heat__brand">{r.brand}</span>,
+          <button key={r.brand} type="button" className="ins-heat__brand" aria-expanded={open === r.brand}
+            onClick={() => setOpen(open === r.brand ? null : r.brand)}>{r.brand}</button>,
           ...(one
-            ? weeks.map((w, i) => <HeatCell key={`${r.brand}${w}`} cell={r.cells?.[one]?.[i]} />)
-            : apps.map((a) => <HeatCell key={`${r.brand}${a}`} cell={r.cells?.[a]?.[last]} label={r.cells?.[a]?.[last] ? `${SHORT[a]} ${r.brand}` : ''} />)),
+            ? weeks.map((w, i) => <HeatCell key={`${r.brand}${w}`} cell={r.cells?.[one]?.[i]} label={`${md(w)} 주 ${SHORT[one]} ${r.brand}`} text={false} />)
+            : apps.map((a) => <HeatCell key={`${r.brand}${a}`} cell={r.cells?.[a]?.[last]} label={`${SHORT[a]} ${r.brand}`} />)),
+          open === r.brand && <BrandCurve key={`${r.brand}-curve`} row={r} weeks={weeks} apps={apps} />,
         ])}
       </div>
       <ul className="ins-legend ins-legend--heat">

@@ -93,6 +93,43 @@ class InsightServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void todayKeepsUnseenAppNullTopPerAppAndCountsRestartAsNew() {
+        LocalDate s = d("2026-10-01");
+        List<BrandDay> days = new ArrayList<>();
+        // 배민 4곳이 땡겨요보다 모두 크다. 전체 3개로 자르면 땡겨요가 안 남는다.
+        for (int k = 0; k < 4; k++) days.add(day(s.plusDays(9), "baemin", "b" + k, DayState.PUBLISHED, 9000 + k));
+        days.add(day(s.plusDays(9), "ddangyo", "d0", DayState.PUBLISHED, 1000));
+        // 요기요는 못 본 날만 있다
+        days.add(day(s.plusDays(9), "yogiyo", "y0", DayState.UNKNOWN, null));
+        // 쿠팡이츠: 10-01 할인 → 10-05 없음 → 10-10 다시 할인(처음 본 날은 7일 전이지만 새 할인이다)
+        days.add(day(s, "coupangeats", "c0", DayState.PUBLISHED, 3000));
+        days.add(day(s.plusDays(4), "coupangeats", "c0", DayState.ABSENT, null));
+        days.add(day(s.plusDays(9), "coupangeats", "c0", DayState.PUBLISHED, 3000));
+        var out = InsightService.compute(new OfferHistory(days, cov(s, 10)), List.of(), s.plusDays(9).atStartOfDay(ZoneId.of("Asia/Seoul")));
+        var today = (Map<String, Object>) out.get("today");
+        var active = (Map<String, Object>) today.get("activeBrands");
+        assertNull(active.get("yogiyo"));
+        assertEquals(4, active.get("baemin"));
+        var top = (List<Map<String, Object>>) today.get("top");
+        assertEquals(List.of("b3", "b2", "b1"), top.stream().filter(t -> t.get("platform").equals("baemin")).map(t -> t.get("brand")).toList());
+        assertTrue(top.stream().anyMatch(t -> t.get("brand").equals("d0")));
+        assertEquals(6, today.get("newThisWeek")); // 배민 4, 땡겨요 1, 다시 나온 쿠팡이츠 1
+    }
+
+    @Test
+    void remainingUsesLatestLiveTierEnd() {
+        LocalDate today = d("2026-11-18");
+        var o = com.discounttracker.offer.OfferRecord.builder("baemin", "BBQ").expiresAt("2026-11-17")
+                .tiers(List.of(new com.discounttracker.offer.DiscountTier(null, 3000, null, null, null, null, "2026-11-25"),
+                        new com.discounttracker.offer.DiscountTier(null, 2000, null, null, null, null, "2026-11-10")))
+                .build();
+        assertEquals(7, InsightService.remaining(o, today));
+        var noDate = com.discounttracker.offer.OfferRecord.builder("baemin", "BBQ").build();
+        assertNull(InsightService.remaining(noDate, today));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void trendDayCarriesFirstComeCountOrNullWhenUnknown() {
         LocalDate s = d("2026-10-01");
         var h = new OfferHistory(List.of(day(s, "baemin", "BBQ", DayState.PUBLISHED, 3000)), cov(s, 2),
