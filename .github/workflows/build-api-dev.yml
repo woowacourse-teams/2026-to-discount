@@ -34,7 +34,7 @@ jobs:
     needs: [build, deploy]
     if: always() && github.event_name == 'workflow_dispatch' && (inputs.load_test_preflight || inputs.load_test_after || inputs.load_test_before) && github.ref == 'refs/heads/dev' && (!inputs.load_test_before || needs.deploy.result == 'success')
     environment: development
-    runs-on: [self-hosted, Linux, ARM64, todiscount-be-dev]
+    runs-on: [self-hosted, Linux, X64, todiscount-be-dev-oci]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -71,7 +71,7 @@ jobs:
     needs: load-test-preflight
     if: (inputs.load_test_after || inputs.load_test_before) && github.ref == 'refs/heads/dev'
     environment: development
-    runs-on: [self-hosted, Linux, ARM64, todiscount-be-dev]
+    runs-on: [self-hosted, Linux, X64, todiscount-be-dev-oci]
     timeout-minutes: 30
     permissions:
       contents: read
@@ -241,7 +241,7 @@ jobs:
     needs: build
     environment: development
     if: github.ref == 'refs/heads/dev'
-    runs-on: [self-hosted, Linux, ARM64, todiscount-be-dev]
+    runs-on: [self-hosted, Linux, X64, todiscount-be-dev-oci]
     timeout-minutes: 10
     permissions:
       contents: read
@@ -283,7 +283,7 @@ jobs:
     needs: [build, deploy, load-test-preflight, load-test-generator, load-test-monitor]
     if: always() && inputs.load_test_before && github.ref == 'refs/heads/dev' && needs.deploy.result == 'success'
     environment: development
-    runs-on: [self-hosted, Linux, ARM64, todiscount-be-dev]
+    runs-on: [self-hosted, Linux, X64, todiscount-be-dev-oci]
     timeout-minutes: 10
     permissions:
       contents: read
