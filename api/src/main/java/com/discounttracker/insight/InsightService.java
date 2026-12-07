@@ -152,23 +152,25 @@ public class InsightService {
                                              List<OfferRecord> live, LocalDate today) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("date", last >= 0 ? dates.get(last).toString() : null);
-        Map<String, Integer> active = perPlatform(0);
+        // 마지막 날 값(이어 쓴 값 포함)이 하나도 없는 앱은 null이다. 못 본 앱을 0으로 내면 "할인 없음"이 관측처럼 보인다.
+        Map<String, Integer> active = new LinkedHashMap<>();
+        for (String p : PLATFORMS) {
+            boolean known = last >= 0 && all.stream().anyMatch(s -> s.platform.equals(p) && s.v[last] != null);
+            active.put(p, known ? 0 : null);
+        }
         List<Series> on = last >= 0 ? all.stream().filter(s -> s.on(last)).toList() : List.of();
         on.forEach(s -> active.merge(s.platform, 1, Integer::sum));
         out.put("activeBrands", active);
-        out.put("top", on.stream()
-                .sorted(Comparator.comparing((Series s) -> -s.v[last]).thenComparing(s -> s.brand))
-                .limit(3)
-                .map(s -> row("brand", s.brand, "platform", s.platform, "amount", s.v[last]))
-                .toList());
+        // 앱 하나만 보는 화면이 이 목록을 거른다. 앱마다 3개씩 남겨야 거른 뒤에도 비지 않는다.
+        out.put("top", perPlatformTop(on, Comparator.comparing((Series s) -> -s.v[last]).thenComparing(s -> s.brand), 3)
+                .stream().map(s -> row("brand", s.brand, "platform", s.platform, "amount", s.v[last])).toList());
+        // 새 할인: 지난 7일 안에 "없음(null, 0) → 할인"으로 바뀐 쌍. 쉬었다 다시 나온 할인도 센다(주간 변동 started와 같은 정의).
         int fresh = 0;
         if (last >= 0) {
             LocalDate since = dates.get(last).minusDays(6);
             for (Series s : all) {
-                for (int i = 0; i <= last; i++) {
-                    if (!s.on(i)) continue;
-                    if (!dates.get(i).isBefore(since)) fresh++;
-                    break;
+                for (int i = last; i >= 0 && !dates.get(i).isBefore(since); i--) {
+                    if (s.on(i) && (i == 0 || !s.on(i - 1))) { fresh++; break; }
                 }
             }
         }
@@ -263,10 +265,10 @@ public class InsightService {
             List<Series> moved = all.stream()
                     .filter(s -> s.v[i7] != null && s.v[z] != null && !s.v[i7].equals(s.v[z])).toList();
             Comparator<Series> byDelta = Comparator.comparingInt(s -> s.v[z] - s.v[i7]);
-            up = moved.stream().filter(s -> s.v[z] > s.v[i7]).sorted(byDelta.reversed().thenComparing(s -> s.brand))
-                    .limit(5).map(s -> mover(s, i7, z)).toList();
-            down = moved.stream().filter(s -> s.v[z] < s.v[i7]).sorted(byDelta.thenComparing(s -> s.brand))
-                    .limit(5).map(s -> mover(s, i7, z)).toList();
+            up = perPlatformTop(moved.stream().filter(s -> s.v[z] > s.v[i7]).toList(),
+                    byDelta.reversed().thenComparing(s -> s.brand), 5).stream().map(s -> mover(s, i7, z)).toList();
+            down = perPlatformTop(moved.stream().filter(s -> s.v[z] < s.v[i7]).toList(),
+                    byDelta.thenComparing(s -> s.brand), 5).stream().map(s -> mover(s, i7, z)).toList();
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("weeks", weeks.stream().map(LocalDate::toString).toList());
@@ -349,11 +351,17 @@ public class InsightService {
         return o.tiers() != null && o.tiers().stream().map(DiscountTier::membershipTier).anyMatch(m -> m.restriction() > 0);
     }
 
-    /** 레코드 종료일까지 남은 날. 모르거나 형식이 깨졌으면 null. */
-    private static Integer remaining(OfferRecord o, LocalDate today) {
-        if (o.expiresAt() == null) return null;
+    /**
+     * 끝날 때까지 남은 날. 구간이 있으면 살아 있는 구간 종료일(비면 레코드 종료일) 중 가장 늦은 날,
+     * 없으면 레코드 종료일. isExpired와 같은 판정이다. 하나라도 모르거나 형식이 깨졌으면 null.
+     */
+    static Integer remaining(OfferRecord o, LocalDate today) {
+        List<String> ends = o.tiers() == null || o.tiers().isEmpty() ? Collections.singletonList(o.expiresAt())
+                : o.liveTiers(today).stream().map(t -> t.expiresAt() != null ? t.expiresAt() : o.expiresAt()).toList();
+        if (ends.isEmpty() || ends.contains(null)) return null;
         try {
-            return (int) ChronoUnit.DAYS.between(today, LocalDate.parse(o.expiresAt()));
+            LocalDate end = ends.stream().map(LocalDate::parse).max(Comparator.naturalOrder()).orElseThrow();
+            return (int) ChronoUnit.DAYS.between(today, end);
         } catch (DateTimeParseException e) {
             return null;
         }
@@ -402,6 +410,12 @@ public class InsightService {
         Map<String, List<Series>> m = new TreeMap<>();
         all.forEach(s -> m.computeIfAbsent(s.brand, k -> new ArrayList<>()).add(s));
         return m;
+    }
+
+    /** 앱마다 앞에서 n개씩 남겨 같은 순서로 합친다. 전체 보기는 앞에서 n개만 읽으면 예전과 같다. */
+    private static List<Series> perPlatformTop(List<Series> xs, Comparator<Series> order, int n) {
+        Map<String, Integer> taken = new HashMap<>();
+        return xs.stream().sorted(order).filter(s -> taken.merge(s.platform, 1, Integer::sum) <= n).toList();
     }
 
     private static Map<String, Integer> perPlatform(int zero) {
