@@ -232,7 +232,6 @@ web/README.md
 web/api/share.js
 web/api/ssr.js
 web/index.html
-web/insight/index.html
 web/middleware.js
 web/package-lock.json
 web/package.json
@@ -280,7 +279,6 @@ web/src/FirstVisitGuide.jsx
 web/src/HiddenBrandsSheet.jsx
 web/src/HideBrandAsk.jsx
 web/src/HistoryPlatformChips.jsx
-web/src/InsightPage.jsx
 web/src/MenuBar.jsx
 web/src/MyReports.jsx
 web/src/OfferChip.jsx
@@ -343,8 +341,6 @@ web/src/historyChart.test.js
 web/src/homeExperiment.js
 web/src/homeExperiment.test.js
 web/src/homeRollout.test.js
-web/src/insightModel.js
-web/src/insightModel.test.js
 web/src/lazyRetry.js
 web/src/lazyRetry.test.js
 web/src/linkPreviewMeta.test.js
@@ -422,7 +418,6 @@ web/src/styles/footer-push.css
 web/src/styles/hidden-brands.css
 web/src/styles/hide-ask.css
 web/src/styles/hist.css
-web/src/styles/insight.css
 web/src/styles/offer-sharing.css
 web/src/styles/offer-tabs.css
 web/src/styles/overflow.css
@@ -450,7 +445,6 @@ web/src/variant.js
 web/src/vercelHeaders.test.js
 web/vercel.json
 web/vite.config.js
-web/vite.insight.config.js
 -->
 
 이 문서는 추적된 구조 입력 경로를 기준으로 자동 생성된다. 설명 계약은
@@ -499,7 +493,7 @@ flowchart TB
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
 | `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 224 |
-| `web/` | 브랜드 비교 UI와 행동 이벤트 | 226 |
+| `web/` | 브랜드 비교 UI와 행동 이벤트 | 220 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
 경계는 [`ADR-002`](decisions/ADR-002-mono-is-the-public-source.md)에
@@ -571,7 +565,6 @@ HTTP 경계:
 | `HiddenBrandsSheet.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `HideBrandAsk.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `HistoryPlatformChips.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
-| `InsightPage.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `MenuBar.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `MyReports.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `OfferChip.jsx` | 앱별 할인 칩과 앱 링크 사다리 |
@@ -634,8 +627,6 @@ HTTP 경계:
 | `homeExperiment.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `homeExperiment.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `homeRollout.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
-| `insightModel.js` | 런타임 모듈, 세부 책임은 코드 확인 |
-| `insightModel.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `lazyRetry.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `lazyRetry.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `linkPreviewMeta.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
