@@ -13,6 +13,7 @@ import { optedOut } from './privacy.js'
 import { noteExit, noteHidden, takeReturn } from './linkReturn.js'
 import { uiVariant } from './variant.js'
 import { shareAnalyticsProps } from './shareAttribution.js'
+import { bannerHoldout } from './bannerHoldout.js'
 
 import { inApp, standalone } from './telemetry.js'
 
@@ -66,7 +67,7 @@ export function setHomeContext(arm, forced = false) {
 }
 // 모든 이벤트 props에 싣는 공통 키. 서버 BRAND_SEARCH_PROPS가 이 이름을 모두 받는지
 // scripts/verify-analytics-event-contract.mjs가 맞댄다. 공통 키를 늘리면 여기에도 적는다.
-export const ALL_EVENT_PROP_KEYS = ['home', 'home_forced', 'entryFrom']
+export const ALL_EVENT_PROP_KEYS = ['home', 'home_forced', 'entryFrom', 'banner_holdout']
 function entryFromProps() {
   const entryFrom = getEntryFrom()
   return entryFrom ? { entryFrom } : {}
@@ -158,7 +159,8 @@ function createAnalyticsEvent(event, additions = {}) {
     // home 값(homeContext)은 모든 이벤트에 싣는다. 서버가 18개에서 자르므로(EventController.MAX_PROPS)
     // 필터 맥락보다 앞에 둔다: 링크 클릭은 고유 13 + A/B 1 + 필터 4 = 18이라 넘치면 필터가 먼저 떨어진다.
     // entryFrom(주소 ?from=, #221)도 필터 맥락 앞이다. 값이 없으면 키를 안 만든다.
-    props: { ...shareAnalyticsProps(), ...props, ...homeContext, ...entryFromProps(), ...filterContext },
+    // banner_holdout(배너 비노출군, #348)도 모든 이벤트에 싣는다. 두 군을 PostHog에서 가르는 유일한 칸이다.
+    props: { ...shareAnalyticsProps(), ...props, ...homeContext, banner_holdout: bannerHoldout(), ...entryFromProps(), ...filterContext },
 
     clientTs: new Date().toISOString(),
   }
