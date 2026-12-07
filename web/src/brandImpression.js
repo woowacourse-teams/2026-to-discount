@@ -1,4 +1,4 @@
-import { isUpdated } from './filters.js'
+import { bestConfirmedAmount, isUpdated } from './filters.js'
 import { OWN } from './platforms.js'
 const STORAGE_KEY = 'dk_brand_impressions'
 const IMPRESSION_MS = 1000
@@ -38,6 +38,8 @@ export function brandImpressionProps(brand, position) {
     category: brand.category ?? 'none',
     // 신규 오퍼가 있는 카드였는지(2026-10-05). 신규 표시가 노출, 클릭에 주는 차이를 본다.
     hasNew: brand.offers.some((o) => isUpdated(o)),
+    // 카드의 최고 확정 금액(#412 금액대별 클릭률의 분모). 견줄 금액이 없으면 none.
+    bestAmount: bestConfirmedAmount(brand.offers) ?? 'none',
   }
 }
 

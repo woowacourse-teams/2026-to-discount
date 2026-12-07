@@ -24,6 +24,8 @@ TOP_BRANDS = 30
 PLATFORMS = ("baemin", "coupangeats", "yogiyo", "ddangyo")
 CLICKS = ("offer_link_click", "banner_click")  # 앱으로 나가는 길(experiments.GOAL)
 # 브랜드 clicks는 카드 칩(offer_link_click)만 센다. 분모가 카드 노출이라 배너 클릭을 섞으면 비율이 부푼다.
+AMOUNT_BANDS = (("~3천", 0), ("3~5천", 3000), ("5~7천", 5000), ("7천+", 7000))  # (이름, 하한 원)
+RETENTION_WEEKS = 4
 
 
 def rate(num, den):
@@ -44,12 +46,36 @@ def build(people, rows, args=None):
     brand = collections.defaultdict(lambda: collections.defaultdict(int))
     brand_clickers = collections.defaultdict(set)
     brand_plat = collections.defaultdict(collections.Counter)  # 브랜드 -> 앱 -> 카드 칩 클릭(할인 유형별 반응을 앱별로 나눈다)
+    # 배너 대 카드: 노출과 클릭 이벤트 수, 노출을 본 사람과 그중 누른 사람
+    bvc = {k: {"impressions": 0, "clicks": 0, "viewers": set(), "clickers": set()} for k in ("banner", "card")}
+    bands = {b: collections.Counter() for b, _lo in AMOUNT_BANDS}
+    reactions = collections.defaultdict(collections.Counter)  # 브랜드 -> 반응 값 -> 수
+    reactors = collections.defaultdict(set)
+    kept = set()
     for day, vid, ev, props, _ts, _sid, _path in rows:
         if not ex.keep(people[vid], args):
             continue
+        kept.add(vid)
         days.append(day)
         pr = props if isinstance(props, dict) else {}
         p = pr.get("platform")
+        side = {"banner_impression": ("banner", "impressions"), "banner_click": ("banner", "clicks"),
+                "brand_impression": ("card", "impressions"), "offer_link_click": ("card", "clicks")}.get(ev)
+        if side:
+            bvc[side[0]][side[1]] += 1
+            bvc[side[0]]["viewers" if side[1] == "impressions" else "clickers"].add(vid)
+        if ev == "brand_impression":
+            band = band_of(pr.get("bestAmount"))
+            if band:
+                bands[band]["impressions"] += 1
+        if ev == "offer_link_click":
+            # 카드의 최고 후보를 누른 클릭만 그 금액대로 센다(노출 쪽 bestAmount와 같은 값). 나머지는 따로 센다.
+            band = band_of(pr.get("amount")) if pr.get("best") in (True, "true") else None
+            if band:
+                bands[band]["clicks"] += 1
+        if ev == "brand_reaction" and pr.get("brand"):
+            reactions[pr["brand"]][str(pr.get("reaction"))] += 1
+            reactors[pr["brand"]].add(vid)
         if ev in ("page_view", "brand_impression"):
             seen[ev].add(vid)
         b = pr.get("brand")
@@ -112,6 +138,16 @@ def build(people, rows, args=None):
     funnel = [{"step": s, "visitors": len(seen[k])} for s, k in (
         ("방문", "page_view"), ("브랜드 노출", "brand_impression"),
         ("앱으로 이동", "click"))]  # 펼침은 뺀다: 칩을 바로 눌러 나가는 길이 있어 단계가 겹치지 않는다
+    banner_vs_card = {k: {"impressions": v["impressions"], "clicks": v["clicks"],
+                          "clickRate": rate(v["clicks"], v["impressions"]),
+                          "viewers": len(v["viewers"]), "viewerClickers": len(v["viewers"] & v["clickers"]),
+                          "visitorRate": rate(len(v["viewers"] & v["clickers"]), len(v["viewers"]))}
+                      for k, v in bvc.items()}
+    amount_bands = [{"band": b, "impressions": bands[b]["impressions"], "clicks": bands[b]["clicks"],
+                     "clickRate": rate(bands[b]["clicks"], bands[b]["impressions"])} for b, _lo in AMOUNT_BANDS]
+    top_react = sorted(reactions, key=lambda b: (-sum(reactions[b].values()), b))[:TOP_BRANDS]
+    brand_reactions = [{"brand": b, "total": sum(reactions[b].values()), "people": len(reactors[b]),
+                        "byReaction": dict(sorted(reactions[b].items()))} for b in top_react]
     return {
         "generatedAt": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "range": {"from": min(days) if days else None, "to": max(days) if days else None},
@@ -119,7 +155,42 @@ def build(people, rows, args=None):
         "weeklyClicks": weeks,
         "topBrandsTotal": {k: top1(total_brand[k]) for k in ("all",) + PLATFORMS},
         "platformReaction": out_plat, "brands": brands, "funnel": funnel,
+        "bannerVsCard": banner_vs_card, "amountBands": amount_bands,
+        "retention": retention(people, kept, max(days) if days else None),
+        "brandReactions": brand_reactions,
     }
+
+
+def band_of(amount):
+    """금액(원) -> 구간 이름. 숫자가 아니면(없음, 'none') None."""
+    try:
+        a = float(amount)
+    except (TypeError, ValueError):
+        return None
+    if a <= 0:
+        return None
+    return [b for b, lo in AMOUNT_BANDS if a >= lo][-1]
+
+
+def retention(people, kept, last_day):
+    """첫 방문 주 코호트마다 1~4주 뒤에 다시 온 비율. 그 주가 아직 안 끝났으면(자료 끝 날 이후) null."""
+    if not last_day:
+        return []
+    last_week = sn.week_of(last_day)
+    cohorts = collections.defaultdict(list)
+    for vid in kept:
+        ds = sorted(people[vid].days)
+        if ds:
+            cohorts[sn.week_of(ds[0])].append({sn.week_of(d) for d in ds})
+    out = []
+    for w in sorted(cohorts):
+        members = cohorts[w]
+        back = {}
+        for k in range(1, RETENTION_WEEKS + 1):
+            target = w + datetime.timedelta(weeks=k)
+            back[str(k)] = None if target >= last_week else rate(sum(target in ws for ws in members), len(members))
+        out.append({"week": w.isoformat(), "visitors": len(members), "returned": back})
+    return out
 
 
 def main(argv=None):
@@ -176,6 +247,32 @@ def demo():
     tb = out3["weeklyClicks"][0]["topBrands"]                     # 배너 클릭(v9)은 주간 1등 브랜드에 안 센다
     assert out3["topBrandsTotal"]["all"] == {"brand": "bhc", "clicks": 4}   # 전체 기간 1등
     assert tb["all"] == {"brand": "bhc", "clicks": 4} and tb["baemin"] == tb["all"] and tb["yogiyo"] is None
+    # 배너 대 카드: 배너 40노출 4클릭(v1 3, v2 1), 카드는 bhc 40노출 4클릭(v1)
+    bvc = build({"v1": P(), "v2": P()}, rs[:43] + rs2 + rs[43:44])["bannerVsCard"]
+    assert bvc["banner"]["clickRate"] == 0.1 and bvc["card"]["clickRate"] == 0.1
+    assert bvc["banner"]["viewers"] == 1 and bvc["banner"]["viewerClickers"] == 1  # v2는 노출 없이 눌러 분모에 없다
+    # 금액대: 최고 후보 클릭만 그 금액대로 센다
+    rs4 = [("2026-11-02", "v1", "brand_impression", pr(brand="a", bestAmount=5000), "", "s", "/")] * 30
+    rs4 += [("2026-11-02", "v1", "offer_link_click", pr(brand="a", platform="baemin", amount=5000, best=True), "", "s", "/")] * 3
+    rs4 += [("2026-11-02", "v1", "offer_link_click", pr(brand="a", platform="baemin", amount=5000, best=False), "", "s", "/")]
+    b5 = {x["band"]: x for x in build({"v1": P()}, rs4)["amountBands"]}["5~7천"]
+    assert (b5["impressions"], b5["clicks"], b5["clickRate"]) == (30, 3, 0.1)
+    assert band_of("none") is None and band_of(2999) == "~3천" and band_of(7000) == "7천+"
+    # 재방문: 11-02 주 첫 방문 30명 중 10명이 다음 주에 온다. 자료 끝(11-23 주) 이후 주는 null
+    ps, rs5 = {}, []
+    for i in range(30):
+        v = P()
+        v.days = ("2026-11-02", "2026-11-10") if i < 10 else ("2026-11-02",)
+        ps["r%d" % i] = v
+        rs5.append(("2026-11-02", "r%d" % i, "page_view", {}, "", "s", "/"))
+    rs5.append(("2026-11-23", "r0", "page_view", {}, "", "s", "/"))
+    ret = build(ps, rs5)["retention"][0]
+    assert ret["visitors"] == 30 and ret["returned"]["1"] == 0.3333 and ret["returned"]["3"] is None
+    # 브랜드 반응
+    rs6 = [("2026-11-02", "v1", "brand_reaction", pr(brand="bhc", reaction="like"), "", "s", "/")] * 2
+    rs6 += [("2026-11-02", "v2", "brand_reaction", pr(brand="bhc", reaction="none"), "", "s", "/")]
+    br = build({"v1": P(), "v2": P()}, rs6)["brandReactions"][0]
+    assert br == {"brand": "bhc", "total": 3, "people": 2, "byReaction": {"like": 2, "none": 1}}
 
 
 if __name__ == "__main__":
