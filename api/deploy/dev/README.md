@@ -3,7 +3,7 @@
 ## 구성
 
 모노레포 dev push를 GitHub-hosted runner가 테스트하고 빌드한다.
-같은 실행의 Artifact를 `todiscount-be-dev` 라벨 runner가 받아 배포한다.
+같은 실행의 Artifact를 `todiscount-be-dev-oci` 라벨의 OCI 러너가 받아 배포한다.
 PR 코드는 self-hosted runner에서 실행하지 않는다.
 
 - 실행 계정: `todiscount-dev`
@@ -71,8 +71,8 @@ provision은 필수 입력, 설정 소유권, 미치환 토큰을 확인한다. 
 
 `nginx-locations.conf`는 기존 개발 HTTPS server 블록에서 include한다.
 인증서와 운영 Nginx는 변경하지 않는다.
-runner는 공식 Linux ARM64 패키지의 체크섬을 검증한 뒤 전용 계정으로 등록한다.
-라벨은 `todiscount-be-dev`, 작업 디렉터리는 `_work`로 지정한다.
+러너는 공식 Linux x64 패키지의 체크섬을 검증한 뒤 전용 계정으로 등록한다.
+라벨은 `todiscount-be-dev-oci`, 작업 디렉터리는 `_work`로 지정한다.
 등록 토큰과 runner 인증 파일을 저장소에 넣지 않는다.
 
 ## 배포와 복구

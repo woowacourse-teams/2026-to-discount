@@ -14,7 +14,7 @@ jobs:
   sync:
     if: github.ref == 'refs/heads/dev'
     environment: development
-    runs-on: [self-hosted, Linux, ARM64, todiscount-be-dev]
+    runs-on: [self-hosted, Linux, X64, todiscount-be-dev-oci]
     timeout-minutes: 5
     steps:
       - name: Read production snapshot and reload development API
