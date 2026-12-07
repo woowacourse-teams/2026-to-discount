@@ -17,6 +17,7 @@ import { optedOut } from './privacy.js'
 import { markVariantOnRoot } from './variant.js'
 import { getAnalyticsContext } from './analytics-context.js'
 import { currentHomeArm } from './homeExperiment.js'
+import { decideBannerHoldout } from './bannerHoldout.js'
 import { initializeShareAttribution } from './shareAttribution.js'
 import './App.css'
 import { exitGuard, homeUnderDirectLanding } from './backClose.js'
@@ -28,6 +29,8 @@ const { arm: homeArm, forced: homeForced } = currentHomeArm({ search: window.loc
 // index.html 머리가 서버 HTML(운영 카드)을 숨겨 뒀다. 그릴 준비가 되면 푼다.
 const releaseHomeWait = () => document.documentElement.removeAttribute('data-home-wait')
 setHomeContext(homeArm, homeForced)
+// 배너 비노출군(#348). 첫 이벤트(page_view) 전에 정해야 모든 이벤트에 banner_holdout이 맞게 실린다.
+decideBannerHoldout(getAnalyticsContext().visitorId)
 document.documentElement.dataset.home = homeArm
 homeUnderDirectLanding()
 exitGuard((text) => showNotice(text, 1600))

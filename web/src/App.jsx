@@ -5,6 +5,7 @@ import { importRetry } from './lazyRetry.js'
 import { fetchBanners, fetchBrands } from './api.js'
 import { setFilterContext, track } from './analytics.js'
 import EventBanner from './EventBanner.jsx'
+import { bannerHoldout } from './bannerHoldout.js'
 import BrandSuggestions from './BrandSuggestions.jsx'
 import { PLATFORMS } from './logos.jsx'
 import TopBarB from './TopBarB.jsx'
@@ -712,7 +713,8 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
               sharedKey: shared?.brand.name === b.name ? shared.key : null, onShareTargetVisible }
             const card = <Card key={b.name} {...props} photo={homePhoto} compact={homeCompact} />
             // 한정 오퍼는 세 번째 카드 뒤에 유지한다.
-            const banner = index === 2 && (banners == null
+            // 비노출군(#348)은 배너 자리(자리 잡기 상자 포함)를 그리지 않는다. 배너 데이터는 허브 링크 때문에 그대로 받는다.
+            const banner = index === 2 && !bannerHoldout() && (banners == null
               ? <div key="inline-banners" className="inline-banners banner-slot banner-slot--pending" aria-hidden="true" />
               : banners.length > 0 && <div key="inline-banners" className="inline-banners"><EventBanner banners={banners} inline /></div>)
             return [card, banner, index + 1 === surveyPosition && inlineSurvey]
