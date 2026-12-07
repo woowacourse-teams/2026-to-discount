@@ -84,6 +84,7 @@ test('브랜드 노출 props를 화면 상태에서 정규화한다', () => {
     platforms: 'baemin+yogiyo',
     category: 'chicken',
     hasNew: false,
+    bestAmount: 'none',
   })
   assert.equal(brandImpressionProps({ name: '미분류', category: null, offers: [] }, 1).category, 'none')
   // 맨 위로 올라온 이유는 브랜드에 붙은 pin을 그대로 싣는다(2026-10-27)

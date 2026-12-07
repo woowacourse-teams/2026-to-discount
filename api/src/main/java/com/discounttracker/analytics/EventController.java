@@ -85,7 +85,9 @@ public class EventController {
             // 메인 화면 A/B 안(web/src/homeExperiment.js). 모든 이벤트에 실리는데 검색만 이 목록이 걸러 빠졌다(2026-10-04).
             "home", "home_forced",
             // 주소 ?from= 유입 경로(#221, web/src/analytics-context.js getEntryFrom). 모든 이벤트에 실린다.
-            "entryFrom");
+            "entryFrom",
+            // 배너 비노출군(#348, web/src/bannerHoldout.js). 모든 이벤트에 실린다.
+            "banner_holdout");
 
     private static final int MAX_BATCH = 20;
     /** 20건 x 속성 44개 x 120자여도 이 안이다. */
