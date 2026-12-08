@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "node scripts/build-logo-manifest.mjs && vite build && node scripts/prerender.mjs && vite build --ssr src/entry-server.jsx --outDir dist-server && node scripts/ssr-template.mjs",
     "preview": "vite preview",
-    "test": "node scripts/run-node-tests.mjs && npm run test:analytics && npm run test:posthog && npm run test:event-contract && node scripts/verify-search-filters.mjs && npm run test:brand-route && npm run test:api-base && npm run test:copy",
+    "test": "npm run lint && node scripts/run-node-tests.mjs && npm run test:analytics && npm run test:posthog && npm run test:event-contract && node scripts/verify-search-filters.mjs && npm run test:brand-route && npm run test:api-base",
     "test:autocomplete": "node --test src/brandAutocomplete.test.js",
     "test:brand-impression": "node --test src/brandImpression.test.js",
     "test:analytics": "node scripts/verify-analytics-event-id.mjs",
@@ -20,14 +20,14 @@
     "test:logo-manifest": "node --test src/logoManifest.test.js",
     "test:api-base": "node scripts/verify-api-base.mjs",
     "test:push": "node --test src/pushNotifications.test.js src/pushPrompt.test.js src/pushSyncRetry.test.js",
-    "test:copy": "node scripts/check-copy.mjs",
     "test:platform-badge": "node --test src/platformBadge.test.js",
     "test:banner-tag": "node --test src/bannerTag.test.js",
     "test:hidden-brands": "node --test src/hiddenBrands.test.js",
     "test:card-shift": "node --test src/cardShift.test.js",
     "test:unit": "node scripts/run-node-tests.mjs",
     "test:banner-contract": "node --test src/bannerContract.test.js",
-    "test:pmf": "node --test src/pmfSurvey.test.js src/SurveyCard.test.js"
+    "test:pmf": "node --test src/pmfSurvey.test.js src/SurveyCard.test.js",
+    "lint": "oxlint --deny-warnings && eslint ."
   },
   "dependencies": {
     "@noble/hashes": "2.0.1",
@@ -40,6 +40,10 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "oxlint": "^1.97.0",
     "vite": "^8.4.1"
   }
 }

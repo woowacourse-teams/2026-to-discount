@@ -36,7 +36,7 @@
 - 원장: `schema.validate_record(..., user_facing_copy=True)`가 ingest에서 `conditions`, `badge`를 검사한다. 45자 초과, 문장 끝, 4번 단어 → 거부. `tests/test_schema.py`.
 - 배너: `BannerSpec`이 구조 필드에서 문구를 만든다. `ops_apply.py`(콘솔 편집기와 제안 반영)가 문장 칸에 같은 검사를 건다.
 - 배포: `check_deploy.py`는 위 규칙에 어긋난 옛 `conditions`가 사라지는 것을 손실로 세지 않는다.
-- 웹: `web/scripts/check-copy.mjs`(npm test)가 JSX 글자에서 시각 뒤 `오픈`이 없는 것을 잡는다. 웹이 조립하는 시각(`openHourText`, `badgesOf`)은 단위 테스트가 지킨다.
+- 웹: `web/eslint.config.js`(npm run lint, npm test 앞)가 JSX 글자에서 시각 뒤 `오픈`이 없는 것을 잡는다. 웹이 조립하는 시각(`openHourText`, `badgesOf`)은 단위 테스트가 지킨다.
 - 이 문서를 고치면 위 세 코드의 단어 목록도 같이 고친다.
 
 ## 5. 왜 생겼나

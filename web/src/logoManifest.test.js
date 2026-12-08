@@ -56,5 +56,5 @@ test('치환된 이름으로 실제 파일을 찾는다', () => {
 
 test('WebP 목록이 디스크와 일치하고, PNG 해시가 맞는 것만 든다', () => {
   assert.deepEqual([...LOGO_WEBP], buildWebpList(LOGO_MANIFEST, LOGO_DIR), 'npm run logos 를 돌릴 것')
-  for (const k of LOGO_WEBP) assert.match(brandLogoSrc(k), new RegExp(`\.${LOGO_MANIFEST[k]}\.webp$`))
+  for (const k of LOGO_WEBP) assert.match(brandLogoSrc(k), new RegExp(`\\.${LOGO_MANIFEST[k]}\\.webp$`))
 })
