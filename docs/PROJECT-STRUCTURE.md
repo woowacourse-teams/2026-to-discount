@@ -238,7 +238,7 @@ web/package.json
 web/scripts/api-repo.mjs
 web/scripts/build-logo-manifest.mjs
 web/scripts/build-platform-icons.py
-web/scripts/check-copy.mjs
+web/eslint.config.js
 web/scripts/dev/README.md
 web/scripts/dev/banner-measure.mjs
 web/scripts/dev/banner-shot.mjs

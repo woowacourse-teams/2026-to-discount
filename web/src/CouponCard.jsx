@@ -410,15 +410,11 @@ function CouponCard({ brand, position, highlighted, onInteract, include = null, 
     (p) => track('brand_impression', p)), [brand, position])
 
   const shownName = shortBrandName(brand)
-  const single = best.length === 1 ? best[0] : null
-  const fx = single && formulaOf(single)
   // 동점 최고(캐러셀)는 펼쳐도 지금 보이는 쿠폰은 제자리에 두고, 나머지 최고 쿠폰만 하위 오퍼처럼 아래로 늘어선다(카드가 줄었다 늘지 않게)
   const stack = best.length > 1
-  const hasTbl = (o) => { const t = conditionTable(o); return t.rows.length > 0 || !!t.note }
   // 펼칠 게 없으면(하위 오퍼도, 최고 쿠폰의 상세 표도 없음) 자세히 보기를 숨기고 자리만 둔다
   // 상세 표가 쿠폰에 이미 보이는 것(금액, 최소주문, 채널·멤버십 배지)만 되풀이하면 펼칠 것이 없다:
   // 구간이 둘 이상이거나 조건 문장이 있어야 더 볼 것이 있다(2026-10-05 사용자: 노모어피자처럼 다 보이면 자세히 보기를 없앤다).
-  const hasMore = (o) => { const t = conditionTable(o); return t.rows.length > 1 || !!t.note }
   const canExpand = true // 모든 카드에 자세히 보기. 하위 오퍼는 시트에서만 본다(2026-11-05 사용자)
   const top = stack ? [best[cur] ?? best[0]] : best
   const bestTables = shown ? top.map((o) => ({ o, t: conditionTable(o) })).filter(({ t }) => t.rows.length || t.note) : []

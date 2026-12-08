@@ -10,7 +10,6 @@ import { guideSteps, markGuideSeen } from './firstVisitGuide.js'
 // 개발 모드 StrictMode는 마운트를 두 번 한다. view는 페이지당 한 번만 센다.
 // 움직임 줄이기를 켠 사람에겐 바로 옮긴다
 const scrollBehavior = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
-let viewSent = false
 const lockScroll = (e) => { if (!e.target.closest?.('.fvg-tip')) e.preventDefault() }
 
 export default function FirstVisitGuide({ onClose }) {
@@ -23,7 +22,6 @@ export default function FirstVisitGuide({ onClose }) {
     if (found.length === 0) { onClose(); return undefined }
     markGuideSeen()
     setSteps(found)
-    viewSent = true
     const root = document.documentElement
     // 뜨기 전에 내려 둔 자리 그대로 잠기면 안내가 엉뚱한 화면 위에 뜬다. 맨 위로 되돌린 뒤 잠근다.
     window.scrollTo(0, 0)

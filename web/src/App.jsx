@@ -6,15 +6,13 @@ import { fetchBanners, fetchBrands } from './api.js'
 import { setFilterContext, track } from './analytics.js'
 import EventBanner from './EventBanner.jsx'
 import { bannerHoldout } from './bannerHoldout.js'
-import BrandSuggestions from './BrandSuggestions.jsx'
 import { PLATFORMS } from './logos.jsx'
 import TopBarB from './TopBarB.jsx'
 import PopularDock from './PopularDock.jsx'
 const FilterSheet = lazy(() => importRetry(() => import('./FilterSheet.jsx')))
 const FirstVisitGuide = lazy(() => importRetry(() => import('./FirstVisitGuide.jsx')))
-import { useBrandAutocomplete } from './useBrandAutocomplete.js'
 import { sharedOfferKey } from './offerSharing.js'
-import { CATEGORIES, applyFilters, categoryFromSearch, isSpecialCategory, searchWithCategory, hideUnopenedYogiyoExcept, pinKinds, defaultFilters, includesFrom, isDefaultFilters, primarySort, revealFilters, sortSignature, displayBestAmount, minAmountLabel, readMinAmount, saveMinAmount } from './filters.js'
+import { applyFilters, categoryFromSearch, isSpecialCategory, searchWithCategory, hideUnopenedYogiyoExcept, pinKinds, defaultFilters, includesFrom, isDefaultFilters, primarySort, revealFilters, sortSignature, displayBestAmount, minAmountLabel, readMinAmount, saveMinAmount } from './filters.js'
 const HiddenBrandsSheet = lazy(() => importRetry(() => import('./HiddenBrandsSheet.jsx')))
 const HideBrandAsk = lazy(() => importRetry(() => import('./HideBrandAsk.jsx')))
 // 정적으로 싣는다. lazy면 카드마다 하이드레이션 경계가 생겨, 조각을 받는 동안 급한 갱신이 닿으면 React가
