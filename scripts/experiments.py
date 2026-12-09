@@ -350,8 +350,10 @@ def excluded(v):
 def keep(v, args):
     # 봇은 기본으로 뺀다. 지우지 않고 표시만 해 두므로
     # --include-bots로 다시 볼 수 있다 — 판정을 되돌릴 수 있어야 한다.
-    why = excluded(v)
-    if why and not (args.include_dev if why in DEV_REASONS else args.include_bots):
+    # 기본 플래그에서는 excluded(v)와 같다. 개발과 봇을 따로 되살릴 수 있게 둘을 나눠 본다.
+    if v.looks_developer() and not args.include_dev:
+        return False
+    if v.bot and not args.include_bots:
         return False
     if args.only == "returning" and not v.returning:
         return False
