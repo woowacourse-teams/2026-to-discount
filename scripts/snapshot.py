@@ -92,6 +92,17 @@ def sec_retention(people, rows, args, pick=None, note=None):
 WINDOWS = (("D1", 1, 1), ("D2–7", 2, 7), ("D8–14", 8, 14))
 
 
+def came_back(first, days, a, b, last):
+    """첫 방문일 first 기준 +a~+b일에 다시 왔나. 창 끝이 원장 끝(last)을 넘으면 None(모른다).
+
+    리텐션 정의는 이것 하나다. insight_behavior.retention()도 이 함수를 쓴다.
+    """
+    if first + datetime.timedelta(days=b) > last:
+        return None
+    return any(first + datetime.timedelta(days=a) <= d <= first + datetime.timedelta(days=b)
+               for d in days)
+
+
 def sec_retention_windows(people, rows, args):
     """일 단위 창(D1 / D2–7 / D8–14)으로 본 복귀율. 주 코호트별 + 전체.
 
@@ -117,10 +128,9 @@ def sec_retention_windows(people, rows, args):
         ds = {datetime.date.fromisoformat(d) for d in days[vid]}
         fw = f - datetime.timedelta(days=f.weekday())
         for name, a, b in WINDOWS:
-            if f + datetime.timedelta(days=b) > last:
+            back = came_back(f, ds, a, b, last)
+            if back is None:
                 continue  # 창이 아직 안 닫혔다 — 모른다
-            back = any(f + datetime.timedelta(days=a) <= d <= f + datetime.timedelta(days=b)
-                       for d in ds)
             for cell in (coh[fw][name], total[name]):
                 cell[0] += 1
                 cell[1] += back

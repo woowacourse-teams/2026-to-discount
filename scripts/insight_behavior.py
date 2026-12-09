@@ -184,22 +184,28 @@ def band_of(amount):
 
 
 def retention(people, kept, last_day):
-    """첫 방문 주 코호트마다 1~4주 뒤에 다시 온 비율. 그 주가 아직 안 끝났으면(자료 끝 날 이후) null."""
+    """첫 방문 주 코호트마다 복귀율. 정의는 snapshot.came_back(첫 방문일 기준 일 창) 하나다.
+
+    D1, D2–7, D8–14는 snapshot 창 그대로, "1"~"4"는 첫 방문일 +7k~+7k+6일(k주 뒤).
+    2026-12 전에는 "k주 뒤"가 다음 달력 주라 일요일 첫 방문자는 하루 뒤, 월요일 첫
+    방문자는 7일 뒤를 봐 코호트마다 관측 창이 달랐다. 창이 안 닫힌 사람은 분모에서 뺀다.
+    """
     if not last_day:
         return []
-    last_week = sn.week_of(last_day)
+    last = datetime.date.fromisoformat(last_day)
+    windows = sn.WINDOWS + tuple((str(k), 7 * k, 7 * k + 6) for k in range(1, RETENTION_WEEKS + 1))
     cohorts = collections.defaultdict(list)
     for vid in kept:
-        ds = sorted(people[vid].days)
+        ds = sorted(datetime.date.fromisoformat(d) for d in people[vid].days if d)
         if ds:
-            cohorts[sn.week_of(ds[0])].append({sn.week_of(d) for d in ds})
+            cohorts[ds[0] - datetime.timedelta(days=ds[0].weekday())].append(ds)
     out = []
     for w in sorted(cohorts):
         members = cohorts[w]
         back = {}
-        for k in range(1, RETENTION_WEEKS + 1):
-            target = w + datetime.timedelta(weeks=k)
-            back[str(k)] = None if target >= last_week else rate(sum(target in ws for ws in members), len(members))
+        for name, a, b in windows:
+            seen = [r for r in (sn.came_back(ds[0], ds, a, b, last) for ds in members) if r is not None]
+            back[name] = rate(sum(seen), len(seen)) if seen else None
         out.append({"week": w.isoformat(), "visitors": len(members), "returned": back})
     return out
 
