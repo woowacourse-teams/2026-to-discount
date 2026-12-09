@@ -11,6 +11,10 @@ import { optedOut } from './privacy.js'
 
 const MEASUREMENT_ID = 'G-7T4DN0NXV5'
 
+// 임시(2026-12-09 ~ 12-16): GA 스크립트 로드 결과. analytics.js page_exit의 props.ga로 간다. 12-16에 뺀다.
+let loaded = 'wait'
+export const gaState = () => loaded
+
 export function startGa4() {
   if (optedOut()) return
 
@@ -23,6 +27,8 @@ export function startGa4() {
   const script = document.createElement('script')
   script.async = true
   script.src = `https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`
+  script.onload = () => { loaded = '1' }
+  script.onerror = () => { loaded = '0' }
   document.head.appendChild(script)
 
   gtag('js', new Date())
