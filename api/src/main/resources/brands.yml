@@ -713,7 +713,7 @@ brands:
       yogiyo: yogiyolink://push.page/franchise?fr_id=1585
   요편의점:
     searchAliases: [요 편의점, 요기요 편의점, yo convenience, yogiyo convenience]
-    aliases: [요기요 편의점, yo convenience, yogiyo convenience]
+    aliases: [요편의점픽업, 요기요 편의점, yo convenience, yogiyo convenience]
     category: convenience
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=1789
