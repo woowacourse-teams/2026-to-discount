@@ -21,7 +21,9 @@ import snapshot as sn  # noqa: E402
 
 MIN_N = 30
 TOP_BRANDS = 30
-PLATFORMS = ("baemin", "coupangeats", "yogiyo", "ddangyo")
+PLATFORMS = ("baemin", "coupangeats", "yogiyo", "ddangyo")  # 배달앱. 브랜드별 앱 칸은 이 넷만 센다
+EXTRA = ("own", "naverpay")
+REACTION = PLATFORMS + EXTRA  # 앱별 반응과 주간 클릭의 칸
 CLICKS = ("offer_link_click", "banner_click")  # 앱으로 나가는 길(experiments.GOAL)
 # 브랜드 clicks는 카드 칩(offer_link_click)만 센다. 분모가 카드 노출이라 배너 클릭을 섞으면 비율이 부푼다.
 AMOUNT_BANDS = (("~3천", 0), ("3~5천", 3000), ("5~7천", 5000), ("7천+", 7000))  # (이름, 하한 원)
@@ -35,12 +37,20 @@ def rate(num, den):
     return round(num / den, 4)
 
 
+def reaction_key(pr):
+    """이벤트가 세어질 반응 칸. 자사 클릭 중 네이버페이는 own과 겹치지 않게 따로 센다."""
+    p = pr.get("platform")
+    if p == "own" and pr.get("via") == "naverpay":
+        return "naverpay"
+    return p
+
+
 def build(people, rows, args=None):
     args = args or sn.base_args()
     week_click = collections.defaultdict(collections.Counter)
     week_brand = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))  # 주 -> 앱|all -> 브랜드 -> 카드 칩 클릭
-    plat = {p: collections.defaultdict(int) for p in PLATFORMS}
-    clickers = {p: set() for p in PLATFORMS}
+    plat = {p: collections.defaultdict(int) for p in REACTION}
+    clickers = {p: set() for p in REACTION}
     seen = collections.defaultdict(set)  # 깔때기: 단계 -> 방문자
     days = []
     brand = collections.defaultdict(lambda: collections.defaultdict(int))
@@ -89,12 +99,13 @@ def build(people, rows, args=None):
             if ev == "offer_link_click":
                 brand_clickers[b].add(vid)
                 wk = sn.week_of(day).isoformat()
-                if p in plat:  # 앱 합(all)과 앱별이 어긋나지 않게 네 앱의 클릭만 센다
+                if p in PLATFORMS:  # 앱 합(all)과 앱별이 어긋나지 않게 네 앱의 클릭만 센다
                     brand_plat[b][p] += 1
                     week_brand[wk]["all"][b] += 1
                     week_brand[wk][p][b] += 1
         if ev in CLICKS:
             seen["click"].add(vid)
+        p = reaction_key(pr)
         if p not in plat:
             continue
         if ev in CLICKS:
@@ -107,7 +118,7 @@ def build(people, rows, args=None):
             plat[p][key] += 1
 
     out_plat = {}
-    for p in PLATFORMS:
+    for p in REACTION:
         d = plat[p]
         out_plat[p] = {
             "clicks": d["clicks"], "clickers": len(clickers[p]),
@@ -132,7 +143,7 @@ def build(people, rows, args=None):
     for per in week_brand.values():
         for k, c in per.items():
             total_brand[k].update(c)
-    weeks = [{"week": w, "byPlatform": {p: c.get(p, 0) for p in PLATFORMS},
+    weeks = [{"week": w, "byPlatform": {p: c.get(p, 0) for p in REACTION},
               "topBrands": {k: top1(week_brand[w][k]) for k in ("all",) + PLATFORMS}}
              for w, c in sorted(week_click.items())]
     funnel = [{"step": s, "visitors": len(seen[k])} for s, k in (
@@ -151,7 +162,7 @@ def build(people, rows, args=None):
     return {
         "generatedAt": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "range": {"from": min(days) if days else None, "to": max(days) if days else None},
-        "minN": MIN_N, "platforms": list(PLATFORMS),
+        "minN": MIN_N, "platforms": list(REACTION), "deliveryPlatforms": list(PLATFORMS),
         "weeklyClicks": weeks,
         "topBrandsTotal": {k: top1(total_brand[k]) for k in ("all",) + PLATFORMS},
         "platformReaction": out_plat, "brands": brands, "funnel": funnel,
@@ -273,6 +284,20 @@ def demo():
     rs6 += [("2026-11-02", "v2", "brand_reaction", pr(brand="bhc", reaction="none"), "", "s", "/")]
     br = build({"v1": P(), "v2": P()}, rs6)["brandReactions"][0]
     assert br == {"brand": "bhc", "total": 3, "people": 2, "byReaction": {"like": 2, "none": 1}}
+    # 자사앱과 네이버페이: via로 갈라 겹치지 않는다. 브랜드 표는 배달앱 넷만 센다
+    click = lambda **k: ("2026-11-02", "v1", "offer_link_click", pr(brand="bhc", **k), "", "s", "/")  # noqa: E731
+    rs7 = [click(platform="own", via="none")] * 3 + [click(platform="own", via="naverpay")] * 2
+    rs7 += [click(platform="baemin")]
+    out7 = build({"v1": P()}, rs7)
+    react = out7["platformReaction"]
+    assert [react[k]["clicks"] for k in ("own", "naverpay", "baemin")] == [3, 2, 1]
+    assert [react[k]["clickers"] for k in ("own", "naverpay", "baemin")] == [1, 1, 1]
+    week = out7["weeklyClicks"][0]["byPlatform"]
+    assert (week["own"], week["naverpay"]) == (3, 2)
+    assert out7["platforms"] == ["baemin", "coupangeats", "yogiyo", "ddangyo", "own", "naverpay"]
+    assert out7["deliveryPlatforms"] == ["baemin", "coupangeats", "yogiyo", "ddangyo"]
+    assert list(out7["brands"][0]["byPlatform"]) == out7["deliveryPlatforms"]
+    assert "own" not in out7["topBrandsTotal"] and out7["topBrandsTotal"]["all"] == {"brand": "bhc", "clicks": 1}
 
 
 if __name__ == "__main__":
