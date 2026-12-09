@@ -64,7 +64,7 @@ brands:
     searchAliases: [계근상 치킨, 계근상닭, 계근상닭도리탕, gyegunsang, gyegunsang chicken]
     menus: [트간찜]
     aliases: [계근상 치킨, 계근상닭, 계근상닭도리탕, gyegunsang, gyegunsang chicken]
-    category: chicken
+    category: korean
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=4723
   굽네치킨:
@@ -120,7 +120,7 @@ brands:
   두찜:
     searchAliases: [두찜 찜닭, 두찜찜닭, doojjim, doojjim chicken]
     menus: [감자숭이, 모치치, 볼치즈]
-    category: chicken
+    category: korean
     aliases: [두찜, 두찜찜닭, 두찜 찜닭, 두찜_찜닭, doojjim, doojjim chicken]
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=379
