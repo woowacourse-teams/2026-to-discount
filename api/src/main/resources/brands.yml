@@ -106,7 +106,7 @@ brands:
     aliases: [네네, nene, nene chicken]
     category: chicken
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?UPp4pVR
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?uiXJZms
       baemin: https://s.baemin.com/gc000LpvkZkOk
       yogiyo: yogiyolink://push.page/franchise?fr_id=7
   노랑통닭:
@@ -139,7 +139,7 @@ brands:
     category: chicken
     links:
       baemin: https://s.baemin.com/kT000LpLbpevS
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?1oA5qnY
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?91VX6Z2
   또래오래:
     searchAliases: [또래오래 치킨, 또래치킨, toreore, toreore chicken]
     menus: [갈반핫반, 뿌레카]
@@ -346,7 +346,7 @@ brands:
     category: pizza
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=4
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?Z8dA2xh
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?ajJ65O5
       baemin: https://s.baemin.com/J2000LpsYkPN5
   도미노피자:
     searchAliases: [도미노, 도미노 피자, domino's, dominos pizza]
@@ -354,7 +354,7 @@ brands:
     aliases: [도미노, domino's, dominos pizza]
     category: pizza
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?YxNc4P1
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?qkh6eGh
       baemin: https://s.baemin.com/ce000LpqcdhX3
       yogiyo: yogiyolink://push.page/franchise?fr_id=652
   맘스피자:
@@ -621,7 +621,7 @@ brands:
     aliases: [뚜레쥬르, touslesjours, tlj, 뚜레주르, 뚜쥬]
     category: cafe
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?pJ1ZmLZ
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?T6PHDCF
       baemin: https://s.baemin.com/ba000LptIkKfH
       yogiyo: yogiyolink://push.page/franchise?fr_id=606
   배스킨라빈스:
@@ -843,7 +843,7 @@ brands:
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=1200
       baemin: https://s.baemin.com/qO000LpuSttRV
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?NFyD219
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?w91njdq
   매드포갈릭:
     searchAliases: [매드 포 갈릭, 매포갈, mad for garlic, madforgarlic]
     aliases: [매포갈]
@@ -1632,4 +1632,5 @@ brands:
     searchAliases: [고돼지]
     # 행사 수집이 찾은 브랜드. 분류와 로고는 사람이 채운다
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?tCNJYD9
+      yogiyo: yogiyolink://push.page/franchise?fr_id=1531
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?WqVPQ3Y
