@@ -101,6 +101,14 @@ public class BrandComparisonService {
             String platform = slot.substring(0, slot.length() - "#first-come".length());
             Offer first = offersBySlot.get(slot);
             Offer standing = offersBySlot.get(platform);
+            // 같은 앱, 같은 금액이면 더 늦은 관측이 이긴다(2026-12-09 사용자). 이삭토스트 쿠팡이츠: 어제 랜덤 7,000원이
+            // 오늘 소진된 선착순 7,000원과 다른 칸이라 살아 있는 7,000원으로 남았다.
+            Offer random = offersBySlot.get(platform + "#random");
+            if (random != null && java.util.Objects.equals(random.amount(), first.amount())
+                    && first.capturedAt() != null && random.capturedAt() != null
+                    && first.capturedAt().compareTo(random.capturedAt()) > 0) {
+                offersBySlot.remove(platform + "#random");
+            }
             // 확실성이 다르면(랜덤·상한 대 확정) 금액으로 견줄 수 없어 둘 다 둔다.
             if (standing == null || first.certainty() != standing.certainty()) continue;
             // 오픈 전 선착순은 상시를 대체하지 않는다. 둘 다 두고 웹 규칙(오픈 전은 한정 칩에서만)에 맡긴다.

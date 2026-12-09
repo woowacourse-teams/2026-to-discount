@@ -1442,4 +1442,32 @@ class BrandComparisonServiceTest {
         assertTrue(after.get(0).firstCome());
         assertEquals(8000, after.get(0).amount());
     }
+
+    @Test
+    void newerSoldOutFirstComeHidesOlderRandomOfTheSameAmount() {
+        // 2026-12-09 이삭토스트 쿠팡이츠: 어제 랜덤 7,000원이 오늘 소진된 선착순 7,000원을 가리고 살아 있는 7,000원으로 떴다.
+        String brands = """
+                brands:
+                  이삭토스트:
+                    category: snack
+                """;
+        List<OfferRecord> records = List.of(
+                OfferRecord.builder("coupangeats", "이삭토스트").amount(3000).offerType("discount")
+                        .section("쿠폰함 보유쿠폰").rawText("3,000원").capturedAt("2026-12-08T08:46:58+09:00")
+                        .screenshotPath("x.png").minOrderAmount(15000).build(),
+                OfferRecord.builder("coupangeats", "이삭토스트").amount(7000).qualifier("랜덤").offerType("discount")
+                        .section("위클리 슈퍼딜 > 이벤트 쿠폰").rawText("최대 7,000원 할인(랜덤)")
+                        .capturedAt("2026-12-08T18:57:42+09:00").screenshotPath("x.png").build(),
+                OfferRecord.builder("coupangeats", "이삭토스트").amount(7000).offerType("discount")
+                        .section("위클리 슈퍼딜 > 선착순 특가").rawText("7,000원할인 · 선착순")
+                        .capturedAt("2026-12-09T16:12:26+09:00").screenshotPath("x.png").soldOut(true).build());
+
+        List<Offer> offers = serviceWith(records, brands, Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), SEOUL))
+                .compare().get(0).offers();
+
+        assertEquals(1, offers.size(), "어제 랜덤 7,000원은 오늘 선착순 관측에 진다");
+        Offer o = offers.get(0);
+        assertEquals(3000, o.amount(), "소진된 선착순 대신 상시가 대표다(ADR-033)");
+        assertTrue(o.tiers().stream().anyMatch(t -> t.amount() == 7000 && Boolean.TRUE.equals(t.soldOut())));
+    }
 }
