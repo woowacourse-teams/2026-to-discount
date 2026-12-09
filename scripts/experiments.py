@@ -77,7 +77,7 @@ DESKTOP_WIDTH = 800
 class Visitor:
     __slots__ = ("id", "dev", "widths", "devices", "referrers", "visits",
                  "days", "sessions", "events", "variant", "dwell",
-                 "bot", "first_ts", "ips")
+                 "bot", "first_ts", "ips", "sess_widths")
 
     def __init__(self, vid):
         self.id = vid
@@ -85,6 +85,7 @@ class Visitor:
         # (날짜, ipHash). 솔트가 날마다 바뀌어 하루 안에서만 이어진다.
         self.ips = set()
         self.widths = set()
+        self.sess_widths = collections.defaultdict(set)  # 세션별 폭
         self.devices = set()
         self.referrers = set()
         self.visits = 1
@@ -104,8 +105,13 @@ class Visitor:
         """명시 표시가 있거나, 한 세션 안에서 창 크기를 바꿔 가며 봤거나."""
         if self.dev:
             return "명시(?dev=1)"
-        if len(self.widths) > 1 and max(self.widths) >= DESKTOP_WIDTH:
-            return "창 조절(폭 %s)" % ",".join(str(w) for w in sorted(self.widths))
+        # 전체 기간 폭이 아니라 한 세션 안에서 바뀐 폭만 본다. 모니터 두 대, 다른 날,
+        # 폰 회전, 인앱 뷰포트는 사람이다(#511 회귀).
+        if "mobile" in self.devices:
+            return None
+        for ws in self.sess_widths.values():
+            if len(ws) > 1 and max(ws) >= DESKTOP_WIDTH:
+                return "창 조절(폭 %s)" % ",".join(str(w) for w in sorted(ws))
         return None
 
 
@@ -150,7 +156,10 @@ def load(src, until=None):
             vp = e.get("viewport") or ""
             if "x" in vp:
                 try:
-                    v.widths.add(int(vp.split("x")[0]))
+                    w = int(vp.split("x")[0])
+                    v.widths.add(w)
+                    if e.get("sessionId"):
+                        v.sess_widths[e["sessionId"]].add(w)
                 except ValueError:
                     pass
             if e.get("device"):
@@ -874,12 +883,14 @@ def selftest():
     assert goals(argparse.Namespace(goal="a, b ,")) == ("a", "b")
 
     v = Visitor("x")
-    v.widths = {384}
-    assert v.looks_developer() is None       # 폰: 폭 하나
-    v.widths = {390, 1280}
-    assert v.looks_developer()                # 창 조절
-    v.widths = {360, 384}
-    assert v.looks_developer() is None        # 둘 다 폰 폭이면 사람
+    v.sess_widths = {"s1": {390}, "s2": {1280}}
+    assert v.looks_developer() is None        # 두 세션 서로 다른 폭은 사람
+    v.sess_widths = {"s1": {390, 1280}}
+    v.devices = {"desktop"}
+    assert v.looks_developer()                # 한 세션 안 폭 변경 데스크톱
+    v.devices = {"mobile"}
+    v.sess_widths = {"s1": {390, 844}}
+    assert v.looks_developer() is None        # 모바일 회전은 사람
 
     # 열기만 하는 방문자: 하루 72세션이면 봇, 14일에 25세션이면 사람, 한 번이라도 누르면 사람
     idle, glancer, clicker = Visitor("i"), Visitor("g"), Visitor("c")
