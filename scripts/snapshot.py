@@ -4,6 +4,7 @@
   scripts/snapshot.py                  # docs/metrics/YYYY-MM-DD.md 로 저장
   scripts/snapshot.py --stdout         # 파일 대신 화면으로
   scripts/snapshot.py --src path.jsonl # 받아둔 원장으로
+  scripts/snapshot.py --sample-bots 20 # 봇 판정 표본 점검(지난 7일, 제외 20명 + 남은 20명)
 
 experiments.py는 "지금 궁금한 것"을 묻는 도구라 물어본 사람 화면에만
 남는다. 그래서 한 달 전 리텐션이 얼마였는지 되짚을 길이 없고, 실제로
@@ -18,6 +19,7 @@ import collections
 import datetime
 import json
 import os
+import random
 import sys
 import urllib.request
 
@@ -720,6 +722,44 @@ def build(people, rows, args, today=None):
     return "\n".join(lines) + "\n"
 
 
+SAMPLE_EVENTS = 40  # 표본 한 사람당 보일 이벤트 줄 수
+
+
+def sample_bots(people, rows, n):
+    """지난 7일 방문자에서 제외된 n명, 남은 n명을 무작위로 뽑아 이벤트 순서를 보인다.
+
+    사람이 한 명씩 "맞음/틀림"만 적는다. 제외 쪽 오판이 10% 이상이면 규칙을 고치고,
+    남은 쪽에서 봇이 보이면 새 규칙 후보로 적는다(지표 정확도 계획 4.3).
+    시드는 원장 마지막 날이라 같은 원장이면 같은 사람이 뽑힌다.
+    """
+    last = max(day for day, *_ in rows)
+    since = (datetime.date.fromisoformat(last) - datetime.timedelta(days=6)).isoformat()
+    recent = sorted({vid for day, vid, *_ in rows if day >= since})
+    rng = random.Random(last)
+    groups = []
+    for label, want in (("제외", True), ("남음", False)):
+        pool = [vid for vid in recent if bool(ex.excluded(people[vid])) == want]
+        groups.append((label, len(pool), rng.sample(pool, min(n, len(pool)))))
+    picked = {vid for _l, _n, vids in groups for vid in vids}
+    evs = collections.defaultdict(list)
+    for day, vid, ev, _p, ts, sid, path in rows:
+        if day >= since and vid in picked:
+            evs[vid].append((ts, ev, path, sid[-6:]))
+    out = ["# 봇 판정 표본 %s ~ %s" % (since, last)]
+    for label, total, vids in groups:
+        out += ["", "## %s %d명 중 %d명" % (label, total, len(vids))]
+        for vid in vids:
+            v = people[vid]
+            out += ["", "### %s — 사유 %s, 폭 %s, 세션 %d, 판정: 맞음 / 틀림" % (
+                vid, ex.excluded(v) or "사람", ",".join(map(str, sorted(v.widths))) or "-",
+                len(v.sessions)), "", "| 시각 | 이벤트 | 경로 | 세션 |", "|---|---|---|---|"]
+            rs = sorted(evs[vid])
+            out += ["| %s | %s | %s | %s |" % r for r in rs[:SAMPLE_EVENTS]]
+            if len(rs) > SAMPLE_EVENTS:
+                out.append("| … | %d줄 더 | | |" % (len(rs) - SAMPLE_EVENTS))
+    return out
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -727,6 +767,8 @@ def main(argv=None):
     p.add_argument("--goal", default=ex.GOAL, help="전환으로 볼 이벤트")
     p.add_argument("--stdout", action="store_true", help="파일 대신 화면으로")
     p.add_argument("--date", help="이 날(YYYY-MM-DD) 앞까지의 원장으로 그날 스냅샷을 다시 만든다")
+    p.add_argument("--sample-bots", type=int, metavar="N",
+                   help="스냅샷 대신 지난 7일 제외 N명, 남은 N명의 이벤트 순서를 화면에 낸다")
     args = p.parse_args(argv)
 
     today = args.date or datetime.date.today().isoformat()
@@ -738,6 +780,10 @@ def main(argv=None):
         print("원장 마지막 날이 %s라 %s 스냅샷을 만들지 않는다(%d일 묵음)" % (last, today, stale),
               file=sys.stderr)
         return 1
+    if args.sample_bots:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        print("\n".join(sample_bots(people, rows, args.sample_bots)))
+        return 0
     text = build(people, rows, base_args(args.goal), today)
     if args.stdout:
         # 윈도우 콘솔은 기본이 cp949라 '—' 하나에 통째로 죽는다.
