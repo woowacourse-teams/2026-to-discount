@@ -74,7 +74,7 @@ def collect(src):
     rows = []
     for vid, fe in first.items():
         v = people.get(vid)
-        if v is None or v.looks_developer() or v.bot or vid == BOT_VID or vid in forced or vid in no_sid or vid not in home:
+        if v is None or ex.excluded(v) or vid == BOT_VID or vid in forced or vid in no_sid or vid not in home:
             continue
         if fe["visits"] != 1:
             continue

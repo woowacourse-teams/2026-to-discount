@@ -3,11 +3,26 @@ import collections
 import datetime
 
 import active_users as au
+import experiments as ex
 
 
-class FakeVisitor:
-    def __init__(self, dev=False, bot=None):
-        self.dev, self.bot = dev, bot
+def FakeVisitor(dev=False, bot=None, widths=()):
+    v = ex.Visitor("x")
+    v.dev, v.bot, v.widths = dev, bot, set(widths)
+    return v
+
+
+def test_every_exclusion_reason_drops_the_visitor():
+    """dev 표시, 창 조절, 서버 봇, 소급 봇 모두 ex.excluded 하나로 빠진다."""
+    people = {"a": FakeVisitor(widths=[390]), "dev": FakeVisitor(dev=True),
+              "resize": FakeVisitor(widths=[800, 1440]), "bot": FakeVisitor(bot="bingbot"),
+              "burst": FakeVisitor(bot="burst"), "idle": FakeVisitor(bot="idle-reload")}
+    assert {k: ex.excluded(v) for k, v in people.items()} == {
+        "a": None, "dev": "dev", "resize": "resize", "bot": "bingbot",
+        "burst": "burst", "idle": "idle-reload"}
+    rows = [("2026-12-02", k, "page_view", {}, "", "", "") for k in people]
+    visited, _ = au.buckets(rows, people)
+    assert visited["2026-12-02"] == {"a"}
 
 
 def test_visits_and_clicks_are_counted_separately():

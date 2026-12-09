@@ -48,8 +48,8 @@ ACTIVE_EVENTS = ("offer_link_click", "banner_click")
 
 
 def buckets(rows, people, active_events=ACTIVE_EVENTS):
-    """(날짜 -> 방문자 집합, 날짜 -> 활성 방문자 집합). dev·bot은 뺀다."""
-    keep = {vid for vid, v in people.items() if not v.dev and not v.bot}
+    """(날짜 -> 방문자 집합, 날짜 -> 활성 방문자 집합). ex.excluded에 걸린 사람은 뺀다."""
+    keep = {vid for vid, v in people.items() if not ex.excluded(v)}
     visited = collections.defaultdict(set)
     active = collections.defaultdict(set)
     for day, vid, event, _props, _ts, _sid, _path in rows:
