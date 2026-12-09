@@ -65,6 +65,10 @@ export function toDubeolsikHangul(input) {
   return result
 }
 
+// 폰 자판이 두 자음을 겹자음 하나로 합친다(ㄹ+ㅅ→ㄽ). 초성 둘로 풀어 찾는다.
+const COMPOUND_JAMO = { 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' }
+const splitCompound = (value) => value.replace(/[ㄳㄵㄶㄺㄻㄼㄽㄾㄿㅀㅄ]/g, (jamo) => COMPOUND_JAMO[jamo])
+
 const normalize = (value) => String(value ?? '').trim().toLowerCase()
 const isChoseongQuery = (value) => /^[ㄱ-ㅎ]+$/.test(value)
 
@@ -104,7 +108,7 @@ function matchBrands(brands, query, limit) {
 
 /** 대표명, 검색 별칭, 대표 메뉴명에서 안정된 순서의 자동완성 후보를 만든다. */
 export function findBrandSuggestions(brands, input, limit = 10) {
-  const query = normalize(input)
+  const query = splitCompound(normalize(input))
   if (!Array.isArray(brands) || query === '' || limit <= 0) return []
 
   const direct = matchBrands(brands, query, limit)

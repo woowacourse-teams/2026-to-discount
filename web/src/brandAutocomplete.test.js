@@ -77,3 +77,9 @@ test('메뉴명으로도 브랜드를 찾되 이름·별칭 일치보다 뒤에 
   assert.deepEqual(findBrandSuggestions(brands, '뿌링').map((b) => b.name), ['뿌링치킨', 'bhc'])
   assert.deepEqual(findBrandSuggestions(brands, 'ㅃㄹㅋ').map((b) => b.name), ['bhc'])
 })
+
+test('폰 자판이 합친 겹자음은 두 초성으로 풀어 찾는다', () => {
+  const brands = [{ name: '버거스' }, { name: '바스버거' }]
+  assert.deepEqual(findBrandSuggestions(brands, 'ㅄㅂㄱ').map((b) => b.name), ['바스버거'])
+  assert.deepEqual(findBrandSuggestions(brands, 'ㅂㄳ').map((b) => b.name), ['버거스'])
+})
