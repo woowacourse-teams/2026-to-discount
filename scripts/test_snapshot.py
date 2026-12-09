@@ -8,6 +8,7 @@ brand_impression이 클릭보다 적게 잡히는데 그대로 나눴다. 문서
 import argparse
 import datetime
 
+import experiments as ex
 import snapshot as sn
 
 
@@ -182,3 +183,19 @@ def test_date_cuts_ledger(tmp_path, capsys):
     assert sn.main(["--src", src, "--date", "2026-10-05", "--stdout"]) == 0
     out = capsys.readouterr().out
     assert "# 지표 스냅샷 2026-10-05" in out and "2026-10-04 ~ 2026-10-04" in out
+
+
+def test_sample_bots_picks_n_from_each_side():
+    """표본 점검은 제외와 남은 쪽에서 n명씩, 지난 7일 안에서만 뽑는다."""
+    people = {}
+    for i in range(6):
+        v = ex.Visitor("b%d" % i)
+        v.bot = "bingbot"
+        people[v.id] = v
+        people["h%d" % i] = ex.Visitor("h%d" % i)
+    people["old"] = ex.Visitor("old")
+    rs = [("2026-12-08", vid, "page_view", {}, "2026-12-08T10:00", "s", "/") for vid in people if vid != "old"]
+    rs.append(("2026-11-01", "old", "page_view", {}, "2026-11-01T10:00", "s", "/"))
+    out = "\n".join(sn.sample_bots(people, rs, 2))
+    assert "## 제외 6명 중 2명" in out and "## 남음 6명 중 2명" in out
+    assert "old" not in out and out.count("사유 bingbot") == 2
