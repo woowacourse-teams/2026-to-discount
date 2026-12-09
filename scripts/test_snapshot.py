@@ -18,6 +18,7 @@ def rows(*triples):
 
 class FakePerson:
     """keep()이 보는 것만 흉내낸다."""
+    dev = False
     bot = None
     returning = False
     days = ("2026-09-01",)

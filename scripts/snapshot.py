@@ -414,8 +414,8 @@ def sec_real_users(people, rows, args):
     크롤러는 하루하루 균등하게 오지 않는다 — 몰려와서 한 바퀴 돌고
     간다. 평균만 보면 안 보이고 그날치를 봐야 보인다.
     """
-    bots = {v.id for v in people.values() if v.bot}
-    devs = {v.id for v in people.values() if v.looks_developer()}
+    devs = {v.id for v in people.values() if ex.excluded(v) in ex.DEV_REASONS}
+    bots = {v.id for v in people.values() if ex.excluded(v)} - devs
     per = collections.defaultdict(set)
     for day, vid, _ev, _p, _ts, _sid, _path in rows:
         per[day].add(vid)

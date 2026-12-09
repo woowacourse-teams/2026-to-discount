@@ -326,11 +326,33 @@ def _gap(a, b):
         return float("inf")
 
 
+DEV_REASONS = ("dev", "resize")
+
+
+def excluded(v):
+    """사람으로 세지 않는 사유. 사람이면 None.
+
+    모든 집계(experiments, active_users, snapshot, insight_behavior)가 이 함수
+    하나로 뺀다. 2026-12 전에는 active_users가 dev·bot만 빼고 snapshot은 창 조절까지
+    빼서 같은 날 방문자가 약 10% 달랐다.
+
+        dev     서버가 적은 ?dev=1 표시
+        resize  한 세션에서 창 폭을 바꿔 가며 본 데스크톱(looks_developer)
+        그 외   서버가 적은 크롤러 이름, 소급 판정 burst, idle-reload
+    """
+    if v.dev:
+        return "dev"
+    if v.looks_developer():
+        return "resize"
+    return v.bot or None
+
+
 def keep(v, args):
-    if v.looks_developer() and not args.include_dev:
-        return False
     # 봇은 기본으로 뺀다. 지우지 않고 표시만 해 두므로
     # --include-bots로 다시 볼 수 있다 — 판정을 되돌릴 수 있어야 한다.
+    # 기본 플래그에서는 excluded(v)와 같다. 개발과 봇을 따로 되살릴 수 있게 둘을 나눠 본다.
+    if v.looks_developer() and not args.include_dev:
+        return False
     if v.bot and not args.include_bots:
         return False
     if args.only == "returning" and not v.returning:

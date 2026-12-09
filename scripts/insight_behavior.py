@@ -233,6 +233,7 @@ def main(argv=None):
 
 def demo():
     class P:
+        dev = False
         bot = None
         returning = False
         days = ("2026-11-02",)
