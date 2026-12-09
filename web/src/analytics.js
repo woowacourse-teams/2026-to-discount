@@ -16,6 +16,7 @@ import { shareAnalyticsProps } from './shareAttribution.js'
 import { bannerHoldout } from './bannerHoldout.js'
 
 import { inApp, standalone } from './telemetry.js'
+import { gaState } from './ga4.js'
 
 const MAX_PENDING_POSTHOG_EVENTS = 100
 
@@ -41,6 +42,23 @@ function referrerKind() {
     return 'direct'
   }
 }
+
+// 유입처(2026-12-09): 첫 이벤트에만 외부 리퍼러의 호스트와 UTM 세 값을 싣는다.
+// 전체 URL, 경로, 그 밖의 쿼리(검색어 포함)는 싣지 않는다.
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign']
+export function sourceProps(referrer, href, ownHost) {
+  const out = {}
+  try {
+    const host = new URL(referrer).host
+    if (host && host !== ownHost) out.refHost = host
+  } catch { /* 리퍼러 없음 */ }
+  try {
+    const q = new URL(href).searchParams
+    for (const k of UTM_KEYS) if (q.get(k)) out[k] = q.get(k)
+  } catch { /* 주소 파싱 실패 */ }
+  return out
+}
+let firstEventSent = false
 
 // 처음 이벤트를 만들 때 읽는다. 모듈을 읽는 순간 window를 만지면 서버 렌더(SSR)에서 죽는다.
 let context = null
@@ -160,10 +178,16 @@ function createAnalyticsEvent(event, additions = {}) {
     // 필터 맥락보다 앞에 둔다: 링크 클릭은 고유 13 + A/B 1 + 필터 4 = 18이라 넘치면 필터가 먼저 떨어진다.
     // entryFrom(주소 ?from=, #221)도 필터 맥락 앞이다. 값이 없으면 키를 안 만든다.
     // banner_holdout(배너 비노출군, #348)도 모든 이벤트에 싣는다. 두 군을 PostHog에서 가르는 유일한 칸이다.
-    props: { ...shareAnalyticsProps(), ...props, ...homeContext, banner_holdout: bannerHoldout(), ...entryFromProps(), ...filterContext },
+    props: { ...shareAnalyticsProps(), ...props, ...firstSourceProps(), ...homeContext, banner_holdout: bannerHoldout(), ...entryFromProps(), ...filterContext },
 
     clientTs: new Date().toISOString(),
   }
+}
+
+function firstSourceProps() {
+  if (firstEventSent) return {}
+  firstEventSent = true
+  return sourceProps(document.referrer, location.href, location.host)
 }
 
 function enqueue(event, scheduleFlush = true) {
@@ -238,6 +262,9 @@ function sendExit() {
   exitSent = true
   enqueue(createAnalyticsEvent('page_exit', {
     dwellMs: activeMs,
+    // 임시 GA4 누락 원인 측정(2026-12-09 ~ 2026-12-16, 12-16에 이 줄과 ga4.js gaState를 뺀다).
+    // ga: 1 스크립트 로드됨, 0 로드 실패(차단기 추정), wait 아직 안 띄움. dwellMs로 10초 미만 비율을 센다.
+    props: { ga: gaState() },
   }), false)
   flush(true)
 }
