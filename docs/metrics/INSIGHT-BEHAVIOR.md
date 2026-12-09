@@ -12,7 +12,7 @@
 |---|---|
 | `weeklyClicks` | 앱별 주간 클릭 수(카드 칩과 배너 합). 주는 월요일 시작. `topBrands`는 그 주 카드 칩 클릭 1등 브랜드(`all`은 앱 합, 앱별은 그 앱, 없으면 null) |
 | `topBrandsTotal` | 전체 기간 카드 칩 클릭 1등 브랜드. 키는 `topBrands`와 같다 |
-| `platformReaction` | 앱별 클릭 수, 클릭한 사람 수, 배너 노출, 배너 클릭, 배너 닫음과 그 비율 |
+| `platformReaction` | 앱별 클릭 수, 클릭한 사람 수, 배너 노출, 배너 클릭, 배너 닫음과 그 비율. 자사앱(`own`), 네이버페이(`naverpay`) 포함(`weeklyClicks.byPlatform`도 같다, 둘은 겹치지 않는다). 브랜드의 앱별 칸(`brands.byPlatform`, `topBrands`)은 배달앱 넷(`deliveryPlatforms`)만 (#508) |
 | `brands` | 카드 칩 클릭 상위 30개 브랜드. 클릭, 클릭한 사람, 노출, 펼침, 배너 클릭, 담기, 클릭률 |
 | `funnel` | 방문, 브랜드 노출, 앱 이동 단계별 사람 수. 펼침은 뺐다(칩을 바로 눌러 나가는 길이 있어 단계가 겹치지 않는다) |
 | `bannerVsCard` | 배너(`banner_impression` → `banner_click`)와 카드(`brand_impression` → `offer_link_click`)의 노출, 클릭, 이벤트 클릭률, 노출을 본 사람(`viewers`)과 그중 누른 사람(`viewerClickers`), 방문자 전환(`visitorRate`) (#412) |
