@@ -4,6 +4,7 @@ import com.discounttracker.history.BrandDay;
 import com.discounttracker.history.DayState;
 import com.discounttracker.history.HistoryRepository;
 import com.discounttracker.history.OfferHistory;
+import com.discounttracker.history.WithheldReason;
 import com.discounttracker.offer.DiscountTier;
 import com.discounttracker.offer.Membership;
 import com.discounttracker.offer.OfferRecord;
@@ -68,6 +69,8 @@ public class InsightService {
         final Integer[] v;
         final boolean[] obs;
         final boolean[] unknown;
+        /** 할인이 끝나 없어진 날(absent + expired). 0원 관측이 아니라 관측 없음으로 본다(금액 변동). */
+        final boolean[] expired;
 
         Series(String platform, String brand, int n) {
             this.platform = platform;
@@ -75,6 +78,7 @@ public class InsightService {
             this.v = new Integer[n];
             this.obs = new boolean[n];
             this.unknown = new boolean[n];
+            this.expired = new boolean[n];
         }
 
         boolean on(int i) { return v[i] != null && v[i] > 0; }
@@ -97,6 +101,7 @@ public class InsightService {
                 BrandDay r = e.getValue().get(date);
                 Integer seen = r == null ? null : r.state() == DayState.ABSENT ? Integer.valueOf(0) : r.trustedAmount();
                 s.unknown[i] = r != null && r.state() == DayState.UNKNOWN;
+                s.expired[i] = r != null && r.state() == DayState.ABSENT && r.reason() == WithheldReason.EXPIRED;
                 if (seen != null) {
                     last = seen;
                     lastOn = date;
@@ -257,28 +262,42 @@ public class InsightService {
             }
             rows.add(row("brand", brand, "cells", cells));
         }
-        // 지난 7일: 마지막 날 대 7일 전.
-        List<Map<String, Object>> up = List.of(), down = List.of();
-        int i7 = dates.isEmpty() ? -1 : dates.indexOf(dates.get(dates.size() - 1).minusDays(7));
-        if (i7 >= 0) {
-            int z = dates.size() - 1;
-            List<Series> moved = all.stream()
-                    .filter(s -> s.v[i7] != null && s.v[z] != null && !s.v[i7].equals(s.v[z])).toList();
-            Comparator<Series> byDelta = Comparator.comparingInt(s -> s.v[z] - s.v[i7]);
-            up = perPlatformTop(moved.stream().filter(s -> s.v[z] > s.v[i7]).toList(),
-                    byDelta.reversed().thenComparing(s -> s.brand), 5).stream().map(s -> mover(s, i7, z)).toList();
-            down = perPlatformTop(moved.stream().filter(s -> s.v[z] < s.v[i7]).toList(),
-                    byDelta.thenComparing(s -> s.brand), 5).stream().map(s -> mover(s, i7, z)).toList();
-        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("weeks", weeks.stream().map(LocalDate::toString).toList());
         out.put("rows", rows);
-        out.put("movers", row("up", up, "down", down));
+        out.put("movers", movers(all, dates));
         return out;
     }
 
-    private static Map<String, Object> mover(Series s, int from, int to) {
-        return row("brand", s.brand, "platform", s.platform, "from", s.v[from], "to", s.v[to]);
+    /**
+     * 금액 변동(사용자 2026-12-09): 이번 주(월요일~마지막 날) 최고 관측값 대 지난 주 같은 요일 범위 최고 관측값.
+     * 이어 쓴 값, 못 본 날, 끝난 할인(absent+expired)은 관측이 아니다. 한쪽 주에 관측이 없으면 뺀다.
+     */
+    static Map<String, Object> movers(List<Series> all, List<LocalDate> dates) {
+        if (dates.isEmpty()) return row("up", List.of(), "down", List.of());
+        LocalDate end = dates.get(dates.size() - 1), mon = end.with(DayOfWeek.MONDAY);
+        List<Map<String, Object>> moved = new ArrayList<>();
+        for (Series s : all) {
+            Integer from = weekMax(s, dates, mon.minusDays(7), end.minusDays(7)), to = weekMax(s, dates, mon, end);
+            if (from != null && to != null && !from.equals(to))
+                moved.add(row("brand", s.brand, "platform", s.platform, "from", from, "to", to));
+        }
+        Comparator<Map<String, Object>> byDelta = Comparator.comparingInt(m -> (int) m.get("to") - (int) m.get("from"));
+        Comparator<Map<String, Object>> byBrand = Comparator.comparing(m -> (String) m.get("brand"));
+        return row("up", topPerPlatform(moved.stream().filter(m -> (int) m.get("to") > (int) m.get("from")).toList(),
+                        byDelta.reversed().thenComparing(byBrand)),
+                "down", topPerPlatform(moved.stream().filter(m -> (int) m.get("to") < (int) m.get("from")).toList(),
+                        byDelta.thenComparing(byBrand)));
+    }
+
+    private static Integer weekMax(Series s, List<LocalDate> dates, LocalDate from, LocalDate to) {
+        Integer max = null;
+        for (int i = 0; i < dates.size(); i++) {
+            LocalDate d = dates.get(i);
+            if (d.isBefore(from) || d.isAfter(to) || !s.obs[i] || s.expired[i]) continue;
+            if (max == null || s.v[i] > max) max = s.v[i];
+        }
+        return max;
     }
 
     /**
@@ -416,6 +435,11 @@ public class InsightService {
     private static List<Series> perPlatformTop(List<Series> xs, Comparator<Series> order, int n) {
         Map<String, Integer> taken = new HashMap<>();
         return xs.stream().sorted(order).filter(s -> taken.merge(s.platform, 1, Integer::sum) <= n).toList();
+    }
+
+    private static List<Map<String, Object>> topPerPlatform(List<Map<String, Object>> xs, Comparator<Map<String, Object>> order) {
+        Map<Object, Integer> taken = new HashMap<>();
+        return xs.stream().sorted(order).filter(m -> taken.merge(m.get("platform"), 1, Integer::sum) <= 5).toList();
     }
 
     private static Map<String, Integer> perPlatform(int zero) {

@@ -46,6 +46,22 @@ class InsightServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void moversCompareWeekToSameDaysLastWeekAndSkipUnobservedOrExpired() {
+        LocalDate s = d("2026-11-30"); // 월요일. 마지막 날 12-09(수) → 이번 주 12-07~09, 지난 주 11-30~12-02
+        var all = series(List.of(
+                day(s.plusDays(1), "baemin", "A", DayState.PUBLISHED, 3000),
+                day(s.plusDays(8), "baemin", "A", DayState.PUBLISHED, 5000),
+                day(s.plusDays(1), "baemin", "B", DayState.PUBLISHED, 4000),
+                new BrandDay(s.plusDays(8), "baemin", "B", DayState.ABSENT, WithheldReason.EXPIRED, null),
+                day(s.plusDays(4), "baemin", "C", DayState.PUBLISHED, 1000), // 지난 주 범위 밖(금)
+                day(s.plusDays(8), "baemin", "C", DayState.PUBLISHED, 2000)), cov(s, 10));
+        var m = InsightService.movers(all, new ArrayList<>(cov(s, 10).keySet()));
+        assertEquals(List.of(Map.of("brand", "A", "platform", "baemin", "from", 3000, "to", 5000)), m.get("up"));
+        assertEquals(List.of(), m.get("down"));
+    }
+
+    @Test
     void carryStopsAfterFourteenDays() {
         LocalDate s = d("2026-10-01");
         var bbq = series(List.of(day(s, "ddangyo", "BBQ", DayState.PUBLISHED, 5000)), cov(s, 16)).get(0);
