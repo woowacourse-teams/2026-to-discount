@@ -147,8 +147,8 @@ test('api: fetchHistory는 실패, 404에 null', async () => {
 test('api: fetchHistory는 브랜드 이름을 인코딩한다', async () => {
   let url
   setGlobal('fetch', async (u) => { url = u; return { ok: true, json: async () => [] } })
-  await api.fetchHistory('A&B 치킨')
-  assert.match(url, /\/api\/brands\/A%26B%20%EC%B9%98%ED%82%A8\/history\?range=1m$/)
+  await api.fetchHistory('A&B 치킨', 'all') // 1달은 묶음(/api/history)으로 받는다
+  assert.match(url, /\/api\/brands\/A%26B%20%EC%B9%98%ED%82%A8\/history\?range=all$/)
 })
 
 test('audit: api — fetchHistory가 range를 인코딩하지 않는다', async () => {

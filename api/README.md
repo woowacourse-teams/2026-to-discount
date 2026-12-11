@@ -76,6 +76,7 @@
 | --- | --- |
 | `GET /api/brands` | 브랜드 카드 목록(정렬됨). 60초 캐시 헤더와 ETag(본문 해시) |
 | `GET /api/brands/{brand}/history?range=1m` | 그 브랜드의 할인 이력. `byPlatform`에 앱별 시리즈가 같이 나간다 |
+| `GET /api/history?range=1m` | 전 브랜드 이력 묶음. 브랜드 이름을 키로 위 응답과 같은 모양. 웹은 1달 기록을 이것으로 한 번만 받는다 |
 | `GET /api/insight` | 할인 통계(공개). 날짜별 앱별 할인 수, 중앙값, 최대, 합계, 한정 할인 수 |
 | `GET /api/banners` | 오늘 띄울 배너 |
 | `POST /api/reload` | 파일 다시 읽기. 서버 안에서 직접 부른 요청만 허용(`X-Forwarded-For`가 있거나 루프백이 아니면 403). 운영은 nginx Basic Auth도 건다 |

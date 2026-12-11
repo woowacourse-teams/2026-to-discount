@@ -96,7 +96,8 @@ class BrandControllerTest {
     /** 목록 GET은 짧은 캐시 + ETag, 같은 ETag로 재요청하면 304. 에러 응답에는 캐시 헤더가 없다. */
     @Test
     void cacheHeadersAndConditionalGet() throws Exception {
-        for (String path : new String[]{"/api/brands", "/api/banners"}) {
+        // 기록 경로는 2026-12-11까지 ETag가 없었다(서블릿 패턴이 중간 *을 몰라 필터가 안 걸렸다)
+        for (String path : new String[]{"/api/brands", "/api/banners", "/api/brands/x/history?range=1m", "/api/history?range=1m"}) {
             var res = mvc.perform(get(path))
                .andExpect(status().isOk())
                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
@@ -109,5 +110,14 @@ class BrandControllerTest {
         mvc.perform(get("/api/brands/x/history?range=bogus"))
            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                .doesNotExist("Cache-Control"));
+        mvc.perform(get("/api/history?range=bogus")).andExpect(status().isBadRequest());
+    }
+
+    /** 묶음은 브랜드 이름을 키로 브랜드별 응답과 같은 모양을 싣는다. */
+    @Test
+    void historyBundleKeysByBrand() throws Exception {
+        mvc.perform(get("/api/history?range=1m"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$").isMap());
     }
 }

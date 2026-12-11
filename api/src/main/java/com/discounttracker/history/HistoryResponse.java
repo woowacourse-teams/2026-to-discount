@@ -14,13 +14,18 @@ import java.util.Map;
 public record HistoryResponse(String brand, List<OfferHistory.Point> best, OfferHistory.Summary summary,
                               Map<String, List<OfferHistory.Point>> byPlatform) {
 
-    public static HistoryResponse of(OfferHistory h, String brand, String range, LocalDate today) {
-        LocalDate from = switch (range == null ? "1m" : range) {
+    /** range의 시작일. 모르는 range면 IllegalArgumentException. */
+    public static LocalDate from(String range, LocalDate today) {
+        return switch (range == null ? "1m" : range) {
             case "1m" -> today.minusMonths(1);
             case "3m" -> today.minusMonths(3);
             case "all" -> LocalDate.of(2000, 1, 1);
             default -> throw new IllegalArgumentException("range는 1m, 3m, all 중 하나다: " + range);
         };
+    }
+
+    public static HistoryResponse of(OfferHistory h, String brand, String range, LocalDate today) {
+        LocalDate from = from(range, today);
         Map<String, List<OfferHistory.Point>> byPlatform = new LinkedHashMap<>();
         for (String p : InsightService.PLATFORMS) byPlatform.put(p, h.bestSeries(brand, p, from, today));
         return new HistoryResponse(brand, h.bestSeries(brand, from, today), h.summary(brand, today), byPlatform);
