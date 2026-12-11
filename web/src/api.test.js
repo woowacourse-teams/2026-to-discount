@@ -20,10 +20,22 @@ test('1달 기록은 묶음을 한 번만 받아 브랜드별로 나눠 준다',
   assert.match(calls[0], /\/api\/history\?range=1m$/)
 })
 
-test('묶음이 없는 서버면 브랜드별로 받고, 전체 기간은 늘 브랜드별이다', async () => {
+test('묶음이 없는 서버(404)면 한 번만 묻고 브랜드별로 받는다. 전체 기간은 늘 브랜드별이다', async () => {
   const { fetchHistory, calls } = await load((url) => (url.includes('/api/history?') ? json(null, false) : json({ brand: 'BBQ' })))
+  assert.equal((await fetchHistory('BBQ')).brand, 'BBQ')
   assert.equal((await fetchHistory('BBQ')).brand, 'BBQ')
   assert.equal((await fetchHistory('BBQ', 'all')).brand, 'BBQ')
   assert.deepEqual(calls.map((u) => u.replace(/^.*\/api/, '')),
-    ['/history?range=1m', '/brands/BBQ/history?range=1m', '/brands/BBQ/history?range=all'])
+    ['/history?range=1m', '/brands/BBQ/history?range=1m', '/brands/BBQ/history?range=1m', '/brands/BBQ/history?range=all'])
+})
+
+test('묶음이 네트워크로 실패하면 다음 호출에서 다시 받는다', async () => {
+  let first = true
+  const { fetchHistory, calls } = await load((url) => {
+    if (url.includes('/api/history?') && first) { first = false; return Promise.reject(new Error('net')) }
+    return url.includes('/api/history?') ? json({ BBQ: { brand: 'BBQ' } }) : json(null, false)
+  })
+  assert.equal(await fetchHistory('BBQ'), null)
+  assert.equal((await fetchHistory('BBQ')).brand, 'BBQ')
+  assert.equal(calls.filter((u) => u.includes('/api/history?')).length, 2)
 })
