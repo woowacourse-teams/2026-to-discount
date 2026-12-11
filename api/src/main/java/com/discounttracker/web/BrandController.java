@@ -65,6 +65,25 @@ public class BrandController {
     }
 
     /**
+     * 모든 브랜드의 기록을 한 응답으로. 웹은 시트를 처음 열 때 한 번만 받아 둔다.
+     * 브랜드별로 받으면 시트를 빨리 넘기는 사용자가 분당 제한(60건)에 걸렸다(2026-12-10, 1분 76건 → 429).
+     * 1달 기준 압축 전 812KB, gzip 19KB(116개 브랜드 실측).
+     */
+    @GetMapping("/history")
+    public ResponseEntity<Map<String, HistoryResponse>> allHistory(@RequestParam(defaultValue = "1m") String range) {
+        try {
+            var h = history.current();
+            var today = LocalDate.now(clock);
+            HistoryResponse.from(range, today); // 이력이 비어도 모르는 range는 400
+            Map<String, HistoryResponse> out = new java.util.TreeMap<>();
+            for (String brand : h.brands()) out.put(brand, HistoryResponse.of(h, brand, range, today));
+            return ResponseEntity.ok(out);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    /**
      * 재배포 없이 파일만 갈아끼웠을 때 부른다 — 오퍼(export.json)와
      * 배너(banners.yml) 둘 다 다시 읽는다. 배너 파일 경로를 jar 밖으로
      * 열어둔 의미가 여기 있다.

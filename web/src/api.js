@@ -33,8 +33,26 @@ export async function fetchSurveyStatus(visitorId) {
   return res.json()
 }
 
+// 1달 기록은 전 브랜드 묶음(/api/history)을 처음 한 번만 받아 나눠 쓴다. 브랜드마다 받았더니
+// 시트를 빨리 넘기는 사용자가 분당 제한에 걸렸다(2026-12-10, 1분 76건 → 429). 묶음은 gzip 19KB.
+// 실패하면 다음 호출에서 다시 받는다. 404(묶음 경로가 없는 서버)는 기억해 두고 다시 묻지 않는다.
+let bundle = null
+function historyBundle() {
+  bundle ??= fetch(`${API_BASE}/api/history?range=1m`)
+    .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`API ${res.status}`, { cause: res.status }))))
+    .catch((e) => { if (e.cause !== 404) bundle = null; throw e })
+  return bundle
+}
+
 // 이력 엔드포인트가 아직 없는 서버도 있다. 404, 네트워크 실패는 조용히 null.
 export async function fetchHistory(brand, range = '1m') {
+  if (range === '1m') {
+    try {
+      return (await historyBundle())[brand] ?? null
+    } catch {
+      // 묶음 경로가 아직 없는 서버(배포 순서)면 브랜드별로 받는다.
+    }
+  }
   try {
     const res = await fetch(`${API_BASE}/api/brands/${encodeURIComponent(brand)}/history?range=${encodeURIComponent(range)}`)
     return res.ok ? await res.json() : null

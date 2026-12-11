@@ -298,6 +298,7 @@ web/src/analytics-context.js
 web/src/analytics-context.test.js
 web/src/analytics.js
 web/src/api.js
+web/src/api.test.js
 web/src/apiBase.js
 web/src/apiBase.test.js
 web/src/auditCharacterization.test.js
@@ -495,7 +496,7 @@ flowchart TB
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
 | `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 224 |
-| `web/` | 브랜드 비교 UI와 행동 이벤트 | 222 |
+| `web/` | 브랜드 비교 UI와 행동 이벤트 | 223 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
 경계는 [`ADR-002`](decisions/ADR-002-mono-is-the-public-source.md)에
@@ -529,6 +530,7 @@ HTTP 경계:
 - `GET /api/banners`
 - `GET /api/brands`
 - `GET /api/brands/{brand}/history`
+- `GET /api/history`
 - `GET /api/insight`
 - `GET /api/push/admin/next`
 - `GET /api/push/click/{token}`
@@ -585,6 +587,7 @@ HTTP 경계:
 | `analytics-context.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `analytics.js` | 자체 행동 이벤트 |
 | `api.js` | 브랜드와 배너 API 호출 |
+| `api.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `apiBase.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `apiBase.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `auditCharacterization.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |

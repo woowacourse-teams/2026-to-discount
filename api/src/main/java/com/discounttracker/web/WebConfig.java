@@ -29,7 +29,14 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     /** 읽기 전용 목록 GET 경로. 웹 홈(api.js)이 부르는 것들. */
-    static final String[] CACHEABLE = {"/api/brands", "/api/brands/*/history", "/api/banners", "/api/insight"};
+    static final String[] CACHEABLE = {"/api/brands", "/api/brands/*/history", "/api/history", "/api/banners", "/api/insight"};
+
+    /**
+     * 같은 경로를 서블릿 URL 패턴으로. 서블릿 패턴은 중간 `*`을 모른다: `/api/brands/*\/history`를 그대로 넣었더니
+     * 기록 응답에 필터가 안 걸려 ETag가 없었고, 본문이 버퍼(8KB)를 넘겨 먼저 커밋돼 아래 인터셉터의
+     * Cache-Control도 빠졌다(2026-12-11 운영 실측). 필터가 본문을 잡아 두는 동안에만 인터셉터 헤더가 산다.
+     */
+    static final String[] ETAG_URL_PATTERNS = {"/api/brands/*", "/api/history", "/api/banners", "/api/insight"};
 
     /**
      * 본문 해시 ETag. 재적재가 데이터를 바꾸면 해시가 바뀌므로 버전 관리가 필요 없다.
@@ -38,7 +45,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Bean
     public FilterRegistrationBean<ShallowEtagHeaderFilter> etagFilter() {
         var registration = new FilterRegistrationBean<>(new ShallowEtagHeaderFilter());
-        registration.addUrlPatterns(CACHEABLE);
+        registration.addUrlPatterns(ETAG_URL_PATTERNS);
         return registration;
     }
 

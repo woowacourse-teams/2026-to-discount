@@ -44,6 +44,9 @@ public final class OfferHistory {
 
     public boolean isEmpty() { return coverage.isEmpty(); }
 
+    /** 이력이 있는 브랜드 이름(묶음 응답용). */
+    public Set<String> brands() { return Collections.unmodifiableSet(byBrand.keySet()); }
+
     /** 원장 행 전부(인사이트 집계용). */
     public List<BrandDay> days() { return days; }
 
