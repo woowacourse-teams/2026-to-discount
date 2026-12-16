@@ -231,13 +231,13 @@
 
 | 자리 | 파일 |
 | --- | --- |
-| 쓰는 쪽 | tracker `capture/ops.py`(회차 현황 `state.json`), `capture/rerun.py`(회차 밖 재실행의 `reruns`와 색인의 `rerun_ok`, tracker #842) |
+| 쓰는 쪽 | tracker `capture/ops.py`(회차 현황 `state.json`, 다른 폰 넘김 `steps.<단계>.handoffs`, tracker #872), `capture/rerun.py`(회차 밖 재실행의 `reruns`와 색인의 `rerun_ok`, tracker #842), `capture/fleet/events.py`(폰별 요약 `fleet.<시리얼>.pool`, 회차 도중 투입과 제거, tracker #844) |
 | 올리는 쪽 | tracker `capture/ops_upload.py`(서버 `state.json`, `runs/<run_id>.json`, `runs/index.json`) |
-| 보이는 쪽 | beggars-ops `web/console.js`(`runs()`의 최근 회차 표), tracker `scripts/status.py`(CLI) |
+| 보이는 쪽 | beggars-ops `web/console.js`(`runs()`의 최근 회차 표, 폰 탭), tracker `scripts/status.py`(CLI) |
 | 판정하는 쪽 | tracker `scripts/check_routine.py`(`fold_reruns`가 통합 로그의 `rerun_of=` 구획을 원 회차에 붙인다) |
 
-- **묶인 이유**: 같은 칸 이름(`steps.<단계>.status`, `fail`, `reruns`, `rerun_ok`)이 쓰는 쪽과 콘솔, CLI에 적힌다(이름의 커네선스). 판정기는 파일이 아니라 통합 로그 머리줄로 같은 사실을 따로 안다.
-- **끊기면**: 쓰는 쪽만 바뀌면 콘솔과 CLI가 옛 칸만 읽어 조용히 틀린다. 회차 밖 재실행이 단계를 살려도 콘솔은 그 회차를 계속 실패(❌)로 그린다(2026-12-16 기준 콘솔은 `rerun_ok`를 안 읽는다). 판정기만 바뀌면 판정 보고와 콘솔이 같은 회차를 다르게 말한다. 테스트는 각자 저장소에서 초록이다.
+- **묶인 이유**: 같은 칸 이름(`steps.<단계>.status`, `fail`, `reruns`, `rerun_ok`, `handoffs`, `fleet.<시리얼>.pool`)이 쓰는 쪽과 콘솔, CLI에 적힌다(이름의 커네선스). 판정기는 파일이 아니라 통합 로그 머리줄로 같은 사실을 따로 안다.
+- **끊기면**: 쓰는 쪽만 바뀌면 콘솔과 CLI가 옛 칸만 읽어 조용히 틀린다. 콘솔은 `reruns`, `rerun_ok`, `handoffs`를 읽어 "실패 → 다시 성공"으로 그리고(beggars-ops #189), 폰 탭은 `fleet.<시리얼>.pool`을 읽어 도중 투입과 제거를 보인다(beggars-ops #190). 쓰는 쪽이 이 칸 이름을 바꾸면 콘솔은 다시 성공한 회차를 실패(❌)로 그린다. CLI `scripts/status.py`는 2026-12-16 기준 `reruns`를 안 읽는다(tracker #889). 판정기만 바뀌면 판정 보고와 콘솔이 같은 회차를 다르게 말한다. 테스트는 각자 저장소에서 초록이다.
 - **막는 것**: tracker `tests/test_ops.py`, `tests/test_check_routine.py`, `tests/test_run_routine_rerun.py`. tracker 안쪽만 보고 콘솔과 맞대는 시험은 없다.
 - **순서**: 쓰는 쪽은 칸을 덧붙이기만 한다(원 단계 `status`는 그대로 둔다). 그래야 새 칸을 모르는 읽는 쪽이 옛 표시를 유지한다.
 
