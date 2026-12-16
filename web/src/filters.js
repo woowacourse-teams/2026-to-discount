@@ -457,8 +457,10 @@ export function sortBrands(brands, { sorts, includeRandom = false, include = nul
  * 열리기 전 쿠폰이 전체 화면에 상시 할인과 같은 줄로 서면 받을 수 있는 할인으로 읽힌다. 배민 선착순은 오픈 전에도 쿠폰이
  * 미리 보이는 허브로 보내는 설계(API FirstComeLinkFilter)가 있어 건드리지 않는다.
  */
+// 쿠팡이츠 선착순(1만원 릴레이 등)은 열리자마자 나가서 한정 칩에서만 보인다. 전체에서는 상시 할인이 대표로 선다(2026-12-17 사용자).
 const hiddenYogiyoFirstCome = (o, firstComeChip, now) =>
-  o.platform === 'yogiyo' && o.firstCome === true && (o.soldOut === true || (!firstComeChip && beforeOpen(o, now)))
+  (o.platform === 'yogiyo' && o.firstCome === true && (o.soldOut === true || (!firstComeChip && beforeOpen(o, now))))
+  || (o.platform === 'coupangeats' && o.firstCome === true && !firstComeChip)
 
 /** 특정메뉴 선착순(배민 사전예약 케이크 등, tracker #692). 숨기지 않고 정렬 밖에 둔다(2026-12-04 사용자). */
 export const isPreorder = (o) => o.firstCome === true && o.qualifier === '특정메뉴'

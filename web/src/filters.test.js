@@ -516,6 +516,15 @@ test('카드 대표 금액: 전체에서는 사전예약을 빼고 기본 할인
   assert.equal(displayBestAmount(offers.slice(1), includesFrom(defaultFilters())), null) // 사전예약뿐이면 대표 금액 없음
 })
 
+test('쿠팡이츠 선착순은 한정 칩에서만 보이고 전체에서는 상시 할인이 대표다', () => {
+  const brands = [{ name: '스타벅스', category: 'cafe', offers: [
+    { platform: 'coupangeats', amount: 7000 },
+    { platform: 'coupangeats', amount: 10000, firstCome: true, badge: '오전 11시 오픈' }] }]
+  const all = applyFilters(brands, defaultFilters())
+  assert.deepEqual(all[0].offers.map((o) => o.amount), [7000])
+  assert.deepEqual(applyFilters(brands, withCats('firstCome'))[0].offers.map((o) => o.amount), [10000])
+})
+
 test('공유 링크 브랜드: 공유 대상 오퍼는 오픈 전이어도 남기고, 나머지 요기요 선착순은 목록처럼 거른다', () => {
   const hot = (extra) => ({ platform: 'yogiyo', amount: 4000, firstCome: true, badge: '오후 3시 오픈', ...extra })
   const standing = { platform: 'baemin', amount: 5000 }
