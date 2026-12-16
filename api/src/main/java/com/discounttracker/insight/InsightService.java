@@ -69,6 +69,8 @@ public class InsightService {
         final Integer[] v;
         final boolean[] obs;
         final boolean[] unknown;
+        /** 랜덤 쿠폰만 있는 쌍(certainty=random). 이어 쓴 날은 마지막 관측 행 값을 같이 이어 쓴다. */
+        final boolean[] random;
         /** 할인이 끝나 없어진 날(absent + expired). 0원 관측이 아니라 관측 없음으로 본다(금액 변동). */
         final boolean[] expired;
 
@@ -78,6 +80,7 @@ public class InsightService {
             this.v = new Integer[n];
             this.obs = new boolean[n];
             this.unknown = new boolean[n];
+            this.random = new boolean[n];
             this.expired = new boolean[n];
         }
 
@@ -96,6 +99,7 @@ public class InsightService {
             Series s = new Series(key[0], key[1], dates.size());
             Integer last = null;
             LocalDate lastOn = null;
+            boolean lastRandom = false;
             for (int i = 0; i < dates.size(); i++) {
                 LocalDate date = dates.get(i);
                 BrandDay r = e.getValue().get(date);
@@ -104,11 +108,14 @@ public class InsightService {
                 s.expired[i] = r != null && r.state() == DayState.ABSENT && r.reason() == WithheldReason.EXPIRED;
                 if (seen != null) {
                     last = seen;
+                    lastRandom = r.random();
                     lastOn = date;
                     s.v[i] = seen;
                     s.obs[i] = true;
+                    s.random[i] = lastRandom;
                 } else if (lastOn != null && ChronoUnit.DAYS.between(lastOn, date) <= CARRY_DAYS) {
                     s.v[i] = last;
+                    s.random[i] = lastRandom;
                 }
             }
             out.add(s);
@@ -303,7 +310,7 @@ public class InsightService {
     /**
      * 같은 날 같은 브랜드를 두 앱 이상이 값(>0)으로 가질 때 최대인 앱을 센다(동률은 각각).
      * unknown인 날의 값은 이어 쓴 값이라도 뺀다(관측이 아니다).
-     * ponytail: 랜덤 쿠폰만 있는 쌍은 못 뺀다 — history.json 행에 확실성이 없다. tracker가 행에 실으면 여기서 거른다.
+     * 랜덤 쿠폰만 있는 쌍(certainty=random)은 뺀다. unknown, 값 없음은 센다.
      */
     private static Map<String, Object> compare(List<Series> all, int ci, int n) {
         int total = 0, totalObs = 0;
@@ -312,7 +319,7 @@ public class InsightService {
             if (ps.size() < 2) continue;
             for (int i = ci; i < n; i++) {
                 final int d = i;
-                List<Series> v = ps.stream().filter(s -> s.on(d) && !s.unknown[d]).toList();
+                List<Series> v = ps.stream().filter(s -> s.on(d) && !s.unknown[d] && !s.random[d]).toList();
                 if (v.size() < 2) continue;
                 int top = v.stream().mapToInt(s -> s.v[d]).max().getAsInt();
                 List<Series> w = v.stream().filter(s -> s.v[d] == top).toList();

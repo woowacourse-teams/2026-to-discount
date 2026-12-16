@@ -28,6 +28,22 @@ class HistoryRepositoryTest {
     }
 
     @Test
+    void readsCertaintyAndTreatsMissingAsNull() {
+        String json = """
+                {"days":[{"date":"2026-10-08","platform":"baemin","brand":"A","state":"published","max":1000,"certainty":"random"},
+                         {"date":"2026-10-08","platform":"yogiyo","brand":"A","state":"published","max":1000}],
+                 "coverage":[{"date":"2026-10-08","platforms":["baemin","yogiyo"]}]}
+                """;
+        var repo = new HistoryRepository(new ByteArrayResource(json.getBytes(StandardCharsets.UTF_8)));
+        assertTrue(repo.reload());
+        var days = repo.current().days();
+        assertEquals("random", days.get(0).certainty());
+        assertTrue(days.get(0).random());
+        assertNull(days.get(1).certainty());
+        assertFalse(days.get(1).random());
+    }
+
+    @Test
     void unknownStateOrReasonDoesNotDropWholeHistory() {
         String json = """
                 {"days":[{"date":"2026-10-08","platform":"coupangeats","brand":"청년피자","state":"published","max":10000},
