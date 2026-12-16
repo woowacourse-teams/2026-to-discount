@@ -28,6 +28,61 @@ class InsightServiceTest {
         return InsightService.series(h, new ArrayList<>(h.coverage().keySet()));
     }
 
+    static BrandDay cday(LocalDate date, String platform, String amountBrand, int max, String certainty) {
+        return new BrandDay(date, platform, amountBrand, DayState.PUBLISHED, null, max, certainty);
+    }
+
+    /** 30일 동안 매일 (앱, 금액, certainty) 행을 둔 앱 비교 withCarried. */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> compare30(Object[]... rows) {
+        LocalDate s = d("2026-09-14");
+        List<BrandDay> days = new ArrayList<>();
+        for (int i = 0; i < 30; i++)
+            for (Object[] r : rows) days.add(cday(s.plusDays(i), (String) r[0], "BBQ", (Integer) r[1], (String) r[2]));
+        var body = InsightService.compute(new OfferHistory(days, cov(s, 30)), List.of(),
+                ZonedDateTime.of(2026, 11, 18, 9, 0, 0, 0, ZoneId.of("Asia/Seoul")));
+        return (Map<String, Object>) ((Map<String, Object>) body.get("compare")).get("withCarried");
+    }
+
+    @SuppressWarnings("unchecked")
+    static Object shareOf(Map<String, Object> c, String platform) { return ((Map<String, Object>) c.get("share")).get(platform); }
+
+    @Test
+    void randomPairIsDroppedFromCompareAndRestAreCompared() {
+        var c = compare30(new Object[]{"baemin", 5000, "random"}, new Object[]{"yogiyo", 4000, "exact"},
+                new Object[]{"coupangeats", 3000, "exact"});
+        assertEquals(30, c.get("n"));
+        assertEquals(0.0, shareOf(c, "baemin"));
+        assertEquals(1.0, shareOf(c, "yogiyo"));
+    }
+
+    @Test
+    void randomPairLeavingOneAppRemovesTheDayFromDenominator() {
+        var c = compare30(new Object[]{"baemin", 5000, "random"}, new Object[]{"yogiyo", 4000, "exact"});
+        assertEquals(0, c.get("n"));
+    }
+
+    @Test
+    void unknownCertaintyStillCounts() {
+        var c = compare30(new Object[]{"baemin", 5000, "unknown"}, new Object[]{"yogiyo", 4000, "exact"});
+        assertEquals(30, c.get("n"));
+        assertEquals(1.0, shareOf(c, "baemin"));
+    }
+
+    @Test
+    void missingCertaintyOldRowStillCounts() {
+        var c = compare30(new Object[]{"baemin", 5000, null}, new Object[]{"yogiyo", 4000, null});
+        assertEquals(30, c.get("n"));
+        assertEquals(1.0, shareOf(c, "baemin"));
+    }
+
+    @Test
+    void randomIsCarriedWithTheCarriedAmount() {
+        LocalDate s = d("2026-10-01");
+        var bbq = series(List.of(cday(s, "baemin", "BBQ", 5000, "random")), cov(s, 3)).get(0);
+        assertArrayEquals(new boolean[]{true, true, true}, bbq.random);
+    }
+
     @Test
     void unseenDaysAreCarriedOrNullNeverZeroAndAbsentIsZero() {
         LocalDate s = d("2026-10-01");

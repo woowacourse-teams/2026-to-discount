@@ -59,7 +59,8 @@ public class HistoryRepository {
                     days.add(new BrandDay(LocalDate.parse(n.get("date").asString()), n.get("platform").asString(),
                             n.get("brand").asString(), DayState.of(n.path("state").asString(null)),
                             WithheldReason.of(n.path("reason").asString(null)),
-                            n.hasNonNull("max") ? n.get("max").asInt() : null));
+                            n.hasNonNull("max") ? n.get("max").asInt() : null,
+                            n.path("certainty").asString(null)));
                 } catch (DateTimeParseException e) {
                     skipped++;
                 }
