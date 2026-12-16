@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { apiFile } from '../scripts/api-repo.mjs'
 import {
-  isUpdated, settleYogiyoCaps, hideUnopenedYogiyoExcept,
+  isUpdated, settleYogiyoCaps, hideUnopenedFirstComeExcept,
   applyFilters, bestConfirmedAmount, certaintyOf, comparable, defaultFilters, isBestCandidate, isDefaultFilters,
   displayBestAmount, offerKey, sortBrands, sortingAmount,
   hasNewBest, includesFrom, minAmountLabel, readMinAmount, saveMinAmount, pinKinds, revealFilters, visibleCategories, CATEGORIES, SPECIAL_CATEGORIES,
@@ -495,6 +495,28 @@ test('요기요 선착순: 오픈 전엔 한정 칩에서만, 오픈 뒤엔 둘 
   assert.equal(shown(hot({ platform: 'baemin' }), defaultFilters(), before), 1) // 배민 선착순은 오픈 전에도 보인다
 })
 
+// 쿠팡이츠 릴레이도 같은 규칙(#523). 여는 시각은 badge "N시 오픈"에서 읽는다.
+test('쿠팡이츠 릴레이 선착순: 오픈 전엔 한정 칩에서만, 오픈 뒤엔 둘 다, 소진이면 안 보인다', () => {
+  const relay = (extra = {}) => ({ platform: 'coupangeats', amount: 4000, firstCome: true, badge: '오후 5시 오픈', ...extra })
+  const kst = (h, m) => new Date(Date.UTC(2026, 11, 16, h - 9, m))
+  const shown = (offer, filters, at) => applyFilters(
+    [{ name: 'bhc', category: 'chicken', offers: [{ platform: 'baemin', amount: 3000 }, offer] }], filters, at)
+    .flatMap((b) => b.offers).filter((x) => x.firstCome).length
+  const before = kst(16, 59)
+  const after = kst(17, 0)
+  assert.equal(shown(relay(), defaultFilters(), before), 0)
+  assert.equal(shown(relay(), withCats('firstCome'), before), 1)
+  assert.equal(shown(relay(), defaultFilters(), after), 1)
+  assert.equal(shown(relay(), withCats('firstCome'), after), 1)
+  for (const at of [before, after]) {
+    for (const f of [defaultFilters(), withCats('firstCome')]) assert.equal(shown(relay({ soldOut: true }), f, at), 0)
+  }
+  assert.equal(shown(relay({ platform: 'baemin' }), defaultFilters(), before), 1) // 배민은 되돌림 방지
+  const brand = { name: 'bhc', offers: [relay({ amount: 3000 }), relay()] }
+  const target = brand.offers[0]
+  assert.deepEqual(hideUnopenedFirstComeExcept(brand, (x) => x === target, false, before).offers, [target]) // 공유 대상은 남김
+})
+
 test('특정메뉴 선착순(배민 사전예약)은 기본 목록에서 정렬 밖(뒤), 한정 칩에서는 할인액으로 선다', () => {
   const pre = (amount) => ({ platform: 'baemin', amount, firstCome: true, qualifier: '특정메뉴', badge: '사전예약' })
   const brands = [
@@ -523,8 +545,8 @@ test('공유 링크 브랜드: 공유 대상 오퍼는 오픈 전이어도 남�
   const other = hot()
   const at = new Date(Date.UTC(2026, 10, 20, 5, 0)) // 서울 14:00
   const brand = { name: 'bhc', offers: [standing, target, other] }
-  assert.deepEqual(hideUnopenedYogiyoExcept(brand, (o) => o === target, false, at).offers, [standing, target])
-  assert.equal(hideUnopenedYogiyoExcept({ name: 'x', offers: [standing] }, () => false, false, at).offers.length, 1)
+  assert.deepEqual(hideUnopenedFirstComeExcept(brand, (o) => o === target, false, at).offers, [standing, target])
+  assert.equal(hideUnopenedFirstComeExcept({ name: 'x', offers: [standing] }, () => false, false, at).offers.length, 1)
 })
 
 test('혜택 칩은 맞는 오퍼만 남긴다', () => {

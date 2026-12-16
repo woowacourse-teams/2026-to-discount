@@ -452,13 +452,16 @@ export function sortBrands(brands, { sorts, includeRandom = false, include = nul
   })
 }
 
+/** 오픈 전 선착순을 전체 화면에서 숨기는 앱. 쿠팡이츠 릴레이는 #523(2026-12-16)에 더했다. 배민은 FirstComeLinkFilter 때문에 뺀다. */
+const HIDE_UNOPENED_FIRST_COME = new Set(['yogiyo', 'coupangeats'])
+
 /**
- * 요기요 선착순은 소진이면 어디서도 안 보이고, 오픈 전이면 한정 칩에서만 보인다(2026-11-20 사용자, #432).
+ * 요기요(와 쿠팡이츠) 선착순은 소진이면 어디서도 안 보이고, 오픈 전이면 한정 칩에서만 보인다(2026-11-20 사용자, #432).
  * 열리기 전 쿠폰이 전체 화면에 상시 할인과 같은 줄로 서면 받을 수 있는 할인으로 읽힌다. 배민 선착순은 오픈 전에도 쿠폰이
  * 미리 보이는 허브로 보내는 설계(API FirstComeLinkFilter)가 있어 건드리지 않는다.
  */
-const hiddenYogiyoFirstCome = (o, firstComeChip, now) =>
-  o.platform === 'yogiyo' && o.firstCome === true && (o.soldOut === true || (!firstComeChip && beforeOpen(o, now)))
+const hiddenFirstCome = (o, firstComeChip, now) =>
+  HIDE_UNOPENED_FIRST_COME.has(o.platform) && o.firstCome === true && (o.soldOut === true || (!firstComeChip && beforeOpen(o, now)))
 
 /** 특정메뉴 선착순(배민 사전예약 케이크 등, tracker #692). 숨기지 않고 정렬 밖에 둔다(2026-12-04 사용자). */
 export const isPreorder = (o) => o.firstCome === true && o.qualifier === '특정메뉴'
@@ -483,8 +486,8 @@ function sortOutPreorder(brands, opts) {
  * 공유 링크로 연 브랜드(걸러지지 않은 원본)에서 공유 대상 오퍼는 그대로 두고, 나머지는 목록과 같은 규칙으로 거른다(#433 리뷰).
  * 받은 사람은 링크가 가리키는 오퍼를 오픈 전이나 소진이어도 봐야 한다. 같은 브랜드의 다른 요기요 선착순까지 전체 화면에 끼면 안 된다.
  */
-export function hideUnopenedYogiyoExcept(brand, isShared, firstComeChip, now = pageNow()) {
-  const offers = brand.offers.filter((o) => isShared(o) || !hiddenYogiyoFirstCome(o, firstComeChip, now))
+export function hideUnopenedFirstComeExcept(brand, isShared, firstComeChip, now = pageNow()) {
+  const offers = brand.offers.filter((o) => isShared(o) || !hiddenFirstCome(o, firstComeChip, now))
   return offers.length === brand.offers.length ? brand : { ...brand, offers }
 }
 
@@ -508,7 +511,7 @@ export function applyFilters(brands, filters, now = pageNow()) {
         && (!filters.minAmount5k || q !== '' || isBundle(o) || (o.amount ?? 0) >= (filters.minAmount ?? 5000))
         // 없는 멤버십의 전용 오퍼는 뺀다(MEMBERSHIP_FILTERABLE).
         && !(MEMBERSHIP_FILTERABLE[o.membership] && filters.memberships && !filters.memberships.has(MEMBERSHIP_FILTERABLE[o.membership]))
-        && !hiddenYogiyoFirstCome(o, firstComeChip, now))
+        && !hiddenFirstCome(o, firstComeChip, now))
       return offers.length === b.offers.length ? b : { ...b, offers }
     })
     .map((b) => {
