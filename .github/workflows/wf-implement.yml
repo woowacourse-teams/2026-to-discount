@@ -1,5 +1,6 @@
 # 정본(설계 119 2단계): 이슈 첫 줄 /approve-design 이면 구현자 세션을 띄운다. mono와 tracker가 같이 부른다.
-# 로컬 PC(tracker scripts/local_implement.py)가 먼저 맡으면 이슈에 local 라벨을 단다. 2분 기다려 라벨이 있으면 물러난다.
+# 로컬 PC(tracker scripts/local_implement.py)가 먼저 맡으면 이슈에 local 라벨을 단다. 댓글 2분 뒤 라벨이 있으면 물러난다.
+# 댓글이 달릴 때 이미 local이면 실행기를 잡지 않고 건너뛴다.
 # 세션은 커밋만 한다. 워크플로가 feat/<이슈>-* 브랜치로만 App 토큰 push하고 같은 PR의 draft를 푼다.
 name: wf-implement
 on:
@@ -45,7 +46,8 @@ jobs:
     if: >-
       !github.event.issue.pull_request &&
       startsWith(github.event.comment.body, '/approve-design') &&
-      !contains(github.event.issue.labels.*.name, 'blocked')
+      !contains(github.event.issue.labels.*.name, 'blocked') &&
+      !contains(github.event.issue.labels.*.name, 'local')
     concurrency:
       group: issue-${{ github.event.issue.number }}
       cancel-in-progress: false
@@ -78,8 +80,11 @@ jobs:
         if: steps.perm.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          AT: ${{ github.event.comment.created_at }}
         run: |
-          sleep 120
+          # 댓글이 달린 지 2분이 될 때까지만 기다린다. 실행기 대기열에서 이미 지났으면 바로 본다(한 대뿐인 실행기를 2분씩 잡고 있었다, 2026-12-18).
+          left=$(( $(date -d "$AT" +%s) + 120 - $(date +%s) ))
+          if [ "$left" -gt 0 ]; then sleep "$left"; fi
           # 조회가 실패하면 단계를 실패시킨다. 실패를 "로컬 안 맡음"으로 읽으면 두 곳에서 구현한다.
           labels=$(gh api "repos/$GH_REPO/issues/$ISSUE/labels" --paginate -q '.[].name')
           if grep -qx local <<< "$labels"; then
