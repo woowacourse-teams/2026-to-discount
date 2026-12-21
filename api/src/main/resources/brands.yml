@@ -374,6 +374,7 @@ brands:
   빽보이피자:
     searchAliases: [빽보이, 빽보이 피자, 백피자, 빽피자]
     menus: [열탄불고기]
+    aliases: [빽보이피자 갓구운 열탄불고기피자]
     category: pizza
     links:
       baemin: https://s.baemin.com/33000Lpqvmlnc
