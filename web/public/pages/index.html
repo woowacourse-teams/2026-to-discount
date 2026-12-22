@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>페이지 모음 - 오늘의 할인</title>
-  <meta name="description" content="SaveEats의 개요, 소개, 통계, 분석 페이지를 한곳에 모았습니다." />
+  <meta name="description" content="SaveEats의 개요, 소개, 분석 페이지를 한곳에 모았습니다." />
   <meta name="robots" content="noindex" />
   <link rel="icon" href="/favicon-48.png" />
   <link rel="stylesheet" href="/fonts/pretendard-block.css" />
-  <!-- 서비스 화면 밖의 정적 페이지 목록. 페이지를 더하거나 옮기면 여기도 고친다(web/README.md). 날짜는 처음 만든 날(git 첫 커밋, 부록은 자료 기준일) -->
+  <!-- 서비스 화면 밖의 정적 페이지 목록. 페이지를 더하거나 옮기면 여기도 고친다(web/README.md). 날짜는 처음 만든 날(git 첫 커밋), 개요와 부록은 자료 기준일. 작업용 페이지(개요 소스, UI 키트)는 싣지 않는다 -->
   <style>
     :root {
       --bg: #f2f4f6; --surface: #fff; --border: #e5e8eb; --text: #1c1d1f; --muted: #4e5968; --faint: #8b95a1;
@@ -46,7 +46,7 @@
   <header class="hero">
     <p class="kicker">SaveEats · 오늘의 할인</p>
     <h1>페이지 모음</h1>
-    <p class="lead">서비스 화면 밖에서 보는 개요, 소개, 통계, 분석 페이지입니다.</p>
+    <p class="lead">서비스 화면 밖에서 보는 개요, 소개, 분석 페이지입니다.</p>
   </header>
 
   <section>
@@ -55,7 +55,7 @@
       <div><h2>프로젝트 소개와 성과</h2><p>무엇을 만들었고 얼마나 쓰였나</p></div>
     </div>
     <ul>
-      <li><a class="card" href="/overview/"><b>프로젝트 개요</b><span class="desc">성과, 기능, 실험, 기술을 한 장에. 누적 사용자, 리텐션, 핵심 단골</span><span class="meta"><code>/overview</code><span>2026-11-13 만듦</span></span></a></li>
+      <li><a class="card" href="/overview/"><b>프로젝트 개요</b><span class="desc">성과, 기능, 실험, 기술을 한 장에. 누적 사용자, 리텐션, 핵심 단골</span><span class="meta"><code>/overview</code><span>2026-12-22 기준</span></span></a></li>
       <li><a class="card" href="/about"><b>서비스 소개</b><span class="desc">여섯 장 슬라이드. 주소에 ?s=1~6을 붙이면 한 장씩 임베드</span><span class="meta"><code>/about</code><span>2026-10-13 만듦</span></span></a></li>
     </ul>
   </section>
@@ -72,34 +72,12 @@
 
   <section>
     <div class="sec-head">
-      <span class="sec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6Z"/></svg></span>
-      <div><h2>작업 도구</h2><p>페이지를 옮기고 디자인을 맞출 때</p></div>
-    </div>
-    <ul>
-      <li><a class="card" href="/overview/source/"><b>개요 소스 복사</b><span class="desc">개요를 절마다 혼자 도는 HTML로 만든다. Google Sites 코드 삽입용</span><span class="meta"><code>/overview/source</code><span>2026-11-13 만듦</span></span></a></li>
-      <li><a class="card" href="/design/ui-kit/"><b>UI 키트</b><span class="desc">운영 화면의 토큰, 카드, 오퍼 칩을 떠낸 정적 페이지(피그마 가져오기용)</span><span class="meta"><code>/design/ui-kit</code><span>2026-09-16 만듦</span></span></a></li>
-    </ul>
-  </section>
-
-  <section>
-    <div class="sec-head">
       <span class="sec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12l4 4v12H4z"/><path d="M8 12h8M8 16h5M8 8h4"/></svg></span>
       <div><h2>부록: 분석 자료</h2><p>개요 숫자의 근거가 된 분석</p></div>
     </div>
     <ul>
       <li><a class="card" href="https://claude.ai/artifact/7p2D5wphetLQuVUmuXuJHB"><b>댓글로 보는 사용자 반응</b><span class="desc">커뮤니티 할인 글 댓글을 주제, 앱, 금액, 시간대별로 나눈 분석</span><span class="meta"><code>claude.ai</code><span>2026-11-18 기준</span></span></a></li>
       <li><a class="card" href="https://claude.ai/artifact/2f9L1WSvwf9KgvTmGDqeKM"><b>설문 응답자 리텐션</b><span class="desc">설문에 답한 29명의 재방문과 바라는 기능</span><span class="meta"><code>claude.ai</code><span>2026-11-04 기준</span></span></a></li>
-    </ul>
-  </section>
-
-  <section>
-    <div class="sec-head">
-      <span class="sec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
-      <div><h2>그 밖에</h2><p>서비스와 정책</p></div>
-    </div>
-    <ul>
-      <li><a class="card" href="/"><b>서비스</b><span class="desc">오늘의 할인 홈</span><span class="meta"><code>/</code><span>2026-07-27 만듦</span></span></a></li>
-      <li><a class="card" href="/privacy"><b>개인정보처리방침</b><span class="desc">수집하는 정보와 쓰임</span><span class="meta"><code>/privacy</code><span>2026-10-13 만듦</span></span></a></li>
     </ul>
   </section>
 </main>
