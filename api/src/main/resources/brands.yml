@@ -106,7 +106,7 @@ brands:
     aliases: [네네, nene, nene chicken]
     category: chicken
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?xgHcbw5
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?eSrkq4u
       baemin: https://s.baemin.com/gc000LpvkZkOk
       yogiyo: yogiyolink://push.page/franchise?fr_id=7
   노랑통닭:
@@ -115,7 +115,7 @@ brands:
     aliases: [노랑치킨, norang tongdak, norang chicken]
     category: chicken
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?ufm3unK
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?Da0k5pQ
       baemin: https://s.baemin.com/t0000LqjYN6Dp
   두찜:
     searchAliases: [두찜 찜닭, 두찜찜닭, doojjim, doojjim chicken]
@@ -125,7 +125,7 @@ brands:
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=379
       baemin: https://s.baemin.com/MF000LpqoX2uy
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?Ea5WQKf
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?sL6bo4F
   디디치킨:
     searchAliases: [디디 치킨, 디디, dd chicken, didi chicken]
     aliases: [디디, dd chicken, didi chicken]
@@ -165,7 +165,7 @@ brands:
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=10
       baemin: https://s.baemin.com/VS000LpsdVs8M
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?RehmDwH
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?J7uqR3F
   바른치킨:
     searchAliases: [바른 치킨, 바른, bareun chicken, barun chicken]
     menus: [크럼푹]
@@ -225,7 +225,7 @@ brands:
     aliases: [자담, jadam, jadam chicken]
     category: chicken
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?2Xu5RsY
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?oGtJXbf
       baemin: https://s.baemin.com/cj000Lpq8RPiH
       yogiyo: yogiyolink://push.page/franchise?fr_id=418
   처갓집양념치킨:
@@ -272,7 +272,7 @@ brands:
     links:
       baemin: https://s.baemin.com/nd000LpuQezLy
       yogiyo: yogiyolink://push.page/franchise?fr_id=357
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?1xV90LT
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?DRTeYPP
   해두리치킨:
     searchAliases: [해두리, 해두리 치킨, haeduri, haeduri chicken]
     aliases: [해두리, haeduri, haeduri chicken]
@@ -285,7 +285,7 @@ brands:
     category: chicken
     aliases: [호식이, 호식이두마리치킨, hosigi, 호식이 치킨, hosigi chicken]
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?r8HK6cF
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?kw64nrA
       baemin: https://s.baemin.com/St000LpqF7sna
       yogiyo: yogiyolink://push.page/franchise?fr_id=21
   후라이드참잘하는집:
@@ -504,7 +504,7 @@ brands:
     aliases: [버킹]
     category: fastfood
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?eHKJER9
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?7Sd1FeY
       baemin: https://baemin.com/bridge/brand-lounge/detail?brandHomeId=21&brandName=%EB%B2%84%EA%B1%B0%ED%82%B9
       yogiyo: yogiyolink://push.page/franchise?fr_id=75
   써브웨이:
@@ -553,7 +553,7 @@ brands:
     aliases: [이디야, ediya coffee, ediya]
     category: cafe
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?6kHzH8F
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?Ux187jx
   파리크라상:
     searchAliases: [파리 크라상, 파크, paris croissant, pariscroissant]
     aliases: [파크]
@@ -623,7 +623,7 @@ brands:
     aliases: [뚜레쥬르, touslesjours, tlj, 뚜레주르, 뚜쥬]
     category: cafe
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?xoHB7SM
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?aW4yiT5
       baemin: https://s.baemin.com/ba000LptIkKfH
       yogiyo: yogiyolink://push.page/franchise?fr_id=606
   배스킨라빈스:
@@ -1377,7 +1377,7 @@ brands:
     category: korean
     # 행사 수집이 찾은 브랜드. 분류와 로고는 사람이 채운다
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?FdKJJit
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?7gHCQDO
 
   # --- 브랜드관에서 추가(2026-10-25, scripts/baemin_lounge_sweep.py) ---
   강릉엄지네꼬막집:
@@ -1571,7 +1571,7 @@ brands:
     category: chicken
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=20116
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?cEuX3RD
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?qAhjLR4
   완미족발:
     searchAliases: [완미족발]
     category: korean
@@ -1642,4 +1642,4 @@ brands:
     # 행사 수집이 찾은 브랜드. 분류와 로고는 사람이 채운다
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=1531
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?veL0Nr5
+      ddangyo: https://fdofd.ddangyo.com/gateway4.html?v35Wiz1
