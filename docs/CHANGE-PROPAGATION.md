@@ -236,10 +236,55 @@
 | 보이는 쪽 | beggars-ops `web/console.js`(`runs()`의 최근 회차 표, 폰 탭), tracker `scripts/status.py`(CLI) |
 | 판정하는 쪽 | tracker `scripts/check_routine.py`(`fold_reruns`가 통합 로그의 `rerun_of=` 구획을 원 회차에 붙인다) |
 
-- **묶인 이유**: 같은 칸 이름(`steps.<단계>.status`, `fail`, `reruns`, `rerun_ok`, `handoffs`, `sub`, `sub_missing`, `fleet.<시리얼>.pool`)이 쓰는 쪽과 콘솔, CLI에 적힌다(이름의 커네선스). 판정기는 파일이 아니라 통합 로그 머리줄로 같은 사실을 따로 안다.
-- **끊기면**: 쓰는 쪽만 바뀌면 콘솔과 CLI가 옛 칸만 읽어 조용히 틀린다. 콘솔은 `reruns`, `rerun_ok`, `handoffs`를 읽어 "실패 → 다시 성공"으로 그리고(beggars-ops #189), 폰 탭은 `fleet.<시리얼>.pool`을 읽어 도중 투입과 제거를 보인다(beggars-ops #190). 쓰는 쪽이 이 칸 이름을 바꾸면 콘솔은 다시 성공한 회차를 실패(❌)로 그린다. CLI `scripts/status.py`는 `reruns`, `rerun_ok`(다시 성공 표시, tracker #894)와 `sub`(세부 진행 `(i/n 이름)`, tracker #902)를 읽는다. 판정기만 바뀌면 판정 보고와 콘솔이 같은 회차를 다르게 말한다. 테스트는 각자 저장소에서 초록이다.
-- **막는 것**: tracker `tests/test_ops.py`, `tests/test_check_routine.py`, `tests/test_run_routine_rerun.py`. tracker 안쪽만 보고 콘솔과 맞대는 시험은 없다.
+아래 칸은 쓰는 쪽과 읽는 쪽을 칸마다 적는다. "없음"은 2026-12-23에 콘솔 main과 tracker 코드를 찾아 읽는 자리가 없었다는 뜻이다.
+
+| 칸 | 뜻 | 쓰는 쪽 | 읽는 쪽 |
+| --- | --- | --- | --- |
+| `steps.<단계>.helper_spans` | 도우미 폰마다 실제로 일한 구간(`from`, `to`). 4a, 4c, 4d, 3b, 3c만 쓴다(tracker #448, #984) | tracker `capture/ops.py`(`_helper_span`). 폰이 일을 집고 놓을 때 찍는 `helper_mark` 줄을 읽는다 | 콘솔 `timelineLanes`(폰 탭 타임라인의 도우미 막대) |
+| `steps.<단계>.conn` | `{시리얼: 원래 연결 이름}`. 시리얼로 바꾼 폰이 있을 때만 생긴다(tracker #953) | tracker `capture/ops.py`(`_conns`) | 없음 |
+| `fleet.<시리얼>.conns` | 이 시리얼 항목에 합친 무선 주소 목록(tracker #953) | tracker `capture/fleet/events.py`(`with_registry`) | 없음 |
+| `fleet.<시리얼>.temp.carried` | 이번 회차에 온도 기록이 없어 같은 날 앞 회차 값을 가져왔을 때 그 회차의 run_id(tracker #953) | tracker `capture/fleet/events.py`(`_carried_temp`) | 없음(`temp`도 없음) |
+| `fleet.<시리얼>.device`, `accounts` | 폰 대장의 id와 이름, 앱별 계정과 등급. 수집 주소는 안 싣는다(tracker #939) | tracker `capture/fleet/events.py`(`with_registry`) | 없음 |
+| `fleet.<시리얼>.registry` | `ok`는 대장에 있는 폰, `unknown`은 대장에 없는 시리얼. 칸이 없으면 대장을 못 읽었거나 칸이 생기기 전 기록이다(tracker #939) | tracker `capture/fleet/events.py`(`with_registry`) | 없음 |
+
+- **묶인 이유**: 같은 칸 이름(`steps.<단계>.status`, `serial`, `fail`, `reruns`, `rerun_ok`, `handoffs`, `sub`, `sub_missing`, `helper_spans`, `fleet.<시리얼>.pool`)이 쓰는 쪽과 콘솔, CLI에 적힌다(이름의 커네선스). 판정기는 파일이 아니라 통합 로그 머리줄로 같은 사실을 따로 안다.
+- **이름만 같은 칸**: 콘솔 폰 대장 카드(`ledgerHtml`)도 `device`, `accounts`, `registry`, `temp`를 읽지만 이 파일의 칸이 아니다. tracker `capture/fleet/snapshot.py`가 따로 올리는 폰 현황 파일이고 모양도 다르다. 한쪽을 고쳐도 다른 쪽은 안 바뀐다.
+- **끊기면**: 쓰는 쪽만 바뀌면 콘솔과 CLI가 옛 칸만 읽어 조용히 틀린다. 콘솔은 `reruns`, `rerun_ok`, `handoffs`를 읽어 "실패 → 다시 성공"으로 그리고(beggars-ops #189), 폰 탭은 `fleet.<시리얼>.pool`을 읽어 도중 투입과 제거를 보인다(beggars-ops #190). 쓰는 쪽이 이 칸 이름을 바꾸면 콘솔은 다시 성공한 회차를 실패(❌)로 그린다. `helper_spans`가 빠지면 콘솔은 도우미 폰이 단계 내내 일한 것처럼 그린다. CLI `scripts/status.py`는 `reruns`, `rerun_ok`(다시 성공 표시, tracker #894), `sub`(세부 진행 `(i/n 이름)`, tracker #902), `handoffs`(넘김 횟수와 원인), `fleet.<시리얼>.pool`(폰 풀 한 줄, 둘 다 tracker #925)을 읽는다. 판정기만 바뀌면 판정 보고와 콘솔이 같은 회차를 다르게 말한다. 테스트는 각자 저장소에서 초록이다.
+- **막는 것**: tracker `tests/test_ops.py`, `tests/test_check_routine.py`, `tests/test_run_routine_rerun.py`, `tests/test_status.py`, 칸 표의 것은 `tests/test_ops_helper_spans.py`, `tests/test_fleet_events_registry.py`, `tests/test_issue952_worker_temp_wireless.py`. tracker 안쪽만 보고 콘솔과 맞대는 시험은 없다.
 - **순서**: 쓰는 쪽은 칸을 덧붙이기만 한다(원 단계 `status`는 그대로 둔다). 그래야 새 칸을 모르는 읽는 쪽이 옛 표시를 유지한다.
+- **예외 하나**: `steps.<단계>.serial`은 이름은 그대로인데 값이 바뀌었다. 무선으로 붙은 폰은 접속 주소가 적혔는데 tracker #953부터 대장 시리얼이 적히고, 원래 주소는 `steps.<단계>.conn`에 남는다. `helpers`, `handoffs[].serial`, 맨 위 `devices`도 같이 바뀌었다. 보관된 옛 회차에는 주소가 남아 있어 콘솔은 `phones[].wireless`로 주소를 시리얼로 바꿔 읽는다(`phoneBase`의 `canon`). 이 변환을 지우면 옛 회차에서 한 폰이 두 줄로 갈릴 수 있다.
+
+## 13. 쿠팡이츠 선착순 하루 목록 (first-come day list)
+
+그날 쿠팡이츠 허브에서 본 선착순 카드를 회차끼리 이어 주는 파일. 하루에 하나이고 수집 PC에만 있다.
+
+| 자리 | 파일 |
+| --- | --- |
+| 쓰는 쪽 | tracker `scripts/coupangeats_weekly.py` 하나. 3단계(`--write`)만 쓴다(경로 `firstcome_day_path`, 합치기 `merge_firstcome_day`) |
+| 이어 읽는 쪽 | 같은 파일의 3단계(`read_firstcome_day`)와 3w(`earlier_firstcome`). 열린 뒤 상태 줄이 사라진 카드를 선착순으로 되돌린다(`mark_opened_firstcome`) |
+| 읽는 쪽 | tracker `scripts/build_ce_couponbox_records.py`(5b, `first_come_offers`), `scripts/claim_coupangeats.py`(발급 시험, `targets`), `scripts/coupangeats_soldout_bot.py`(소진 봇, `targets`) |
+
+- **묶인 이유**: 파일 경로와 칸 이름(`brand`, `amount`, `opens_at`)을 네 파일이 각자 적는다(이름의 커네선스). `sold_out`은 쓰는 쪽과 5b만 안다.
+- **합치는 규칙**: 브랜드 키와 금액이 같으면 한 항목이다. 이번 회차에 안 보인 앞 항목도 지우지 않는다. `opens_at`은 이번에 읽은 값이 먼저고, 못 읽었으면 앞 값을 지킨다. `sold_out`은 이번이든 앞이든 한 번 참이면 그날은 참이고, 참일 때만 칸이 있다(tracker #908, #972).
+- **끊기면**: 5b가 선착순 쿠폰을 못 알아보고 "뽑기 결과"로 적는다(2026-09-30, 9건). 소진 봇은 `opens_at`을 못 읽은 카드를 대상에서 조용히 빼고 소진을 확인하지 않는다. 합치지 않고 덮어쓰면 여는 시각 뒤 회차가 앞 목록을 지워, 셋이 함께 근거를 잃는다.
+- **막는 것**: tracker `tests/test_coupangeats_opened_firstcome.py`(합치는 규칙), `tests/test_build_ce_couponbox_records.py`(5b). 발급 시험과 소진 봇이 이 파일을 읽는 자리를 보는 시험은 없다.
+- **순서**: 칸은 덧붙이기만 한다. 이름이나 경로를 바꾸면 네 파일을 한 번에 고친다.
+
+## 14. 오퍼 병합 (offer merge)
+
+같은 (앱, 브랜드)에 오퍼가 둘 이상일 때 어느 쪽을 남기고 진 쪽의 상세를 얼마나 옮기는가.
+
+| 자리 | 파일 |
+| --- | --- |
+| 수집 쪽 | tracker `store._prefer`, 옮기는 칸 목록은 `store.MERGEABLE_DETAIL` |
+| 서버 쪽 | `api/.../offer/Offer.java`의 `preferredOver`, `withDetailFrom` |
+| 만료 구간을 거르는 자리(수집) | 병합 안. `store._expired_before`, `_live_tiers`가 진 쪽 구간을 뺀다. 쿠팡이츠만, 이긴 쪽 수집일 기준(tracker #906) |
+| 만료 구간을 거르는 자리(서버) | 병합 전. `BrandComparisonService.compare`가 `isExpired`인 기록을 건너뛰고 `Offer.from`이 `liveTiers`만 담는다. 모든 앱, 요청한 날 기준 |
+
+- **묶인 이유**: 같은 규칙을 두 저장소가 따로 구현한다. 확정이 먼저, 그다음 늦은 캡처, 캡처 시각이 같으면 큰 금액이고, 상세는 금액이 같거나 한쪽을 모를 때만 옮긴다. 수집 쪽에는 제외, 보류, 소진 판단과 같은 날 다른 자리 규칙이, 서버 쪽에는 배너 규칙이 더 있다.
+- **거르는 자리는 맞추지 않는다**: 서버는 지난 구간을 병합 전에 이미 뺐으므로 `withDetailFrom`에 만료 검사를 더하지 않는다(#534).
+- **끊기면**: 같은 원장이 어느 쪽을 거치느냐에 따라 다른 결과를 낸다. 한쪽이 상세를 버리면 카드에서 최소주문과 조건이 사라진다([ADR-006](../api/docs/decisions/ADR-006-dedup-merges-loser-detail.md)). 서버가 거르기를 병합 뒤로 미루면 지난 오퍼가 이긴 다음 빠지면서 살아 있는 오퍼까지 사라진다([ADR-008](../api/docs/decisions/ADR-008-drop-expired-offers-at-request-time.md)).
+- **막는 것**: 각자 시험뿐이다. tracker `tests/test_store.py`, `tests/test_same_day_other_source.py`, `tests/test_ce_store_benefits_parse.py`(지난 구간), 서버 `OfferRecordTest`, `OfferConvergenceTest`, `BrandComparisonServiceTest`(지난 오퍼). 두 쪽을 맞대는 계약 파일은 없다.
 
 ## 묶음을 줄이는 법
 
