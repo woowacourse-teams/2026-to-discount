@@ -246,6 +246,8 @@
 | `fleet.<시리얼>.temp.carried` | 이번 회차에 온도 기록이 없어 같은 날 앞 회차 값을 가져왔을 때 그 회차의 run_id(tracker #953) | tracker `capture/fleet/events.py`(`_carried_temp`) | 없음(`temp`도 없음) |
 | `fleet.<시리얼>.device`, `accounts` | 폰 대장의 id와 이름, 앱별 계정과 등급. 수집 주소는 안 싣는다(tracker #939) | tracker `capture/fleet/events.py`(`with_registry`) | 없음 |
 | `fleet.<시리얼>.registry` | `ok`는 대장에 있는 폰, `unknown`은 대장에 없는 시리얼. 칸이 없으면 대장을 못 읽었거나 칸이 생기기 전 기록이다(tracker #939) | tracker `capture/fleet/events.py`(`with_registry`) | 없음 |
+| `fleet.<시리얼>.trial` | 수집 시험이 이 폰을 잡고 있다(`label`, `since`, `test`). 시험이 끝나면 지운다 | tracker `capture/trial_status.py` | 콘솔 폰 탭과 폰 카드("시험 중") |
+| `idle.<시리얼>` | 폰이 쉬는 이유(`since`, `reason`). 칸이 없으면 옛 회차, 빈 `{}`는 쉬는 폰 없음(tracker #1010) | tracker `capture/ops.py`(`idle`) | 콘솔 폰 탭 |
 
 - **묶인 이유**: 같은 칸 이름(`steps.<단계>.status`, `serial`, `fail`, `reruns`, `rerun_ok`, `handoffs`, `sub`, `sub_missing`, `helper_spans`, `fleet.<시리얼>.pool`)이 쓰는 쪽과 콘솔, CLI에 적힌다(이름의 커네선스). 판정기는 파일이 아니라 통합 로그 머리줄로 같은 사실을 따로 안다.
 - **이름만 같은 칸**: 콘솔 폰 대장 카드(`ledgerHtml`)도 `device`, `accounts`, `registry`, `temp`를 읽지만 이 파일의 칸이 아니다. tracker `capture/fleet/snapshot.py`가 따로 올리는 폰 현황 파일이고 모양도 다르다. 한쪽을 고쳐도 다른 쪽은 안 바뀐다.

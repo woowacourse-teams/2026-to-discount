@@ -158,7 +158,7 @@ curl -s https://bebeggars.duckdns.org/api/banners | head -c 300
 | 문서만 | 문서 파일만 | |
 | 브랜드 로고 추가, 교체 | 이미지, WebP, `web/src/logoManifest.js`만 | |
 | `brands.yml` 브랜드 등록 | 새 브랜드, 별칭, 카테고리, 링크 추가. 기존 대표명 변경과 삭제는 화면 매칭이 바뀌므로 제외 | 수집 8단계의 `brands.yml에 없는 브랜드`를 닫는 등록이 주다 |
-| 쿠팡이츠 주간 공유 링크 교체 | `web/src/offerLink.js`의 `COUPANGEATS_LINK`와 `web/src/offerChip.snapshot.json`의 같은 링크, 두 파일의 링크만 | 적용 전에 링크를 HTTP로 풀어 허브 키(`V5_DEAL_<월일>_HL`)가 이번 주 월요일인지 본다. 적용 뒤 수집 PC의 mono 사본을 pull한다. 새 링크는 사람이 준다 |
+| 쿠팡이츠 주간 공유 링크 교체 | `web/src/offerLink.js`의 `COUPANGEATS_LINK`와 `web/src/offerChip.snapshot.json`의 같은 링크, 두 파일의 링크만 | 적용 전에 링크를 HTTP로 풀어 허브 키(`V5_DEAL_<월일>_HL`)가 이번 주(월~일) 날짜인지 본다. 키가 둘 이상이면 거부한다. 적용 뒤 수집 PC의 mono 사본을 pull한다. 새 링크는 수집 3s 단계가 바꾸고, 못 바꾸면 사람이 준다 |
 | 운영 장애 복구 | 복구에 필요한 최소 변경 | 하고 나서 말한다 |
 
 ### 7-3. 커밋과 push 규칙
