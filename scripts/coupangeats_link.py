@@ -5,6 +5,7 @@
 
 종료 코드: 0 통과(교체했거나 이미 같음), 1 실패(사유 한 줄, stdout `FAIL <사유>: ...`), 2 사용법 틀림.
 허브 키 `V5_DEAL_<월일>_HL`은 공유 링크 응답 본문(앱 링크 meta)에 들어 있다(2026-11-03 실측, 리디렉션 없이 200).
+허브 키가 이번 주(월~일) 날짜면 통과(설계 533).
 """
 import argparse
 import datetime
@@ -31,8 +32,9 @@ def fetch(link):
         return r.read().decode('utf-8', 'replace')
 
 
-def monday_mmdd(today):
-    return (today - datetime.timedelta(days=today.weekday())).strftime('%m%d')
+def week_mmdds(today):
+    monday = today - datetime.timedelta(days=today.weekday())
+    return [(monday + datetime.timedelta(days=d)).strftime('%m%d') for d in range(7)]
 
 
 def check(link, today, get=fetch):
@@ -45,10 +47,10 @@ def check(link, today, get=fetch):
     keys = set(KEY_RE.findall(body))
     if not keys:
         raise Fail('키 없음', f'응답 {len(body)}자에 V5_DEAL_<월일>_HL 없음')
-    want = monday_mmdd(today)
-    if keys != {want}:
-        raise Fail('날짜 어긋남', f'허브 키 {sorted(keys)}, 이번 주 월요일 {want}')
-    return want
+    week = week_mmdds(today)
+    if len(keys) != 1 or not keys <= set(week):  # 두 허브가 섞이면 어느 쪽인지 모른다
+        raise Fail('날짜 어긋남', f'허브 키 {sorted(keys)}, 이번 주 {week[0]}~{week[-1]}')
+    return keys.pop()
 
 
 def replace(link, root, today, get=fetch):

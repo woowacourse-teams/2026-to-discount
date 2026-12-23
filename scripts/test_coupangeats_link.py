@@ -32,6 +32,30 @@ def test_last_week_key_is_date_mismatch():
     assert reason(lambda: cl.check(NEW, MON, body('1026'))) == '날짜 어긋남'
 
 
+def test_midweek_key_passes_and_replaces(tmp_path):
+    assert cl.check(NEW, datetime.date(2026, 11, 6), body('1106')) == '1106'
+    assert cl.check(NEW, datetime.date(2026, 11, 8), body('1106')) == '1106'
+    tree(tmp_path)
+    assert cl.replace(NEW, tmp_path, datetime.date(2026, 11, 6), body('1106')) is True
+
+
+def test_last_week_sunday_and_next_week_keys_are_mismatch():
+    assert reason(lambda: cl.check(NEW, MON, body('1101'))) == '날짜 어긋남'
+    assert reason(lambda: cl.check(NEW, MON, body('1109'))) == '날짜 어긋남'
+
+
+def test_year_end_week_accepts_both_years_days():
+    jan1 = datetime.date(2027, 1, 1)
+    assert cl.check(NEW, jan1, body('1231')) == '1231'
+    assert cl.check(NEW, jan1, body('0102')) == '0102'
+    assert reason(lambda: cl.check(NEW, jan1, body('1227'))) == '날짜 어긋남'
+
+
+def test_two_hub_keys_in_one_body_is_mismatch():
+    both = lambda link: REAL.format('1102') + REAL.format('1106')
+    assert reason(lambda: cl.check(NEW, MON, both)) == '날짜 어긋남'
+
+
 def test_network_error_is_unresolved_not_absent():
     def boom(link):
         raise urllib.error.URLError('timeout')
