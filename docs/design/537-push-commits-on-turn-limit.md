@@ -55,9 +55,9 @@ echo "n=$n" >> "$GITHUB_OUTPUT"
 
 "실패하면 blocked 라벨과 원인 댓글" 단계에 env `PUSHED: ${{ steps.keep.outputs.n }}`, `PUSH_OK: ${{ steps.push.outcome }}`(push 단계에 `id: push` 추가), `TURNS`를 넣어 문구를 고른다.
 
-- push 성공(`PUSH_OK == success`)이고 `PUSHED > 0`:
+- 세션 실패(`steps.claude.outcome == failure`, env `SESSION`)이고 push 성공(`PUSH_OK == success`)이고 `PUSHED > 0`:
   `구현 세션이 멈췄다(턴 한도 또는 오류). 브랜치 <branch>에 커밋 <N>개를 올렸다. PR은 draft 그대로다. 커밋 안 된 변경은 실행 페이지 Artifacts의 uncommitted.diff에 있다: <RUN_URL> . 이어가려면 blocked 라벨을 떼고 /approve-design 을 다시 단다.`
-- 그 밖(커밋 없음, push 실패, 취소): 지금 문구 그대로.
+- 그 밖(커밋 없음, push 실패, 취소, 세션은 성공했는데 결과물 확인이나 ready가 실패): 지금 문구 그대로.
 - 턴 한도인지는 "거부된 도구와 턴 수" 단계가 읽는 실행 파일의 `subtype`(`error_max_turns`)으로 가린다. 그 단계에 `id: turns`를 달고 `subtype=`을 출력해 문구의 "(턴 한도 또는 오류)"를 "턴 한도"로 좁힌다. 못 읽으면 넓은 문구를 쓴다. 문구가 아니라 실행 파일의 구조 필드로 판정한다(AGENTS.md 2).
 - "실패하면" 단계는 "거부된 도구와 턴 수" 뒤에 있으므로 순서는 그대로 둔다.
 - wf-reflect는 같은 내용을 PR 댓글로 남기고 다시 시작 명령을 `/reflect`로 쓴다.
@@ -89,3 +89,7 @@ echo "n=$n" >> "$GITHUB_OUTPUT"
 ## 열린 질문
 
 - 시간 초과(`timeout-minutes: 60`)는 취소로 잡혀 push하지 않는다. 시간 초과도 push해야 하면 조건을 `always()`로 하고 사람 취소를 따로 가려야 하는데, Actions에서 둘을 구분하는 신호가 없다. 지금 설계는 push하지 않는 쪽이다.
+
+## 변경
+
+- 2026-12-24, 리뷰 반영(PR #566): 4절 "멈췄다" 문구 조건에 세션 실패(`steps.claude.outcome == failure`)를 더했다. 처음 표는 push 성공과 커밋 수만 봐서, 세션은 성공해 커밋을 올렸는데 "결과물 확인과 ready"(인계 댓글 없음, PR 없음, `gh pr edit` 실패)나 "결과물 확인"(반영 댓글 없음)이 실패해도 "턴 한도 또는 오류"로 안내했다. 그때는 진짜 원인이 가려지고 "PR은 draft 그대로다"도 틀릴 수 있다. 이제 그 경우는 기존 문구로 로그를 보게 한다. 두 워크플로 모두 같게 고쳤다.

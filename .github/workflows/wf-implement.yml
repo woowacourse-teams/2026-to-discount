@@ -349,9 +349,11 @@ jobs:
           PUSHED: ${{ steps.keep.outputs.n }}
           PUSH_OK: ${{ steps.push.outcome }}
           SUBTYPE: ${{ steps.turns.outputs.subtype }}
+          SESSION: ${{ steps.claude.outcome }}
         run: |
           gh issue edit "$ISSUE" --add-label blocked
-          if [ "$PUSH_OK" = success ] && [ "${PUSHED:-0}" -gt 0 ]; then
+          # "멈췄다"는 세션이 실패해 커밋을 올린 경우만 쓴다. 세션은 성공했는데 뒤 확인이 실패하면(인계 댓글 없음 등) 아래 기존 문구로 로그를 보게 한다.
+          if [ "$SESSION" = failure ] && [ "$PUSH_OK" = success ] && [ "${PUSHED:-0}" -gt 0 ]; then
             why="턴 한도 또는 오류"; [ "$SUBTYPE" = error_max_turns ] && why="턴 한도"
             gh issue comment "$ISSUE" --body "구현 세션이 멈췄다($why). 브랜치 $BRANCH 에 커밋 ${PUSHED}개를 올렸다. PR은 draft 그대로다. 커밋 안 된 변경은 실행 페이지 Artifacts의 uncommitted.diff에 있다: $RUN_URL . 이어가려면 blocked 라벨을 떼고 /approve-design 을 다시 단다."
             exit 0
