@@ -7,6 +7,7 @@ import { sharedOfferKey } from '../../offerSharing.js'
 import { detailOf } from './data.js'
 import { prefetchHistory } from './historyCache.js'
 import { loadPriceChart } from './loadPriceChart.js'
+import { reloadOnce } from '../../chunkReload.js'
 import ChartBoundary from './ChartBoundary.jsx'
 import OfferShareButton from '../../OfferShareButton.jsx'
 import { Amount, Chip, GoButton, MinOrder, PlatformLogo, offerLinkProps } from './parts.jsx'
@@ -29,7 +30,11 @@ export default function DetailSheet({ card, position, include, closing, sharedKe
   if (tab === 'history' && !histSeen) setHistSeen(true)
   // React.lazy는 실패를 영구히 들고 있어서 다시 시도마다 새로 만든다. 성공한 뒤에는 loadPriceChart가 같은 promise를 줘 다시 받지 않는다.
   const [{ attempt, Chart }, setChartState] = useState(() => ({ attempt: 0, Chart: lazy(loadPriceChart) }))
-  const retryChart = () => setChartState((s) => ({ attempt: s.attempt + 1, Chart: lazy(loadPriceChart) }))
+  // "다시 시도"가 또 받기 실패면 옛 조각이 배포로 지워진 것일 수 있다. 그때만 새로고침한다(#568).
+  const retryChart = () => setChartState((s) => ({
+    attempt: s.attempt + 1,
+    Chart: lazy(() => loadPriceChart().catch((e) => { reloadOnce('chart_reload', e); throw e })),
+  }))
   const exitedRef = useRef(onExited)
   exitedRef.current = onExited
   const animated = typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
