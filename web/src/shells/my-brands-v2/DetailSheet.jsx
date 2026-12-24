@@ -53,7 +53,7 @@ export default function DetailSheet({ card, position, include, closing, sharedKe
   useShareTargetFocus(sheetRef, sharedKey, true, onShareTargetVisible)
   // 시트가 뜨는 순간 가격 이력을 받기 시작한다(카드를 누를 때 이미 받기 시작했으면 그 요청을 쓴다). 기록 탭은 열기 전에 이미 그려져 있다.
   // 그래프 조각도 이때부터 받는다. 실패는 여기서 삼킨다(탭을 열 때 다시 받는다).
-  useEffect(() => { prefetchHistory(card.name); loadPriceChart().catch(() => {}) }, [card.name])
+  useEffect(() => { prefetchHistory(card.name).catch(() => {}); loadPriceChart().catch(() => {}) }, [card.name])
   // 닫기: 모양은 그대로 두고 시트와 배경이 투명해진다. 끌어내려 이미 화면 밖으로 간 시트와 움직임 줄이기 설정은 바로 닫는다.
   useEffect(() => {
     const sheet = sheetRef.current

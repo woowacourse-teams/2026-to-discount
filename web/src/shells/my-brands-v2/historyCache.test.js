@@ -21,9 +21,9 @@ test('같은 브랜드, 같은 기간을 두 번 부르면 요청은 하나다',
   assert.match(urls[0], /\/api\/brands\/.+\/history\?range=all$/)
 })
 
-test('실패(null)는 들고 있지 않아 다음 호출이 다시 요청한다', async () => {
+test('실패(거부)는 들고 있지 않아 다음 호출이 다시 요청한다', async () => {
   const urls = stubFetch(fail)
-  assert.equal(await prefetchHistory('캐시실패', 'all'), null)
+  await assert.rejects(prefetchHistory('캐시실패', 'all'))
   assert.equal(urls.length, 1)
   const urls2 = stubFetch(() => ok({ best: [1] }))
   assert.deepEqual(await prefetchHistory('캐시실패', 'all'), { best: [1] })

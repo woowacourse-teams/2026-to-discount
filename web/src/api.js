@@ -44,19 +44,17 @@ function historyBundle() {
   return bundle
 }
 
-// 이력 엔드포인트가 아직 없는 서버도 있다. 404, 네트워크 실패는 조용히 null.
+// 요청 실패, 비정상 응답, 파싱 오류는 예외다. "기록 없음"과 "못 받음"을 화면이 가르게 한다(#547).
+// 묶음에 브랜드가 없으면 서버가 정상 응답으로 알려 준 기록 없음이라 빈 결과를 돌린다.
 export async function fetchHistory(brand, range = '1m') {
   if (range === '1m') {
     try {
-      return (await historyBundle())[brand] ?? null
+      return (await historyBundle())[brand] ?? { best: [], byPlatform: {} }
     } catch {
       // 묶음 경로가 아직 없는 서버(배포 순서)면 브랜드별로 받는다.
     }
   }
-  try {
-    const res = await fetch(`${API_BASE}/api/brands/${encodeURIComponent(brand)}/history?range=${encodeURIComponent(range)}`)
-    return res.ok ? await res.json() : null
-  } catch {
-    return null
-  }
+  const res = await fetch(`${API_BASE}/api/brands/${encodeURIComponent(brand)}/history?range=${encodeURIComponent(range)}`)
+  if (!res.ok) throw new Error(`API ${res.status}`)
+  return res.json()
 }
