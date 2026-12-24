@@ -23,7 +23,8 @@ export default function BestHistoryChart({ brand }) {
   const { sel, setSel, bind } = useChartScrub(svgRef, data, brand, range)
   useEffect(() => {
     let live = true
-    fetchHistory(brand, range === '2w' ? '1m' : range).then((d) => { if (live) { setData(d); setSel(null) } })
+    // 운영 시트 그래프는 실패와 기록 없음을 가르지 않는다(둘 다 안 그린다). fetchHistory가 던지는 실패는 null로 둔다.
+    fetchHistory(brand, range === '2w' ? '1m' : range).catch(() => null).then((d) => { if (live) { setData(d); setSel(null) } })
     return () => { live = false }
   }, [brand, range])
   // 앱별 곡선은 응답에 같이 온다. byPlatform 칸이 없으면 앱 구분을 모르는 옛 API라 칩을 숨기고 전체만 보인다.

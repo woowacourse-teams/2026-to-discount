@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { prefetchHistory } from './historyCache.js'
+import HistoryNotice from './HistoryNotice.jsx'
+import { seoulDate } from '../../seoulDate.js'
 import { won } from '../../OfferChip.jsx'
 import HistoryPlatformChips from '../../HistoryPlatformChips.jsx'
 import { useScrollMore } from '../../MenuBar.jsx'
@@ -11,7 +13,7 @@ import { track } from '../../analytics.js'
 const RANGES = [['2w', '2주'], ['1m', '1달'], ['all', '전체']]
 // 기간 보기(2주, 1달)는 오늘(한국 시각)까지의 날짜 전체를 축에 깐다. 기록 있는 날만 깔면 브랜드마다 축이 줄었다(2026-12-03 사용자).
 const SPAN_DAYS = { '2w': 14, '1m': 30 }
-export function windowDates(range, today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })) {
+export function windowDates(range, today = seoulDate()) {
   const n = SPAN_DAYS[range]
   if (!n) return null
   const t = Date.parse(today)
@@ -88,14 +90,22 @@ export default function PriceChart({ brand, now = {} }) {
   const [range, setRange] = useState('1m')
   const [platform, setPlatform] = useState(null) // null = 모든 앱
   const [hover, setHover] = useState(null)
-  const [data, setData] = useState(null)
+  // 받은 결과는 어느 요청의 것인지(key)와 함께 든다. 요청이 바뀌면 key가 달라져 loading으로 읽힌다.
+  // 2주와 1달은 같은 요청이라 key가 같고, 기간을 오가도 loading이 끼지 않는다(점멸 방지).
+  const [tries, setTries] = useState(0)
+  const [res, setRes] = useState({ key: null, status: 'loading', data: null })
+  const key = `${brand}|${range === '2w' ? '1m' : range}|${tries}`
+  const { status, data } = res.key === key ? res : { status: 'loading', data: null }
   const [drawn, setDrawn] = useState(false) // 첫 그리기만 애니메이션, 이후 전환은 바로(2026-12-03 사용자)
   const gid = useId().replace(/:/g, '')
   useEffect(() => {
     let live = true
-    prefetchHistory(brand, range).then((d) => { if (live) setData(d) })
+    prefetchHistory(brand, range).then(
+      (d) => { if (live) setRes({ key, status: 'ready', data: d }) },
+      () => { if (live) setRes({ key, status: 'error', data: null }) },
+    )
     return () => { live = false }
-  }, [brand, range])
+  }, [brand, range, key])
 
   const byPlatform = data?.byPlatform
   const best = data?.best ?? []
@@ -144,7 +154,9 @@ export default function PriceChart({ brand, now = {} }) {
         onChange={(k) => setPlatform((o) => (o === k ? null : k))} className="v2-bar__row page-head__apps app-pick" itemClassName="app-pick__item" />
     </Bar>
   )
-  if (!rows.length) return range === '1m' ? null : <figure className="v2-hist">{ranges}</figure>
+  // 받는 중, 실패, 기록 부족은 같은 자리에 따로 보인다(빈 칸 금지). 기간 줄은 남겨 다른 기간을 고를 수 있게 한다.
+  const notice = status !== 'ready' ? status : rows.length ? null : 'empty'
+  if (notice) return <figure className="v2-hist">{ranges}<HistoryNotice state={notice} onRetry={() => setTries((n) => n + 1)} /></figure>
 
   return (
     <figure className="v2-hist" aria-label={`할인 기록${cur != null ? `, ${LABEL[hl]} 지금 ${won(cur)} 할인` : ''}`}>

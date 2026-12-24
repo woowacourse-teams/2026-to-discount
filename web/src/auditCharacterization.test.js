@@ -137,11 +137,11 @@ test('audit: cardId — name이 없으면 trim에서 TypeError', () => {
 // ---- api.js ----
 const api = await import('./api.js')
 
-test('api: fetchHistory는 실패, 404에 null', async () => {
+test('api: fetchHistory는 실패, 404에 예외(기록 없음과 가른다, #547)', async () => {
   setGlobal('fetch', async () => ({ ok: false }))
-  assert.equal(await api.fetchHistory('BBQ'), null)
+  await assert.rejects(api.fetchHistory('BBQ', 'all'))
   setGlobal('fetch', async () => { throw new Error('net') })
-  assert.equal(await api.fetchHistory('BBQ'), null)
+  await assert.rejects(api.fetchHistory('BBQ', 'all'))
 })
 
 test('api: fetchHistory는 브랜드 이름을 인코딩한다', async () => {

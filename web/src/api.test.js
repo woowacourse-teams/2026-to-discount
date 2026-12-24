@@ -15,7 +15,7 @@ test('1달 기록은 묶음을 한 번만 받아 브랜드별로 나눠 준다',
   const { fetchHistory, calls } = await load(() => json({ BBQ: { brand: 'BBQ' }, bhc: { brand: 'bhc' } }))
   assert.equal((await fetchHistory('BBQ')).brand, 'BBQ')
   assert.equal((await fetchHistory('bhc', '1m')).brand, 'bhc')
-  assert.equal(await fetchHistory('없는브랜드'), null)
+  assert.deepEqual(await fetchHistory('없는브랜드'), { best: [], byPlatform: {} }) // 묶음에 없음은 관측된 기록 없음
   assert.equal(calls.length, 1)
   assert.match(calls[0], /\/api\/history\?range=1m$/)
 })
@@ -35,7 +35,15 @@ test('묶음이 네트워크로 실패하면 다음 호출에서 다시 받는�
     if (url.includes('/api/history?') && first) { first = false; return Promise.reject(new Error('net')) }
     return url.includes('/api/history?') ? json({ BBQ: { brand: 'BBQ' } }) : json(null, false)
   })
-  assert.equal(await fetchHistory('BBQ'), null)
+  // 묶음도 브랜드별도 못 받으면 예외다(기록 없음으로 읽히지 않는다). 다음 호출은 묶음을 다시 받는다.
+  await assert.rejects(fetchHistory('BBQ'))
   assert.equal((await fetchHistory('BBQ')).brand, 'BBQ')
   assert.equal(calls.filter((u) => u.includes('/api/history?')).length, 2)
+})
+
+test('브랜드별 요청이 !ok이거나 네트워크로 실패하면 예외다', async () => {
+  const bad = await load(() => json(null, false))
+  await assert.rejects(bad.fetchHistory('BBQ', 'all'), /API 404/)
+  const net = await load(() => Promise.reject(new Error('net')))
+  await assert.rejects(net.fetchHistory('BBQ', 'all'), /net/)
 })

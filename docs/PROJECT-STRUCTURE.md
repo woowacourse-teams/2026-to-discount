@@ -329,6 +329,8 @@ web/src/couponCard.test.js
 web/src/couponLayout.test.js
 web/src/couponModel.js
 web/src/couponModel.test.js
+web/src/dayRollover.js
+web/src/dayRollover.test.js
 web/src/devPromotion.test.js
 web/src/entry-server.jsx
 web/src/filters.js
@@ -388,12 +390,15 @@ web/src/pushSyncRetry.js
 web/src/pushSyncRetry.test.js
 web/src/report.js
 web/src/report.test.js
+web/src/seoulDate.js
 web/src/shareAttribution.js
 web/src/shareAttribution.test.js
 web/src/sheetParts.jsx
 web/src/shells/my-brands-v2/ChartBoundary.jsx
 web/src/shells/my-brands-v2/ChartBoundary.test.js
 web/src/shells/my-brands-v2/DetailSheet.jsx
+web/src/shells/my-brands-v2/HistoryNotice.jsx
+web/src/shells/my-brands-v2/HistoryNotice.test.js
 web/src/shells/my-brands-v2/MyBrandsV2Shell.jsx
 web/src/shells/my-brands-v2/PriceChart.jsx
 web/src/shells/my-brands-v2/V2Card.jsx
@@ -505,7 +510,7 @@ flowchart TB
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
 | `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 224 |
-| `web/` | 브랜드 비교 UI와 행동 이벤트 | 232 |
+| `web/` | 브랜드 비교 UI와 행동 이벤트 | 237 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
 경계는 [`ADR-002`](decisions/ADR-002-mono-is-the-public-source.md)에
@@ -626,6 +631,8 @@ HTTP 경계:
 | `couponLayout.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `couponModel.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `couponModel.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
+| `dayRollover.js` | 런타임 모듈, 세부 책임은 코드 확인 |
+| `dayRollover.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `devPromotion.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `entry-server.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `filters.js` | 필터 상태와 적용·정렬 규칙 |
@@ -685,6 +692,7 @@ HTTP 경계:
 | `pushSyncRetry.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `report.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `report.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
+| `seoulDate.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `shareAttribution.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `shareAttribution.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `sheetParts.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
