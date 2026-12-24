@@ -39,3 +39,7 @@
 ## 끝 조건
 
 새 시험 통과, `npm test`(web) 초록. 배포 뒤 운영 `/brand/GS25` description이 5,500원, `/brand/열정국밥` description에 금액 문장 없음(구현 PR 후속 조치로 확인).
+
+## 변경 이력
+
+- 2026-12-24 (구현): 시험 파일 위치를 `web/src/prerenderBestAmount.test.js`로 했다. `web/scripts/run-node-tests.mjs`가 `src/*.test.js`만 돌려서 `scripts/` 아래 시험은 `npm test`에 안 걸린다(기존 `prerenderBreadcrumb.test.js`도 `src/`에 있다). `best`의 `isBundle` 거르기는 쓰지 않았다. `displayBestAmount`가 `comparable`로 이미 `kind !== 'discount'`를 뺀다. `filters.js`는 Node에서 그대로 불러와져 지연 참조 같은 우회가 필요 없었다.
