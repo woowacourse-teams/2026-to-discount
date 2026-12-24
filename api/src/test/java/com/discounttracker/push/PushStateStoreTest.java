@@ -164,6 +164,31 @@ class PushStateStoreTest {
     }
 
     @Test
+    void readActiveSubscriptionsIsUnreadableAfterStartupReadErrorAndReadAfterRecovery() throws Exception {
+        new PushStateStore(properties(), mapper, clock)
+                .upsert("https://fcm.googleapis.com/sub", "key", "auth", "v1", true);
+        Path backup = breakReads();
+
+        PushStateStore store = new PushStateStore(properties(), mapper, clock);
+        assertThat(store.readActiveSubscriptions()).isInstanceOf(SubscriptionsRead.Unreadable.class);
+
+        restoreReads(backup);
+
+        assertThat(store.readActiveSubscriptions()).isInstanceOfSatisfying(SubscriptionsRead.Read.class,
+                read -> assertThat(read.active()).hasSize(1));
+    }
+
+    @Test
+    void readActiveSubscriptionsTreatsDamagedFileAsReadNotUnreadable() throws Exception {
+        Files.writeString(properties().statePath(), "{ 깨진 json");
+
+        PushStateStore store = new PushStateStore(properties(), mapper, clock);
+
+        assertThat(store.readActiveSubscriptions()).isInstanceOfSatisfying(SubscriptionsRead.Read.class,
+                read -> assertThat(read.active()).isEmpty());
+    }
+
+    @Test
     void invalidUtf8IsQuarantined() throws Exception {
         Files.write(properties().statePath(), new byte[]{(byte) 0xC3, (byte) 0x28, (byte) 0xFF});
 

@@ -182,6 +182,110 @@ class NewOfferNotificationServiceTest {
         assertThat(payload.get("url").asString()).isEqualTo("click");
     }
 
+    /** 켜 두면 읽기를 failuresLeft번 실패시킨다(0이 되면 정상). alwaysFail이면 계속 실패한다. */
+    private static class FlakyStore extends PushStateStore {
+        int failuresLeft;
+        boolean alwaysFail;
+        FlakyStore(PushProperties properties, ObjectMapper mapper, Clock clock) { super(properties, mapper, clock); }
+        @Override
+        String readText(Path path) throws java.io.IOException {
+            if (alwaysFail || failuresLeft-- > 0) throw new java.io.IOException("읽기 오류(시험)");
+            return super.readText(path);
+        }
+    }
+
+    private static final String DATE = "2026-10-08";
+
+    /** 오늘 칸과 대상이 이미 저장돼 있고, 메모리는 구독 0건인데 디스크(다른 프로세스가 쓴 것)에는 1건이 있는 상태. */
+    private FlakyStore storeWithTargetAndDiskSubscription(BrandComparisonService comparisons) {
+        var bhc = brand("BHC", offer(8000, "2026-10-08T01:00:00Z"));
+        when(comparisons.compare()).thenReturn(List.of(bhc));
+        var flaky = new FlakyStore(properties(), mapper, clock);
+        flaky.dailyOffer(DATE, clock.instant().getEpochSecond());
+        flaky.saveDailyOffer(DATE, new DailyOfferNotification(clock.instant().getEpochSecond(),
+                NewOfferNotificationService.candidates(List.of(bhc)).get(0), false));
+        store().upsert("https://fcm.googleapis.com/fcm/send/one", "key", "auth", "one", true);
+        assertThat(store().activeSubscriptions()).hasSize(1);
+        return flaky;
+    }
+
+    @Test
+    void doesNotCompleteDayWhenSubscriptionReadFailsButLaterSaveReadSucceeds() {
+        var comparisons = mock(BrandComparisonService.class);
+        var flaky = storeWithTargetAndDiskSubscription(comparisons);
+        var sender = mock(WebPushSender.class);
+        flaky.failuresLeft = 2; // plan의 refresh, 구독 조회의 refresh는 실패하고 저장의 읽기는 성공
+        service(flaky, sender, comparisons).sendDueOffer();
+        assertThat(store().dailyOffer(DATE, 0).complete()).isFalse();
+        verifyNoInteractions(sender);
+    }
+
+    @Test
+    void staysUncompleteWhileUnreadableThenSendsOnceReadRecoversInsideWindow() {
+        var comparisons = mock(BrandComparisonService.class);
+        var flaky = storeWithTargetAndDiskSubscription(comparisons);
+        var sender = mock(WebPushSender.class);
+        when(sender.send(any(), any())).thenReturn(201);
+        var service = service(flaky, sender, comparisons);
+        flaky.alwaysFail = true;
+        for (int i = 0; i < 3; i++) service.sendDueOffer();
+        assertThat(store().dailyOffer(DATE, 0).complete()).isFalse();
+        verifyNoInteractions(sender);
+
+        flaky.alwaysFail = false;
+        service.sendDueOffer();
+        verify(sender, times(1)).send(any(), any());
+        assertThat(store().dailyOffer(DATE, 0).complete()).isTrue();
+    }
+
+    @Test
+    void completesDayWhenReadSucceedsAndThereAreReallyNoSubscriptions() {
+        var comparisons = mock(BrandComparisonService.class);
+        var bhc = brand("BHC", offer(8000, "2026-10-08T01:00:00Z"));
+        when(comparisons.compare()).thenReturn(List.of(bhc));
+        var store = store();
+        store.saveDailyOffer(DATE, new DailyOfferNotification(clock.instant().getEpochSecond(),
+                NewOfferNotificationService.candidates(List.of(bhc)).get(0), false));
+        var sender = mock(WebPushSender.class);
+        service(store, sender, comparisons).sendDueOffer();
+        assertThat(store.dailyOffer(DATE, 0).complete()).isTrue();
+        verifyNoInteractions(sender);
+    }
+
+    @Test
+    void logsNotSentOnceWhenUnreadableUntilWindowEnds() {
+        var comparisons = mock(BrandComparisonService.class);
+        var flaky = storeWithTargetAndDiskSubscription(comparisons);
+        var sender = mock(WebPushSender.class);
+        var now = new java.util.concurrent.atomic.AtomicReference<>(clock.instant());
+        Clock moving = new Clock() {
+            @Override public ZoneId getZone() { return clock.getZone(); }
+            @Override public Clock withZone(ZoneId zone) { return this; }
+            @Override public Instant instant() { return now.get(); }
+        };
+        var service = new NewOfferNotificationService(properties(), flaky, sender,
+                new PushMessageFactory(mapper), comparisons, moving);
+        var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        appender.start();
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(NewOfferNotificationService.class);
+        logger.addAppender(appender);
+        try {
+            flaky.alwaysFail = true;
+            service.sendDueOffer();
+            service.sendDueOffer();
+            now.set(Instant.parse("2026-10-08T02:31:00Z"));
+            service.sendDueOffer();
+            service.sendDueOffer();
+        } finally {
+            logger.detachAppender(appender);
+        }
+        assertThat(appender.list).filteredOn(e -> e.getFormattedMessage().contains("판정 보류")).hasSize(1);
+        assertThat(appender.list).filteredOn(e -> e.getFormattedMessage().contains("미발송")
+                && e.getLevel() == ch.qos.logback.classic.Level.ERROR).hasSize(1);
+        verifyNoInteractions(sender);
+        assertThat(store().dailyOffer(DATE, 0).complete()).isFalse();
+    }
+
     private PushProperties properties() {
         return new PushProperties(true, "public", "private", "mailto:test@example.com", temp.resolve("state.json"), "https://front.example/", "https://api.example");
     }
