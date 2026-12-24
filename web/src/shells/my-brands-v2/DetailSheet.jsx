@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { BrandLogo } from '../../logos.jsx'
 import { useDragClose } from '../../sheetParts.jsx'
 import { track } from '../../analytics.js'
 import { useShareTargetFocus } from '../../useShareTargetFocus.js'
 import { sharedOfferKey } from '../../offerSharing.js'
 import { detailOf } from './data.js'
-import PriceChart, { prefetchHistory } from './PriceChart.jsx'
+import { prefetchHistory } from './historyCache.js'
+import { loadPriceChart } from './loadPriceChart.js'
+import ChartBoundary from './ChartBoundary.jsx'
 import OfferShareButton from '../../OfferShareButton.jsx'
 import { Amount, Chip, GoButton, MinOrder, PlatformLogo, offerLinkProps } from './parts.jsx'
 
 const FADE = 140  // 닫힘: 그 자리에서 투명해진다. 열림(180ms 페이드와 살짝 커짐)은 my-brands-v2.css의 v2-sheet-in.
+
+// 대기 자리: 그래프 칸과 같은 높이(.v2-hist__chart)를 잡아 시트 높이가 뛰지 않게 한다.
+const chartWaiting = <figure className="v2-hist" aria-hidden="true"><div className="v2-hist__chart" /></figure>
 
 // 자세히 보기 바텀시트. 레이아웃과 스타일(바닥에 붙은 너비 전체 시트, 위 모서리 둥글게, 손잡이, 탭)과 닫는 법(배경, 닫기 버튼, ESC, 끌어내리기, 뒤로 버튼)은 필터 시트와 같은 클래스를 쓴다.
 // 높이는 내용만큼이다(바닥에 맞추려 키우지 않는다). 뜰 때는 올라오거나 카드에서 날아오지 않고 제자리에서 팝업처럼 페이드로 나타난다.
@@ -22,6 +27,9 @@ export default function DetailSheet({ card, position, include, closing, sharedKe
   // 기록 그래프는 탭을 처음 열 때 그린다. 숨긴 채 그리면 첫 그리기 애니메이션을 아무도 못 본다(2026-12-03 사용자).
   const [histSeen, setHistSeen] = useState(false)
   if (tab === 'history' && !histSeen) setHistSeen(true)
+  // React.lazy는 실패를 영구히 들고 있어서 다시 시도마다 새로 만든다. 성공한 뒤에는 loadPriceChart가 같은 promise를 줘 다시 받지 않는다.
+  const [{ attempt, Chart }, setChartState] = useState(() => ({ attempt: 0, Chart: lazy(loadPriceChart) }))
+  const retryChart = () => setChartState((s) => ({ attempt: s.attempt + 1, Chart: lazy(loadPriceChart) }))
   const exitedRef = useRef(onExited)
   exitedRef.current = onExited
   const animated = typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -44,7 +52,8 @@ export default function DetailSheet({ card, position, include, closing, sharedKe
   // 공유 링크로 들어온 오퍼는 시트 안에서 그 자리로 가서 포커스를 받는다(운영 카드와 같다).
   useShareTargetFocus(sheetRef, sharedKey, true, onShareTargetVisible)
   // 시트가 뜨는 순간 가격 이력을 받기 시작한다(카드를 누를 때 이미 받기 시작했으면 그 요청을 쓴다). 기록 탭은 열기 전에 이미 그려져 있다.
-  useEffect(() => { prefetchHistory(card.name) }, [card.name])
+  // 그래프 조각도 이때부터 받는다. 실패는 여기서 삼킨다(탭을 열 때 다시 받는다).
+  useEffect(() => { prefetchHistory(card.name); loadPriceChart().catch(() => {}) }, [card.name])
   // 닫기: 모양은 그대로 두고 시트와 배경이 투명해진다. 끌어내려 이미 화면 밖으로 간 시트와 움직임 줄이기 설정은 바로 닫는다.
   useEffect(() => {
     const sheet = sheetRef.current
@@ -96,7 +105,11 @@ export default function DetailSheet({ card, position, include, closing, sharedKe
         <div className="sheet__body v2-sheet__body">
           {/* 두 탭의 칸이 같은 자리에 겹쳐 있어(숨긴 쪽은 안 보일 뿐 자리는 차지) 팝업 높이는 더 긴 쪽에 맞고 탭을 바꿔도 안 변한다. */}
           <div role="tabpanel" id="v2panel-history" aria-labelledby="v2tab-history" className={`v2-panel v2-panel--history${tab === 'history' ? '' : ' v2-panel--off'}`} aria-hidden={tab !== 'history'} inert={tab !== 'history' ? '' : undefined}>
-            {histSeen && <PriceChart brand={card.name} now={now} />}
+            {histSeen && (
+              <ChartBoundary key={attempt} onRetry={retryChart}>
+                <Suspense fallback={chartWaiting}><Chart brand={card.name} now={now} /></Suspense>
+              </ChartBoundary>
+            )}
           </div>
           <ul ref={offersRef} role="tabpanel" id="v2panel-offers" aria-labelledby="v2tab-offers" className={`v2-panel v2-panel--offers v2-sheet__offers${tab === 'offers' ? '' : ' v2-panel--off'}`} aria-hidden={tab !== 'offers'} inert={tab !== 'offers' ? '' : undefined}>
             {offers.map((o, i) => (
