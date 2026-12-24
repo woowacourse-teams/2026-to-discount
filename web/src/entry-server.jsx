@@ -7,7 +7,6 @@ import { renderToPipeableStream } from 'react-dom/server'
 import { Writable } from 'node:stream'
 import App from './App.jsx'
 import ErrorBoundary from './ErrorBoundary.jsx'
-import { setHubLinks } from './offerLink.js'
 import { API_BASE } from './api.js'
 import { settleYogiyoCaps } from './filters.js'
 
@@ -26,8 +25,6 @@ export async function loadData() {
 }
 
 export function render(data) {
-  // ponytail: 모듈 전역이라 요청끼리 공유된다. 같은 시각의 같은 API 값이라 괜찮다.
-  setHubLinks(data.banners)
   return new Promise((resolve, reject) => {
     let html = ''
     const sink = new Writable({

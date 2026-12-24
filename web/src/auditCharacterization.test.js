@@ -88,24 +88,13 @@ test('offerLink: 요기요는 브랜드 링크가 없으면 앱 안 브랜드 �
   assert.equal(offerLinkMod.offerLink({ platform: 'yogiyo' }, {}, 'BBQ 치킨'), 'yogiyolink://search?keyword=BBQ%20%EC%B9%98%ED%82%A8')
 })
 
-test('offerLink: 쿠팡이츠는 허브 배너를 받아도 허브 대신 고정 링크(setHubLinks는 쿠팡이츠 사다리에 안 닿는다)', () => {
-  offerLinkMod.setHubLinks([{ platform: 'coupangeats', url: 'https://x/V5_HUB_0831' }])
+test('offerLink: 링크 없는 쿠팡이츠 오퍼는 고정 링크', () => {
   assert.equal(offerLinkMod.offerLink({ platform: 'coupangeats' }, {}, 'BBQ'), offerLinkMod.COUPANGEATS_LINK)
-  offerLinkMod.setHubLinks([])
 })
 
 test('offerLink: 쿠팡이츠 앱 링크는 그대로, 문자열이 아니면 고정 링크', () => {
   assert.equal(offerLinkMod.offerLink({ platform: 'coupangeats', link: 'coupangeats://x?anchorTabNo=2' }), 'coupangeats://x?anchorTabNo=2')
   assert.equal(offerLinkMod.offerLink({ platform: 'coupangeats', link: 42 }), offerLinkMod.COUPANGEATS_LINK)
-})
-
-test('offerLink: setHubLinks는 url 없는 배너, null 목록을 건너뛴다', () => {
-  assert.doesNotThrow(() => offerLinkMod.setHubLinks(null))
-  assert.doesNotThrow(() => offerLinkMod.setHubLinks([null, { platform: 'coupangeats' }]))
-})
-
-test('audit: offerLink — setHubLinks가 문자열 아닌 url(숫자 등)에서 includes로 죽는다', () => {
-  assert.doesNotThrow(() => offerLinkMod.setHubLinks([{ platform: 'coupangeats', url: 1 }]))
 })
 
 test('offerLink: document가 없으면 openWithNotice는 이동을 막지 않는다', () => {

@@ -34,8 +34,8 @@ import PushNotificationSetting from './PushNotificationSetting.jsx'
 import { brandCardId } from './cardId.js'
 import BrandGridSkeleton from './BrandGridSkeleton.jsx'
 import { useSharedOffer } from './useSharedOffer.js'
-import { setHubLinks } from './offerLink.js'
 import SiteFooter from './SiteFooter.jsx'
+import { seoulHour } from './seoulDate.js'
 import { useIsoLayoutEffect } from './useOverlay.js'
 import { useHideAnimation, useIncrementalRender, useLinkedBrandHash } from './useHomeList.js'
 
@@ -218,8 +218,8 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
   // 서버 시계는 UTC라 첫 렌더에 쓰면 하이드레이션이 어긋난다. 브라우저에서 곧바로 다시 본다.
   const [isNight, setIsNight] = useState(false)
   useEffect(() => {
-    startTransition(() => setIsNight(new Date().getHours() < 7))
-    const id = setInterval(() => setIsNight(new Date().getHours() < 7), 60_000)
+    startTransition(() => setIsNight(seoulHour() < 7))
+    const id = setInterval(() => setIsNight(seoulHour() < 7), 60_000)
     return () => clearInterval(id)
   }, [])
 
@@ -294,7 +294,7 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
     },
     apply: ({ got, bannersGot }) => {
       setBrands(got)
-      if (bannersGot) { setHubLinks(bannersGot); setBanners(bannersGot) }
+      if (bannersGot) setBanners(bannersGot)
     },
   }), [])
   useDayRollover(rollover)
@@ -314,10 +314,8 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
   useEffect(() => {
     // SSR 배너는 CDN 캐시(최대 ~10분)라 고친 배너가 늦게 보였다(2026-10-18).
     // SSR이 있어도 한 번 더 받아 바꿔 끼우고, 실패하면 SSR 것을 그대로 둔다.
-    // 배너를 받으면 허브 주소도 같이 갱신한다 — 브랜드별 링크가 없는
-    // 칩이 그 주소로 간다(setHubLinks 주석 참고).
     fetchBanners()
-      .then((got) => { setHubLinks(got); setBanners(got) })
+      .then(setBanners)
       .catch(() => { if (!initial?.banners) setBanners([]) })
   }, [])
 
