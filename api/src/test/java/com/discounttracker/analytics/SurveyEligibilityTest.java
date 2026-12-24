@@ -45,6 +45,34 @@ class SurveyEligibilityTest {
         assertFalse(c.answered());
     }
 
+    /** UTC 16:30은 한국 날짜로 다음 날이다. 같은 날 +09:00 줄과 한 날로 센다. */
+    @Test
+    void countsDaysAsKoreanDates() throws Exception {
+        SurveyEligibility e = on(List.of(
+                line("2026-12-23T16:30:00Z", "page_view", "v_1"),
+                line("2026-12-24T09:00:00+09:00", "page_view", "v_1"),
+                line("깨진 값", "offer_link_click", "v_1")));
+
+        SurveyEligibility.Counts c = e.count("v_1");
+        assertEquals(1, c.days());
+        assertEquals("2026-12-24", c.firstDay());
+        assertEquals(1, c.conversions(), "날짜를 못 읽은 줄도 전환은 센다");
+    }
+
+    /** 날짜 계산이 바뀌어 버전 1 스냅샷의 접속일(UTC 날짜)을 이어 쓰면 섞인다. */
+    @Test
+    void discardsVersionOneSnapshot() throws Exception {
+        Path log = tmp.resolve("events.jsonl");
+        Files.write(log, List.of(line("2026-12-24T10:00:00+09:00", "page_view", "v_1")), StandardCharsets.UTF_8);
+        var state = EventLogSnapshot.MAPPER.readTree("{\"visitors\":{\"v_1\":[[\"1999-01-01\"],0,false,false]}}");
+        new EventLogSnapshot(log, "survey", 1).save(0, state);
+        assertEquals(1, new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), true).count("v_1").days());
+
+        new EventLogSnapshot(log, "survey", 2).save(0, state);
+        assertEquals(2, new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), true).count("v_1").days(),
+                "버전이 같으면 이어 읽는다(대조군)");
+    }
+
     @Test
     void ignoresOtherVisitors() throws Exception {
         SurveyEligibility e = on(List.of(
