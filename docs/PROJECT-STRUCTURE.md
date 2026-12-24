@@ -265,6 +265,7 @@ web/scripts/verify-api-base.mjs
 web/scripts/verify-brand-route.mjs
 web/scripts/verify-dev-deployment.mjs
 web/scripts/verify-dev-output.mjs
+web/scripts/verify-first-paint-chunks.mjs
 web/scripts/verify-posthog-sdk.mjs
 web/scripts/verify-search-filters.mjs
 web/src/App.css
@@ -396,8 +397,13 @@ web/src/shells/my-brands-v2/PriceChart.jsx
 web/src/shells/my-brands-v2/V2Card.jsx
 web/src/shells/my-brands-v2/data.js
 web/src/shells/my-brands-v2/data.test.js
+web/src/shells/my-brands-v2/historyCache.js
+web/src/shells/my-brands-v2/historyCache.test.js
+web/src/shells/my-brands-v2/loadPriceChart.js
+web/src/shells/my-brands-v2/loadPriceChart.test.js
 web/src/shells/my-brands-v2/my-brands-v2.css
 web/src/shells/my-brands-v2/parts.jsx
+web/src/shells/my-brands-v2/priceChartImport.test.js
 web/src/shells/my-brands-v2/platform-logos/baemin.png
 web/src/shells/my-brands-v2/platform-logos/coupangeats.svg
 web/src/shells/my-brands-v2/platform-logos/ddangyo.png
