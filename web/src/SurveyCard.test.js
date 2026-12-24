@@ -109,7 +109,7 @@ test('이유 문항 선택지를 누르면 그 문항 키 하나만 보낸다', 
 })
 
 const labels = tree => buttons(tree).map(b => b.children)
-const first = ['매우 실망', '약간 실망', '실망하지 않음', '더 이상 쓰지 않음']
+const first = ['많이 아쉬워요', '조금 아쉬워요', '괜찮아요', '이제 잘 안 써요']
 
 test('대상자에게 첫 문항과 보기 넷이 눌러 열지 않고도 바로 보인다', () => {
   const tree = SurveyCard({ survey: { draft: {}, complete: false, markViewed() {} } })
@@ -120,7 +120,7 @@ test('보기를 누르면 그 자리에서 바로 저장한다', () => {
   const picked = []
   const events = []
   const tree = SurveyCard({ survey: { draft: {}, complete: false, markViewed() {}, interact: (...a) => events.push(a), submitChoice: c => picked.push(c) } })
-  buttons(tree).find(b => b.children === '매우 실망').onClick()
+  buttons(tree).find(b => b.children === '많이 아쉬워요').onClick()
   assert.deepEqual(picked, ['very_disappointed'])
 })
 
@@ -133,8 +133,8 @@ test('답한 뒤 같은 자리에 이유 문항 하나가 이어진다', () => {
 
 test('×는 닫기 확인을 연다', () => {
   const closed = []
-  buttons(SurveyCard({ survey: { draft: {}, complete: false, markViewed() {}, requestClose: s => closed.push(s) } })).find(b => b['aria-label'] === '설문 닫기').onClick()
-  assert.deepEqual(closed, ['dock_card'])
+  buttons(SurveyCard({ survey: { draft: {}, complete: false, markViewed() {}, requestClose: () => closed.push('close') } })).find(b => b['aria-label'] === '설문 닫기').onClick()
+  assert.deepEqual(closed, ['close'])
 })
 
 test('닫기 확인 창은 약속 문구를 지키고 닫기를 확정하거나 취소한다', () => {

@@ -35,7 +35,7 @@ const compiled = await build({
 })
 const { useSurvey, effects, events } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
 
-test('assigned는 대상 판정을 받은 페이지에서 한 번만 나가고 값은 dock_card다', async () => {
+test('assigned는 대상 판정을 받은 페이지에서 한 번만 나가고 자리는 목록 사이다', async () => {
   const listeners = []
   const stubs = {
     location: { search: '', pathname: '/', hash: '' },
@@ -54,7 +54,8 @@ test('assigned는 대상 판정을 받은 페이지에서 한 번만 나가고 �
     await new Promise(r => setTimeout(r, 20))
     const assigned = events.filter(([name, p]) => name === 'survey_interaction' && p.action === 'assigned')
     assert.equal(assigned.length, 1)
-    assert.equal(assigned[0][1].surveyArm, 'dock_card')
+    assert.equal(assigned[0][1].surveyArm, 'inline')
+    assert.ok([2, 3, 4].includes(assigned[0][1].surveyBeforeCard))
     assert.equal(assigned[0][1].round, 1)
   } finally {
     for (const [k, d] of Object.entries(saved)) d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k]

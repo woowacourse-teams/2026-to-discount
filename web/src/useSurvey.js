@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { track } from './analytics.js'
 import { API_BASE } from './api.js'
 import { getAnalyticsContext } from './analytics-context.js'
-import { SURVEY_ID, terminalState, rememberTerminal, rememberAnswered, submission, canPreviewSurvey, SURVEY_ARM, retryMs, isEligible, awaitingPageView } from './pmfSurvey.js'
+import { SURVEY_ID, terminalState, rememberTerminal, rememberAnswered, submission, canPreviewSurvey, SURVEY_ARM, inlineSurveyBeforeCard, retryMs, isEligible, awaitingPageView } from './pmfSurvey.js'
 
 async function json(url, options) {
   const res = await fetch(`${API_BASE}/api/survey${url}`, options)
@@ -16,7 +16,7 @@ const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/
 
 export function useSurvey() {
   // 렌더와 무관한 진행 상태. 낱개 ref 열 개를 한 덩어리로 든다.
-  const s = useRef({ assigned: false, context: null, inFlight: false, preview: false, finished: false, closeSource: 'dock_card', viewed: false, round: undefined }).current
+  const s = useRef({ beforeCard: null, assigned: false, context: null, inFlight: false, preview: false, finished: false, closeSource: SURVEY_ARM, viewed: false, round: undefined }).current
   const [isVisible, setVisible] = useState(false)
   const [confirmClose, setConfirm] = useState(false)
   const [draft, setDraft] = useState({ choice: '' })
@@ -27,19 +27,19 @@ export function useSurvey() {
   const [followUpComplete, setFollowUpComplete] = useState(false)
   const body = d => submission(d, { ...s.context, round: s.round })
   const interact = useCallback((action, props = {}) => {
-    track('survey_interaction', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: SURVEY_ARM, source: SURVEY_ARM, round: s.round, action, ...props })
+    track('survey_interaction', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: SURVEY_ARM, surveyBeforeCard: s.beforeCard, source: SURVEY_ARM, round: s.round, action, ...props })
   }, [])
 
-  const markViewed = useCallback(() => {
+  const markViewed = useCallback(displayedAfterCard => {
     if (s.viewed) return
     s.viewed = true
-    track('survey_impression', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: SURVEY_ARM, source: SURVEY_ARM, round: s.round })
-    interact('question_viewed', { question: 'choice', step: 1 })
+    track('survey_impression', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: SURVEY_ARM, surveyBeforeCard: s.beforeCard, source: SURVEY_ARM, round: s.round, displayedAfterCard })
+    interact('question_viewed', { question: 'choice', step: 1, displayedAfterCard })
   }, [interact])
 
   useSurveyCheck(s, interact, setVisible)
 
-  const requestClose = useCallback((source = 'dock_card') => {
+  const requestClose = useCallback((source = SURVEY_ARM) => {
     if (s.inFlight) return
     s.closeSource = source
     interact('close_requested', { source })
@@ -129,12 +129,13 @@ export function useSurvey() {
   function previewSurvey() {
     if (!canPreviewSurvey(import.meta.env) || s.inFlight) return
     s.preview = true
+    s.beforeCard = inlineSurveyBeforeCard(crypto.randomUUID())
     setFollowUpComplete(false)
     setDraft({ choice: '' }); setError(''); setComplete(false); setConfirm(false)
     s.viewed = false
     setVisible(true)
   }
-  return { previewSurvey, isPreview: s.preview, markViewed, interact, isVisible, confirmClose, draft, setDraft, busy, error,
+  return { previewSurvey, beforeCard: s.beforeCard, isPreview: s.preview, markViewed, interact, isVisible, confirmClose, draft, setDraft, busy, error,
     complete, canFollowUp, followUpComplete, skipFollowUp, submitFollowUp, hideComplete,
     requestClose, cancelClose, dismiss: () => finish(true),
     submitChoice: choice => {
@@ -176,6 +177,7 @@ function useSurveyCheck(s, interact, setVisible) {
         if (eligible) {
           if (!s.assigned) {
             s.assigned = true
+            s.beforeCard = inlineSurveyBeforeCard(visitorId)
             interact('assigned')
           }
         }

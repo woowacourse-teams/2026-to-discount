@@ -23,7 +23,7 @@ import { applyHidden, readHidden, revivedNames, setRule, showBrand } from './hid
 
 // 설문 카드는 누른 뒤에만 열린다 — 첫 화면 묶음에서 뺀다(2026-10-06 성능).
 const CloseConfirm = lazy(() => importRetry(() => import('./SurveyCard.jsx')))
-const SurveyBottomCard = lazy(() => importRetry(() => import('./SurveyCard.jsx').then(module => ({ default: module.InlineSurveyCard }))))
+const InlineSurveyCard = lazy(() => importRetry(() => import('./SurveyCard.jsx').then(module => ({ default: module.InlineSurveyCard }))))
 import { useSurvey } from './useSurvey.js'
 import { canPreviewSurvey } from './pmfSurvey.js'
 import { useScrollMore } from './MenuBar.jsx'
@@ -474,6 +474,11 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
   // 두 안이 완전히 같다 — 카드도 배너도 계측도 하나의 코드를 쓴다. 갈라진
   // 브랜치로 두면 공통 부분을 고칠 때마다 두 번 하고, 한쪽을 빠뜨린다.
 
+  const surveyPosition = Math.min((survey.beforeCard ?? 2) - 1, shown, visibleBrands?.length ?? 0)
+  const inlineSurvey = (survey.isVisible || survey.complete) && (
+    <Suspense key="inline-pmf" fallback={null}><InlineSurveyCard survey={survey} displayedAfterCard={surveyPosition} /></Suspense>
+  )
+
   return (
     <>
       {/* ?dev=1이 이 브라우저에 박혀 있으면 화면 귀퉁이에 표시한다 —
@@ -534,7 +539,7 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
       <PushNotificationSetting toggleSlot={pushToggleSlot} />
       {canPreviewSurvey(import.meta.env) && !survey.isVisible && !survey.complete && (
         <div className="pmf-preview-controls">
-          <button type="button" className="pmf-preview-toggle" onClick={() => survey.previewSurvey()}>하단 설문 표시</button>
+          <button type="button" className="pmf-preview-toggle" onClick={() => survey.previewSurvey()}>설문 표시</button>
         </div>
       )}
     <main className={mainClassName}>
@@ -710,7 +715,7 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
             const banner = index === 2 && !(mounted && bannerHoldout()) && (!mounted || banners == null
               ? <div key="inline-banners" className="inline-banners banner-slot banner-slot--pending" aria-hidden="true" />
               : banners.length > 0 && <div key="inline-banners" className="inline-banners"><EventBanner banners={banners} inline /></div>)
-            return [card, banner]
+            return [card, banner, index + 1 === surveyPosition && inlineSurvey]
           })}
         </div>
       )}
@@ -727,9 +732,8 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
         </button>
       )}
 
-      {(survey.isVisible || survey.complete) && <div className="pmf-bottom">
-        <Suspense fallback={null}><SurveyBottomCard survey={survey} /></Suspense>
-      </div>}
+      {surveyPosition === 0 && inlineSurvey}
+
       {survey.confirmClose && <Suspense fallback={null}><CloseConfirm survey={survey} /></Suspense>}
 
       <SiteFooter />

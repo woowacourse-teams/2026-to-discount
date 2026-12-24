@@ -1,22 +1,32 @@
 export const SURVEY_ID = 'pmf-2026-11'
-// 설문 자리는 하단 카드 하나다. 예전 'dock'(눌러야 열리는 안내)과 응답률을 섞지 않으려고 값을 따로 둔다.
-export const SURVEY_ARM = 'dock_card'
+// 설문 자리는 목록 사이 하나다(2026-12-24 사용자). 눌러야 열리던 하단 안내는 153명 중 응답 0명이라 없앴다.
+export const SURVEY_ARM = 'inline'
 
-export const PMF_QUESTION = '저희 제품을 더 이상 쓸 수 없다면 어떨거 같으신가요?'
+// 몇 번째 카드 앞에 놓을지. 방문자마다 고정이다.
+export function inlineSurveyBeforeCard(visitorId) {
+  let hash = 2166136261
+  for (const char of `${SURVEY_ID}:inline-position-v1:${visitorId}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
+  const bucket = (hash >>> 0) / 0x100000000
+  if (bucket < 0.4) return 2
+  return bucket < 0.8 ? 3 : 4
+}
+
+// 문구는 2026-12-24에 바꿨다. 저장값은 그대로지만 묻는 말이 달라져 앞의 응답 53건과 비율을 바로 견주지 않는다.
+export const PMF_QUESTION = '이 서비스가 없어진다면 어떨 것 같으세요?'
 export const PMF_OPTIONS = [
-  ['very_disappointed', '매우 실망'], ['somewhat_disappointed', '약간 실망'],
-  ['not_disappointed', '실망하지 않음'], ['no_longer_using', '더 이상 쓰지 않음'],
+  ['very_disappointed', '많이 아쉬워요'], ['somewhat_disappointed', '조금 아쉬워요'],
+  ['not_disappointed', '괜찮아요'], ['no_longer_using', '이제 잘 안 써요'],
 ]
 export const FOLLOW_UP = [
-  { id: 'benefit', title: '가장 도움이 되는 점이 무엇인가요?', options: [
-    ['new_discounts', '새로운 할인 확인'], ['compare_apps', '여러 배달앱의 할인 비교'],
-    ['save_money', '더 저렴하게 주문할 할인 찾기'], ['conditions', '할인율이 적용된 금액과 조건 확인'],
-    ['no_benefit', '아직 도움이 되는 점을 느끼지 못함'], ['other', '기타'],
+  { id: 'benefit', title: '어떤 점이 가장 좋으세요?', options: [
+    ['new_discounts', '새 할인을 알 수 있어서'], ['compare_apps', '여러 앱을 한 번에 비교해서'],
+    ['save_money', '더 싸게 주문할 수 있어서'], ['conditions', '할인 금액과 조건이 잘 보여서'],
+    ['no_benefit', '아직 잘 모르겠어요'], ['other', '기타'],
   ] },
-  { id: 'missing', title: '가장 아쉬운 점이 무엇인가요?', options: [
-    ['few_discounts', '원하는 브랜드나 할인이 부족함'], ['expired', '이미 끝난 할인이 표시됨'],
-    ['hard_to_find', '원하는 할인을 찾기 어려움'], ['conditions', '할인 조건을 이해하기 어려움'],
-    ['small_discount', '제공되는 할인 혜택이 기대보다 작음'], ['none', '특별히 아쉬운 점이 없음'], ['other', '기타'],
+  { id: 'missing', title: '어떤 점이 가장 아쉬우세요?', options: [
+    ['few_discounts', '원하는 브랜드나 할인이 없어요'], ['expired', '끝난 할인이 보여요'],
+    ['hard_to_find', '할인을 찾기 어려워요'], ['conditions', '조건이 헷갈려요'],
+    ['small_discount', '할인이 기대보다 작아요'], ['none', '딱히 없어요'], ['other', '기타'],
   ] },
 ]
 const KEY = `dk_survey_${SURVEY_ID}`
