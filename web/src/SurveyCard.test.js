@@ -20,7 +20,7 @@ const compiled = await build({
         export const useLayoutEffect = () => {};
         export const useRef = value => ({ current: value ?? {} });
         export const useState = value => [value, () => {}];
-        export const jsx = () => null;
+        export const jsx = (type, props) => ({ type, props });
         export const jsxs = jsx;
         export const Fragment = 'fragment';
         export const createPortal = () => null;
@@ -77,4 +77,49 @@ test('닫기 확인창만 열 때 기존 팝업 문항을 노출로 세지 않�
   SurveyModal({ survey: { draft: {}, confirmClose: true, interact: (...args) => events.push(args) } })
   for (const { effect } of effects) effect()
   assert.deepEqual(events, [])
+})
+
+function walk(node, visit) {
+  if (!node || typeof node !== 'object') return
+  if (Array.isArray(node)) { node.forEach(n => walk(n, visit)); return }
+  visit(node)
+  if (typeof node.type === 'function') walk(node.type(node.props), visit)
+  else walk(node.props?.children, visit)
+}
+function buttons(tree) {
+  const found = []
+  walk(tree, n => { if (n.type === 'button') found.push(n.props) })
+  return found
+}
+const inlineSurvey = (calls, extra = {}) => ({
+  draft: { choice: 'very_disappointed' }, complete: true, canFollowUp: true, followUpComplete: false,
+  skipFollowUp: () => calls.push('skip'), hideComplete: () => calls.push('hide'),
+  submitFollowUp: a => calls.push(['submit', a]), ...extra,
+})
+
+test('인라인 이유 문항에서 건너뛰기는 서버 요청 없이 건너뛰기 신호만 낸다', () => {
+  const calls = []
+  const skip = buttons(SurveyCard({ survey: inlineSurvey(calls) })).find(b => b.children === '건너뛰기')
+  skip.onClick()
+  assert.deepEqual(calls, ['skip'])
+})
+
+test('인라인 이유 문항이 떠 있을 때 ×는 건너뛰기를 남기고 닫는다', () => {
+  const calls = []
+  buttons(SurveyCard({ survey: inlineSurvey(calls) })).find(b => b['aria-label'] === '설문 닫기').onClick()
+  assert.deepEqual(calls, ['skip', 'hide'])
+})
+
+test('이유 문항 응답이 저장된 뒤 ×는 건너뛰기를 남기지 않는다', () => {
+  const calls = []
+  buttons(SurveyCard({ survey: inlineSurvey(calls, { followUpComplete: true }) })).find(b => b['aria-label'] === '설문 닫기').onClick()
+  assert.deepEqual(calls, ['hide'])
+})
+
+test('이유 문항 선택지를 누르면 그 문항 키 하나만 보낸다', () => {
+  const calls = []
+  const [first] = buttons(SurveyCard({ survey: inlineSurvey(calls) })).filter(b => b.className?.startsWith('pmf-option'))
+  first.onClick()
+  assert.equal(calls[0][0], 'submit')
+  assert.deepEqual(Object.keys(calls[0][1]), ['benefit'])
 })

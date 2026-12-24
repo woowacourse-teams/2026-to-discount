@@ -164,6 +164,7 @@ export default function SurveyCard({ survey }) {
           <div className={`pmf-navigation${step === 0 ? ' pmf-navigation--reserved' : ''}`} aria-hidden={step === 0 || undefined}>
             <button className="pmf-text-button" type="button" disabled={busy || step === 0} tabIndex={step === 0 ? -1 : undefined} onClick={() => {
               survey.interact('skip_clicked', { question: question.id, step: step + 1 })
+              if (question.id !== 'choice') survey.interact('followup_skipped')
               setDraft(d => ({ ...d, [question.id]: '', [`${question.id}_text`]: '' }))
               if (step < questions.length - 1) setStep(step + 1)
               else survey.submit({ ...draft, [question.id]: '', [`${question.id}_text`]: '' })
@@ -232,7 +233,7 @@ export function InlineSurveyCard({ survey, displayedAfterCard }) {
 
   return <section ref={card} className="pmf-modal pmf-inline" aria-labelledby={complete ? undefined : 'pmf-inline-title'}>
     <button className="pmf-x" type="button" aria-label="설문 닫기" disabled={busy}
-      onClick={complete ? survey.hideComplete : () => survey.requestClose('inline')}>×</button>
+      onClick={complete ? () => { if (survey.canFollowUp && !survey.followUpComplete) survey.skipFollowUp(); survey.hideComplete() } : () => survey.requestClose('inline')}>×</button>
     <div ref={content} className="pmf-inline__content">
       {complete ? <div key={survey.followUpComplete ? 'follow-up-complete' : 'complete'} className="pmf-inline__result">
         {survey.canFollowUp && !survey.followUpComplete
@@ -275,7 +276,7 @@ function InlineFollowUp({ survey }) {
       <textarea disabled={busy} maxLength={200} value={text} onChange={e => setText(e.target.value)} />
       <span>{text.length}/200</span>
     </label>}
-    {other && <button className="pmf-submit" type="button" disabled={busy} onClick={() => send('other')}>보내기</button>}
+    {other && <button className="pmf-submit" type="button" disabled={busy} onClick={() => send('other')}>제출하기</button>}
     {survey.error && <p role="alert" className="pmf-error">{survey.error}</p>}
     <button className="pmf-text-button" type="button" disabled={busy} onClick={survey.skipFollowUp}>건너뛰기</button>
   </div>
