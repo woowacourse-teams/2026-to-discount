@@ -129,6 +129,17 @@ public class PushStateStore {
         return state.subscriptions.values().stream().filter(PushSubscription::active).toList();
     }
 
+    /**
+     * 구독 목록과 함께 "이번에 상태를 읽을 수 있었는지"를 돌려준다. 못 읽었으면 낡은 목록이나 빈 목록을
+     * 정상 결과로 착각하지 않도록 {@link SubscriptionsRead.Unreadable}이다(#572). 판정 근거는 읽기 오류
+     * 종류로 세우는 {@code readFailing}이고 오류 문구는 보지 않는다.
+     */
+    public synchronized SubscriptionsRead readActiveSubscriptions() {
+        refresh();
+        if (readFailing) return new SubscriptionsRead.Unreadable();
+        return new SubscriptionsRead.Read(activeSubscriptions());
+    }
+
     private boolean disallowed(PushSubscription subscription) {
         return subscription.active() && !PushEndpointPolicy.isAllowed(subscription.endpoint());
     }

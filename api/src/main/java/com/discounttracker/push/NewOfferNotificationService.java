@@ -35,6 +35,8 @@ public class NewOfferNotificationService {
     private final BrandComparisonService comparisons;
     private final Clock clock;
     private Instant nextRetryAt = Instant.MIN;
+    /** 상태를 못 읽어 판정을 미룬 날. 구간 끝 미발송 로그를 한 번만 남기려고 둔다(재시작하면 사라진다). */
+    private LocalDate unreadableDate;
 
     public NewOfferNotificationService(PushProperties properties, PushStateStore store,
             WebPushSender sender, PushMessageFactory messages, BrandComparisonService comparisons, Clock clock) {
@@ -72,7 +74,13 @@ public class NewOfferNotificationService {
         if (!properties.configured()) return null;
         var now = clock.instant().atZone(KST);
         LocalDate day = now.toLocalDate();
-        if (!now.isBefore(day.atTime(WINDOW_END).atZone(KST)) || clock.instant().isBefore(nextRetryAt)) return null;
+        boolean windowOver = !now.isBefore(day.atTime(WINDOW_END).atZone(KST));
+        // 못 읽은 채 구간이 끝났거나 날이 바뀌었다. 구간 밖 발송은 하지 않으므로 그날 알림은 나가지 않는다. 한 번만 남긴다.
+        if (unreadableDate != null && (windowOver || !unreadableDate.equals(day))) {
+            log.error("신규 오퍼 Push 미발송: 발송 구간 끝까지 상태를 읽지 못함 date={}", unreadableDate);
+            unreadableDate = null;
+        }
+        if (windowOver || clock.instant().isBefore(nextRetryAt)) return null;
         // 재시작 시 기존 예약을 사용한다. 11시 이후 처음 켜진 서버는 남은 구간에서 예약한다.
         String date = day.toString();
         DailyOfferNotification state = plan(day);
@@ -95,7 +103,16 @@ public class NewOfferNotificationService {
             state = new DailyOfferNotification(state.scheduledEpochSecond(), again, false, false, false, state.started());
             store.saveDailyOffer(date, state);
         }
-        List<PushSubscription> subscriptions = store.activeSubscriptions();
+        // 못 읽은 것과 구독 0건을 구조로 가른다. 못 읽었으면 완료도 시작도 적지 않고 다음 주기에 다시 판정한다(#572).
+        if (!(store.readActiveSubscriptions() instanceof SubscriptionsRead.Read read)) {
+            if (!day.equals(unreadableDate)) {
+                unreadableDate = day;
+                log.warn("신규 오퍼 Push 판정 보류: 상태를 읽지 못함 date={}", date);
+            }
+            return null;
+        }
+        unreadableDate = null;
+        List<PushSubscription> subscriptions = read.active();
         if (subscriptions.isEmpty()) {
             store.saveDailyOffer(date, state.completed());
             return null;
