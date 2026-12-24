@@ -292,7 +292,6 @@ web/src/ReportButton.jsx
 web/src/SiteFooter.jsx
 web/src/SurveyCard.jsx
 web/src/SurveyCard.test.js
-web/src/SurveyDock.jsx
 web/src/TopBarB.jsx
 web/src/aboutPage.test.js
 web/src/analytics-context.js
@@ -453,6 +452,7 @@ web/src/useOverlay.test.js
 web/src/useShareTargetFocus.js
 web/src/useSharedOffer.js
 web/src/useSurvey.js
+web/src/useSurvey.test.js
 web/src/variant.js
 web/src/vercelHeaders.test.js
 web/vercel.json
@@ -589,7 +589,6 @@ HTTP 경계:
 | `SiteFooter.jsx` | 서비스 안내 푸터 |
 | `SurveyCard.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `SurveyCard.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
-| `SurveyDock.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `TopBarB.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `aboutPage.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `analytics-context.js` | 익명 ID와 방문 회차 |
@@ -707,6 +706,7 @@ HTTP 경계:
 | `useShareTargetFocus.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `useSharedOffer.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `useSurvey.js` | 런타임 모듈, 세부 책임은 코드 확인 |
+| `useSurvey.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `variant.js` | 화면 안 상수(a 고정, A/B 종료 2026-09-15) |
 | `vercelHeaders.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 

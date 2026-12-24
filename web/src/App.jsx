@@ -22,9 +22,8 @@ import { nextReaction, reactionOf, readReactions, setReaction } from './brandRea
 import { applyHidden, readHidden, revivedNames, setRule, showBrand } from './hiddenBrands.js'
 
 // 설문 카드는 누른 뒤에만 열린다 — 첫 화면 묶음에서 뺀다(2026-10-06 성능).
-const SurveyCard = lazy(() => importRetry(() => import('./SurveyCard.jsx')))
+const CloseConfirm = lazy(() => importRetry(() => import('./SurveyCard.jsx')))
 const InlineSurveyCard = lazy(() => importRetry(() => import('./SurveyCard.jsx').then(module => ({ default: module.InlineSurveyCard }))))
-const SurveyDock = lazy(() => importRetry(() => import('./SurveyDock.jsx')))
 import { useSurvey } from './useSurvey.js'
 import { canPreviewSurvey } from './pmfSurvey.js'
 import { useScrollMore } from './MenuBar.jsx'
@@ -476,7 +475,7 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
   // 브랜치로 두면 공통 부분을 고칠 때마다 두 번 하고, 한쪽을 빠뜨린다.
 
   const surveyPosition = Math.min((survey.beforeCard ?? 2) - 1, shown, visibleBrands?.length ?? 0)
-  const inlineSurvey = survey.arm === 'inline' && (survey.isVisible || survey.complete) && (
+  const inlineSurvey = (survey.isVisible || survey.complete) && (
     <Suspense key="inline-pmf" fallback={null}><InlineSurveyCard survey={survey} displayedAfterCard={surveyPosition} /></Suspense>
   )
 
@@ -540,8 +539,7 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
       <PushNotificationSetting toggleSlot={pushToggleSlot} />
       {canPreviewSurvey(import.meta.env) && !survey.isVisible && !survey.complete && (
         <div className="pmf-preview-controls">
-          <button type="button" className="pmf-preview-toggle" onClick={() => survey.previewSurvey('inline')}>인라인 설문 표시</button>
-          <button type="button" className="pmf-preview-toggle" onClick={() => survey.previewSurvey('dock')}>하단 설문 안내 표시</button>
+          <button type="button" className="pmf-preview-toggle" onClick={() => survey.previewSurvey()}>설문 표시</button>
         </div>
       )}
     <main className={mainClassName}>
@@ -736,16 +734,7 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
 
       {surveyPosition === 0 && inlineSurvey}
 
-      {survey.isVisible && survey.arm === 'dock' && <Suspense fallback={null}>
-        <SurveyDock open={survey.isCardOpen || survey.confirmClose || survey.busy} onOpen={survey.openCard}
-          onDismiss={() => survey.requestClose('dock')} preview={survey.isPreview} />
-      </Suspense>}
-      {survey.complete && survey.arm === 'dock' && <div className="pmf-toast" role="status">
-        <button type="button" onClick={survey.hideComplete}>소중한 의견 감사합니다!</button>
-      </div>}
-      {(survey.isCardOpen || survey.confirmClose) && <Suspense fallback={null}>
-        <SurveyCard survey={survey} />
-      </Suspense>}
+      {survey.confirmClose && <Suspense fallback={null}><CloseConfirm survey={survey} /></Suspense>}
 
       <SiteFooter />
 

@@ -1,9 +1,6 @@
 /* REVIEW / PMF 설문: 한 문항, 진행선, 회색 선택지, 주황색 선택 및 행동 버튼. */
 .pmf-scrim { position: fixed; inset: 0; z-index: 160; display: flex; align-items: center; justify-content: center; padding: 44px 16px 32px; overflow: clip; background: rgba(0,0,0,.44); }
 .pmf-modal { position: relative; width: min(100%, 380px); flex-shrink: 0; overflow: visible; transform: scale(var(--pmf-scale, 1)); transform-origin: center; padding: 20px 20px 16px; border: 1px solid color-mix(in srgb, var(--sale) 35%, var(--surface)); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: 0 12px 48px rgba(0,0,0,.2); outline: none; }
-.pmf-form { min-height: 0; display: flex; flex-direction: column; }
-.pmf-progress { height: 4px; margin: 0; border-radius: 999px; background: var(--border); overflow: hidden; }
-.pmf-progress span { display: block; height: 100%; background: #f58224; border-radius: inherit; transition: width .15s ease; }
 .pmf-modal h2 { margin: 0 0 24px; min-height: 62px; font-size: 1.35rem; line-height: 1.4; text-align: left; word-break: keep-all; }
 .pmf-x { position: absolute; right: -4px; top: -42px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--surface); color: var(--text-muted); font-size: 1.15rem; cursor: pointer; }
 .pmf-options { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; min-width: 0; }
@@ -14,12 +11,10 @@
 .pmf-other { display: block; margin: 0 0 12px; font-size: .85rem; }
 .pmf-other textarea { display: block; width: 100%; min-height: 44px; margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--surface); color: var(--text); font: inherit; resize: none; height: 44px; }
 .pmf-other span { display: block; text-align: right; color: var(--text-muted); margin-top: 4px; }
-.pmf-footer { margin-top: auto; padding-top: 8px; }
 .pmf-submit, .pmf-close { min-height: 44px; padding: 12px 16px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; }
 .pmf-submit { width: 100%; background: #f58224; border: 1px solid #f58224; color: #171717; }
 .pmf-submit:disabled { background: color-mix(in srgb, var(--text) 3%, var(--surface)); border-color: transparent; color: var(--text-muted); cursor: default; }
 .pmf-close { width: 100%; margin-top: 8px; border: 1px solid transparent; color: var(--text); background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
-.pmf-navigation { display: flex; justify-content: center; margin-bottom: 12px; }
 .pmf-text-button { min-height: 28px; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: .8rem; cursor: pointer; }
 .pmf-confirm { padding-top: 24px; }
 .pmf-confirm h2 { font-size: 1.2rem; margin-bottom: 12px; min-height: 0; }
@@ -27,19 +22,7 @@
 .pmf-confirm__actions { display: flex; gap: 8px; }
 .pmf-confirm__actions button { flex: 1; margin: 0; width: auto; }
 .pmf-error { color: var(--sale); font-size: .9rem; }
-.survey-dock.pmf-dock { left: auto; right: 1rem; width: max-content; max-width: min(19rem, calc(100vw - 3rem)); overflow: visible; border: 1px solid color-mix(in srgb, #f58224 24%, var(--surface)); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 4px 12px rgba(40,25,10,.06), 0 12px 32px rgba(40,25,10,.1); }
-.pmf-dock .pmf-dock__open { padding: 14px 20px; border-radius: 16px; }
-.pmf-dock .survey-dock__label { font-size: .85rem; font-weight: 600; line-height: 1.4; }
-.pmf-dock .pmf-dock__close { position: absolute; top: -9px; right: -6px; z-index: 2; display: grid; place-items: center; width: 18px; height: 18px; min-height: 18px; padding: 0; font-size: .825rem; border: 1px solid color-mix(in srgb, #f58224 24%, var(--surface)); border-radius: 50%; background: var(--surface); color: var(--text-muted); box-shadow: 0 2px 6px rgba(40,25,10,.08); }
-.pmf-dock .pmf-dock__close::before { content: ''; position: absolute; inset: -13px; }
-.pmf-dock .pmf-dock__open:hover, .pmf-dock .pmf-dock__close:hover { background: color-mix(in srgb, #f58224 7%, var(--surface)); color: var(--text); }
-.pmf-dock .pmf-dock__open:focus-visible, .pmf-dock .pmf-dock__close:focus-visible { outline: 2px solid var(--sale); outline-offset: -3px; }
-html.has-bottom-banner .pmf-dock { bottom: calc(var(--banner-dock-h) + .5rem); }
-.pmf-toast { position: fixed; z-index: 161; bottom: 24px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); border: 1px solid color-mix(in srgb, #f58224 24%, var(--surface)); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 4px 12px rgba(40,25,10,.06), 0 12px 32px rgba(40,25,10,.1); }
-.pmf-toast button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 14px 20px; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; font-size: .875rem; font-weight: 600; line-height: 1.4; cursor: pointer; }
-.pmf-toast button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
-.pmf-modal :focus-visible, .pmf-dock button:focus-visible { outline: 2px solid var(--sale); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { .pmf-progress span { transition: none; } }
+.pmf-modal :focus-visible { outline: 2px solid var(--sale); outline-offset: 3px; }
 
 .pmf-preview-controls { position: fixed; right: 12px; top: 132px; z-index: 1100; display: grid; gap: 6px; }
 .pmf-preview-toggle { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg, white); color: var(--text); font: inherit; cursor: pointer; }
@@ -49,66 +32,38 @@ body.has-pmf-modal .push-prompt-preview-toggle { visibility: hidden; pointer-eve
 .pmf-x::before { content: ''; position: absolute; inset: -5px; }
 html:has(body.has-pmf-modal) { overflow: hidden; }
 
-.pmf-step-actions { display: flex; gap: 8px; }
-.pmf-step-actions > button { flex: 1; width: 0; }
-.pmf-back { min-height: 44px; padding: 12px 16px; border: 1px solid transparent; border-radius: 10px; background: color-mix(in srgb, var(--text) 7%, var(--surface)); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
-.pmf-back:disabled { color: var(--text-muted); cursor: default; }
 
 /* 내용의 실제 높이를 측정해 창 높이를 전환한다. */
 .pmf-modal { box-sizing: border-box; transition: height .26s ease; }
 .pmf-dialog-content { display: flow-root; }
 .pmf-option { transition: background-color .18s ease, border-color .18s ease, color .18s ease; }
-.pmf-submit, .pmf-back, .pmf-close { transition: background-color .18s ease, color .18s ease; }
+.pmf-submit, .pmf-close { transition: background-color .18s ease, color .18s ease; }
 .pmf-heading { margin-bottom: 12px; }
 .pmf-heading h2 { margin: 0; min-height: 62px; font-size: 1.35rem; font-weight: 700; line-height: 1.4; word-break: keep-all; }
 .pmf-options { grid-auto-rows: 44px; gap: 6px; }
-.pmf-other-slot { height: 0; flex-shrink: 0; }
-.pmf-form--other .pmf-other-slot { height: 88px; }
-@media (prefers-reduced-motion: reduce) { .pmf-modal { transition: none; } .pmf-heading, .pmf-option, .pmf-other { animation: none; } .pmf-option, .pmf-submit, .pmf-back, .pmf-close { transition: none; } }
-.pmf-other-slot .pmf-other { margin: 0; }
-.pmf-error-slot { height: 0; flex-shrink: 0; position: relative; }
-.pmf-error-slot .pmf-error { position: absolute; bottom: 4px; left: 0; right: 0; margin: 0; padding: 4px; background: var(--surface); line-height: 1.4; }
-.pmf-navigation { height: 28px; flex-shrink: 0; margin: 0 0 8px; }
-.pmf-navigation--reserved { visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .pmf-modal { transition: none; } .pmf-heading, .pmf-option, .pmf-other { animation: none; } .pmf-option, .pmf-submit, .pmf-close { transition: none; } }
 
-.pmf-progress-group { position: relative; margin: 6px 0 26px; }
-.pmf-progress-count { position: absolute; top: 9px; right: 0; color: var(--text-muted); font-size: .72rem; line-height: 1; font-variant-numeric: tabular-nums; }
-
-.pmf-toast { animation: pmf-toast-in .3s ease-out both; }
-.pmf-toast--leaving { animation: pmf-toast-out .3s ease-in both; }
-@keyframes pmf-toast-in { from { transform: translate(-50%, calc(100% + 24px)); } to { transform: translate(-50%, 0); } }
-@keyframes pmf-toast-out { from { transform: translate(-50%, 0); } to { transform: translate(-50%, calc(100% + 24px)); } }
-@media (prefers-reduced-motion: reduce) { .pmf-toast, .pmf-toast--leaving { animation: none; } }
-
-.pmf-inline {
-  grid-column: 1 / -1;
-  justify-self: center;
-  margin-inline: auto;
-  transform: none;
-  box-shadow: 0 4px 12px rgba(40,25,10,.06);
-  box-sizing: content-box;
-  width: min(calc(100% - 42px), 338px);
-  height: var(--pmf-inline-content-height, auto);
-  overflow: clip;
-  transition: height .28s cubic-bezier(.22, .8, .25, 1);
-}
-.pmf-inline__content, .pmf-inline__question, .pmf-inline__result { display: flow-root; }
-.pmf-inline__question { animation: pmf-inline-reveal .22s ease-out both; }
-.pmf-inline__result { animation: pmf-inline-reveal .24s ease-out .05s both; }
-@keyframes pmf-inline-reveal {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pmf-inline { transition: none; }
-  .pmf-inline__question, .pmf-inline__result { animation: none; }
-}
-.pmf-inline .pmf-x { top: 6px; right: 6px; }
-.pmf-inline .pmf-heading { padding-right: 24px; }
-.pmf-inline .pmf-heading h2 { min-height: 0; }
-.pmf-inline__thanks { margin: 0; text-align: center; font-weight: 700; }
-.pmf-inline button.pmf-option { color: var(--text); font-family: inherit; }
-.pmf-inline button.pmf-option.is-selected { color: var(--sale); }
-.pmf-inline__thanks { padding-inline: 26px; }
-.pmf-inline__follow-up { margin-top: 16px; }
-.pmf-inline__saving { margin: 8px 0 0; color: var(--text-muted); font-size: .875rem; }
+/* 목록 사이 설문 카드. 높이를 재거나 정하지 않는다. 내용만큼 늘어나야 잘리지 않는다(2026-12-24, 아래 38px이 잘렸다). */
+.pmf-inline { position: relative; grid-column: 1 / -1; align-self: start; overflow: clip; padding: 0 20px 20px; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 8px rgba(0, 0, 0, .03); }
+.pmf-inline__question, .pmf-inline__result { animation: pmf-inline-reveal .22s ease-out both; }
+@keyframes pmf-inline-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .pmf-inline__question, .pmf-inline__result { animation: none; } }
+/* 머리 띠. 할인 카드 사이에서 설문임을 알아보게 한다(2026-12-24 사용자). */
+.pmf-inline__head { margin: 0 -20px 18px; padding: 0 56px 0 20px; background: var(--sale); color: #fff; font-size: .9375rem; font-weight: 700; line-height: 44px; }
+.pmf-inline--done { padding-top: 20px; }
+.pmf-inline .pmf-x { top: 5px; right: 10px; background: none; color: #fff; }
+.pmf-inline--done .pmf-x { top: 13px; color: var(--text-muted); }
+.pmf-inline .pmf-heading { margin: 0 0 16px; }
+.pmf-inline .pmf-heading h2 { min-height: 0; font-size: 1.1rem; }
+/* 보기는 글자 폭만큼의 알약. 첫 문항만 두 칸으로 맞춘다. */
+.pmf-inline .pmf-options { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 8px; margin: 0; }
+.pmf-inline .pmf-option { height: auto; min-height: 48px; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--sale-weak); color: var(--sale); font-family: inherit; font-size: .9375rem; font-weight: 600; line-height: 1.35; word-break: keep-all; text-wrap: balance; }
+.pmf-inline .pmf-option:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.pmf-inline .pmf-option:active, .pmf-inline .pmf-option.is-selected, .pmf-inline .pmf-submit { background: var(--sale); color: #fff; }
+.pmf-inline .pmf-option:disabled:not(.is-selected) { opacity: .5; }
+.pmf-inline .pmf-other { margin: 16px 0 12px; }
+.pmf-inline .pmf-submit { border: 0; border-radius: 12px; }
+.pmf-inline .pmf-text-button { display: block; min-height: 44px; margin: 4px auto -12px; padding: 0 16px; font-size: .875rem; }
+.pmf-inline :focus-visible { outline: 2px solid var(--sale); outline-offset: 2px; }
+.pmf-inline__thanks { margin: 0; padding-inline: 28px; text-align: center; font-weight: 700; }
+.pmf-inline__saving { margin: 12px 0 0; color: var(--text-muted); font-size: .875rem; }

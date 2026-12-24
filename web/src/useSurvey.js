@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { track } from './analytics.js'
 import { API_BASE } from './api.js'
 import { getAnalyticsContext } from './analytics-context.js'
-import { SURVEY_ID, terminalState, rememberTerminal, submission, canPreviewSurvey, surveyArm, inlineSurveyBeforeCard, retryMs, isEligible, awaitingPageView } from './pmfSurvey.js'
+import { SURVEY_ID, terminalState, rememberTerminal, rememberAnswered, submission, canPreviewSurvey, SURVEY_ARM, inlineSurveyBeforeCard, retryMs, isEligible, awaitingPageView } from './pmfSurvey.js'
 
 async function json(url, options) {
   const res = await fetch(`${API_BASE}/api/survey${url}`, options)
@@ -16,30 +16,30 @@ const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/
 
 export function useSurvey() {
   // 렌더와 무관한 진행 상태. 낱개 ref 열 개를 한 덩어리로 든다.
-  const s = useRef({ arm: null, beforeCard: null, assignedArm: null, context: null, inFlight: false, preview: false, finished: false, closeSource: 'inline', viewed: false, source: 'inline' }).current
+  const s = useRef({ beforeCard: null, assigned: false, context: null, inFlight: false, preview: false, finished: false, closeSource: SURVEY_ARM, viewed: false, round: undefined }).current
   const [isVisible, setVisible] = useState(false)
   const [confirmClose, setConfirm] = useState(false)
   const [draft, setDraft] = useState({ choice: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [complete, setComplete] = useState(false)
-  const [modalStart, setModalStart] = useState(null)
   const [canFollowUp, setCanFollowUp] = useState(false)
   const [followUpComplete, setFollowUpComplete] = useState(false)
+  const body = d => submission(d, { ...s.context, round: s.round })
   const interact = useCallback((action, props = {}) => {
-    track('survey_interaction', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: s.arm, surveyBeforeCard: s.beforeCard, source: s.source, action, ...props })
+    track('survey_interaction', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: SURVEY_ARM, surveyBeforeCard: s.beforeCard, source: SURVEY_ARM, round: s.round, action, ...props })
   }, [])
 
   const markViewed = useCallback(displayedAfterCard => {
     if (s.viewed) return
     s.viewed = true
-    track('survey_impression', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: s.arm, surveyBeforeCard: s.beforeCard, source: 'inline', displayedAfterCard })
+    track('survey_impression', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: SURVEY_ARM, surveyBeforeCard: s.beforeCard, source: SURVEY_ARM, round: s.round, displayedAfterCard })
     interact('question_viewed', { question: 'choice', step: 1, displayedAfterCard })
   }, [interact])
 
   useSurveyCheck(s, interact, setVisible)
 
-  const requestClose = useCallback((source = 'inline') => {
+  const requestClose = useCallback((source = SURVEY_ARM) => {
     if (s.inFlight) return
     s.closeSource = source
     interact('close_requested', { source })
@@ -48,16 +48,16 @@ export function useSurvey() {
   }, [interact])
   const cancelClose = useCallback(() => { if (!s.inFlight) { interact('close_cancelled', { source: s.closeSource }); setConfirm(false); setError('') } }, [interact])
 
-  async function finish(dismiss, submittedDraft = draft, inline = false) {
+  async function finish(dismiss, submittedDraft = draft) {
     if (s.inFlight || (!s.context && !s.preview) || (s.finished && !s.preview)) return
-    if (!dismiss) setCanFollowUp(inline)
+    if (!dismiss) setCanFollowUp(true)
     // 개발용 설문도 조작 이벤트를 보내되 실제 응답 원장은 바꾸지 않는다.
     if (s.preview) {
       interact(dismiss ? 'close_confirmed' : 'submit_clicked')
       if (dismiss) track('survey_dismiss', { surveyId: SURVEY_ID, preview: true, source: s.closeSource })
       else interact('preview_completed')
       if (dismiss) s.preview = false
-      setVisible(false); setConfirm(false); setModalStart(null); setComplete(!dismiss)
+      setVisible(false); setConfirm(false); setComplete(!dismiss)
       return
     }
     const demo = pmfDemo()
@@ -66,48 +66,36 @@ export function useSurvey() {
       if (!demo) rememberTerminal('dismissed')
       setVisible(false)
       setConfirm(false)
-      setModalStart(null)
     }
     interact(dismiss ? 'close_confirmed' : 'submit_clicked')
     s.inFlight = true
     setBusy(true); setError('')
     try {
-      await json(dismiss ? '/dismiss' : '', post(submission(submittedDraft, s.context)))
+      await json(dismiss ? '/dismiss' : '', post(body(submittedDraft)))
       s.finished = true
-      if (!demo && !dismiss) rememberTerminal('answered')
+      if (!demo && !dismiss) rememberAnswered(s.round ?? 1)
       if (dismiss) track('survey_dismiss', { surveyId: SURVEY_ID, preview: false, source: s.closeSource })
       else interact('submit_succeeded', { question: 'choice', step: 1 })
-      setVisible(false); setConfirm(false); setModalStart(null)
+      setVisible(false); setConfirm(false)
       setComplete(!dismiss)
     } catch (e) {
       interact(dismiss ? 'dismiss_failed' : 'submit_failed', { reason: e.state || 'request_failed' })
       if (dismiss) return
       if (['answered', 'dismissed', 'closed'].includes(e.state)) {
         s.finished = true
-        setVisible(false); setConfirm(false); setModalStart(null)
+        setVisible(false); setConfirm(false)
       } else setError('응답을 저장하지 못했습니다. 다시 시도해 주세요.')
     } finally { s.inFlight = false; setBusy(false) }
   }
-  function openFollowUp() {
-    s.source = 'followup'
-    interact('followup_opened')
-    setError('')
-    setModalStart(1)
+  // 첫 문항 답 바로 뒤 이유 문항 하나(인라인). 건너뛰기는 서버 요청 없이 이벤트만 쏜다.
+  function skipFollowUp() {
+    if (s.inFlight) return
+    interact('followup_skipped')
+    setCanFollowUp(false)
   }
 
-  function closeFollowUp() {
+  async function submitFollowUp(answers) {
     if (s.inFlight) return
-    setModalStart(null)
-    setError('')
-    s.source = 'inline'
-  }
-
-  async function submitFollowUp(answers = draft) {
-    if (s.inFlight) return
-    if (!answers.benefit && !answers.missing) {
-      closeFollowUp()
-      return
-    }
     interact('followup_submit_clicked')
     s.inFlight = true
     setBusy(true)
@@ -115,13 +103,12 @@ export function useSurvey() {
     try {
       if (!s.preview) {
         try {
-          await json('/follow-up', post(submission(answers, s.context)))
+          await json('/follow-up', post(body({ ...draft, ...answers })))
         } catch (e) {
           if (e.state !== 'followup_saved') throw e
         }
       }
       interact('followup_submit_succeeded')
-      setModalStart(null)
       setFollowUpComplete(true)
     } catch (e) {
       interact('followup_submit_failed', { reason: e.state || 'request_failed' })
@@ -136,37 +123,25 @@ export function useSurvey() {
     if (s.inFlight) return
     s.preview = false
     setComplete(false)
-    setModalStart(null)
     setError('')
   }
 
-  function previewSurvey(previewArm) {
+  function previewSurvey() {
     if (!canPreviewSurvey(import.meta.env) || s.inFlight) return
     s.preview = true
-    s.arm = previewArm
-    s.beforeCard = previewArm === 'inline' ? inlineSurveyBeforeCard(crypto.randomUUID()) : null
-    s.source = previewArm
+    s.beforeCard = inlineSurveyBeforeCard(crypto.randomUUID())
     setFollowUpComplete(false)
     setDraft({ choice: '' }); setError(''); setComplete(false); setConfirm(false)
     s.viewed = false
     setVisible(true)
   }
-  return { previewSurvey, arm: s.arm, beforeCard: s.beforeCard, isPreview: s.preview, markViewed, interact, isVisible, confirmClose, draft, setDraft, busy, error,
-    complete, canFollowUp, followUpComplete, openFollowUp, closeFollowUp, hideComplete,
-    modalStart, isCardOpen: modalStart !== null,
-    openCard: () => {
-      if (s.inFlight) return
-      s.source = 'dock'
-      setError('')
-      setModalStart(0)
-    },
-    submit: modalStart === 1 ? submitFollowUp : answers => finish(false, answers),
+  return { previewSurvey, beforeCard: s.beforeCard, isPreview: s.preview, markViewed, interact, isVisible, confirmClose, draft, setDraft, busy, error,
+    complete, canFollowUp, followUpComplete, skipFollowUp, submitFollowUp, hideComplete,
     requestClose, cancelClose, dismiss: () => finish(true),
     submitChoice: choice => {
       if (s.inFlight) return
-      s.source = 'inline'
       setDraft({ choice })
-      return finish(false, { choice }, true)
+      return finish(false, { choice })
     } }
 }
 
@@ -198,13 +173,11 @@ function useSurveyCheck(s, interact, setVisible) {
         const status = await json(`?surveyId=${SURVEY_ID}&visitorId=${encodeURIComponent(visitorId)}&sessionId=${encodeURIComponent(sessionId)}`)
         if (!alive || s.preview || s.finished || s.inFlight) return
         const eligible = isEligible(status)
+        if (eligible) s.round = status.round
         if (eligible) {
-          const firstAssignment = s.assignedArm === null
-          s.assignedArm ??= surveyArm(visitorId)
-          s.arm = s.assignedArm
-          s.beforeCard = s.arm === 'inline' ? inlineSurveyBeforeCard(visitorId) : null
-          if (firstAssignment) {
-            s.source = s.arm
+          if (!s.assigned) {
+            s.assigned = true
+            s.beforeCard = inlineSurveyBeforeCard(visitorId)
             interact('assigned')
           }
         }
