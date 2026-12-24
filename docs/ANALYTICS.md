@@ -97,7 +97,7 @@ python scripts/experiments.py --help                      # 나머지 명령
 | `link_fallback` | (2026-10-14) 쿠팡이츠 앱이 4초 안에 안 열려 공유 링크로 넘김(링크 실패 신호) | `platform` |
 | `app_open_result` | (2026-10-14, telemetry.js) 배달앱 링크로 이동한 뒤 2.5초 안에 화면이 가려졌는지(앱이 떴는지) 한 번. 쿠팡이츠는 안내 뒤 실제 이동부터 잰다 | `platform`, `scheme`, `opened`, `signal`(hidden/pagehide/timeout), `blurred`, `inApp` |
 | `web_vitals` | (2026-10-14, telemetry.js) 페이지가 처음 가려질 때 한 번. 헤드리스(측정 도구)는 안 보낸다 | `lcp`, `inp`, `cls`, `ttfb`(ms, cls는 소수), `inApp` |
-| `client_error` | (2026-10-14, telemetry.js) 잡히지 않은 오류, 거부된 Promise, 하이드레이션 복구, 에러 바운더리. 페이지당 5건, 같은 메시지 한 번 | `kind`(error/rejection/recoverable/boundary), `message`(120자), `where`(컴포넌트 스택 첫 줄), `inApp` |
+| `client_error` | (2026-10-14, telemetry.js) 잡히지 않은 오류, 거부된 Promise, 하이드레이션 복구, 에러 바운더리. 페이지당 5건, 같은 메시지 한 번 | `kind`(error/rejection/recoverable/boundary, 할인 기록 그래프 칸은 chart_load(조각 받기 실패)/chart_render(렌더 오류), #543), `message`(120자), `where`(컴포넌트 스택 첫 줄), `inApp` |
 
 ### 조건을 어떻게 고르나 (`from`: `bar` = 펼친 바, `sheet` = 필터 시트)
 

@@ -8,7 +8,7 @@ import { brandImpressionProps, observeBrandImpression } from '../../brandImpress
 import OfferShareButton from '../../OfferShareButton.jsx'
 import { cardOf } from './data.js'
 import DetailSheet from './DetailSheet.jsx'
-import { prefetchHistory } from './PriceChart.jsx'
+import { prefetchHistory } from './historyCache.js'
 import { Amount, Chip, ExternalIcon, GoButton, MinOrder, Reactions, offerLinkProps } from './parts.jsx'
 
 // 홈 시안(my-brands-v2)의 카드 한 장. App.jsx가 운영 쿠폰 카드(CouponCard)에 주는 props를 그대로 받는다:
