@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -60,8 +61,20 @@ public class PushStateStore {
         this.properties = properties;
         this.mapper = mapper;
         this.clock = clock;
-        this.state = load(new State());
-        this.signature = signatureOf();
+        State initial;
+        FileSignature initialSignature;
+        try {
+            initial = load(new State());
+            initialSignature = signatureOf();
+        } catch (UncheckedIOException e) {
+            // 읽기 오류로 앱을 죽이지 않는다. 빈 메모리로 뜨고 signature를 비워 첫 refresh가 다시 읽게 한다.
+            // 쓰기는 mutate가 디스크를 다시 읽다 실패해 던지므로 빈 메모리가 디스크를 덮지 않는다(#538).
+            log.error("Push 상태를 읽지 못해 빈 상태로 시작한다. 읽기가 되살아나면 다시 읽는다.", e);
+            initial = new State();
+            initialSignature = null;
+        }
+        this.state = initial;
+        this.signature = initialSignature;
     }
 
     /** 인증 없는 등록 경로가 저장 파일을 무한히 키우지 못하게 하는 상한. */
@@ -287,7 +300,12 @@ public class PushStateStore {
     private void refresh() {
         FileSignature now = signatureOf();
         if (now == null || now.equals(signature)) return;
-        state = load(state);
+        try {
+            state = load(state);
+        } catch (UncheckedIOException e) {
+            // 읽기 전용 길이다. 메모리를 유지하고 signature를 갱신하지 않아 다음 호출이 다시 시도한다.
+            return;
+        }
         signature = now;
     }
 
@@ -304,12 +322,26 @@ public class PushStateStore {
 
     private record FileSignature(FileTime modified, long size, Object fileKey) {}
 
-    /** 디스크에서 읽는다. 파일이 없거나 깨져 있으면 {@code fallback}(메모리의 마지막 정상 상태)을 유지한다. */
+    /**
+     * 디스크에서 읽는다. 파일이 없거나 해석할 수 없게 깨져 있으면 {@code fallback}(메모리의 마지막 정상 상태)을
+     * 유지한다(깨진 파일은 옮긴다). 읽기 자체가 실패하면(권한, I/O 오류) 파일을 그대로 두고
+     * {@link UncheckedIOException}을 던진다. 읽기와 해석을 두 단계로 나눠 어느 단계의 예외인지로 가른다(#538).
+     */
     private State load(State fallback) {
         if (properties.statePath() == null || !Files.exists(properties.statePath())) return fallback;
+        String text;
         try {
-            State loaded = mapper.readValue(Files.readString(properties.statePath(), StandardCharsets.UTF_8),
-                    State.class);
+            text = readText(properties.statePath());
+        } catch (CharacterCodingException e) {
+            // UTF-8이 아닌 바이트: 내용이 손상된 것이다.
+            return recoverDamagedState(e, fallback);
+        } catch (IOException e) {
+            // 읽기 오류는 파일이 손상됐다는 뜻이 아니다. 옮기지 않고 둔다.
+            log.error("Push 상태 파일을 읽지 못했다(파일은 그대로 둔다): path={}", properties.statePath(), e);
+            throw new UncheckedIOException("Push 상태 파일 읽기 실패: " + properties.statePath(), e);
+        }
+        try {
+            State loaded = mapper.readValue(text, State.class);
             if (!valid(loaded)) throw new IOException("Push 상태 구조가 올바르지 않다");
             return loaded;
         } catch (IOException e) {
@@ -318,6 +350,11 @@ public class PushStateStore {
             // Jackson 3부터 파싱 오류는 IOException이 아니다. 깨진 파일은 예전처럼 복구 길로 보낸다.
             return recoverDamagedState(new IOException(e), fallback);
         }
+    }
+
+    /** 시험에서 읽기 실패를 만들려고 패키지 범위로 둔다. */
+    String readText(Path path) throws IOException {
+        return Files.readString(path, StandardCharsets.UTF_8);
     }
 
     private boolean valid(State value) {
