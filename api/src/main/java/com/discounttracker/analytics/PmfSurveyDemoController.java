@@ -20,8 +20,8 @@ public class PmfSurveyDemoController {
     public Map<String, String> seed() {
         String id = "pmf_demo_" + UUID.randomUUID();
         String session = "s_" + UUID.randomUUID();
-        events.append(List.of(event(id, "previous", "offer_link_click", clock.instant().minus(Duration.ofDays(1)).toString()),
-                event(id, session, "page_view", clock.instant().toString())));
+        events.append(List.of(event(id, "previous", "offer_link_click", PmfSurveyService.nowKst(Clock.offset(clock, Duration.ofDays(-1)))),
+                event(id, session, "page_view", PmfSurveyService.nowKst(clock))));
         return Map.of("visitorId", id, "sessionId", session);
     }
     private VisitEvent event(String visitor, String session, String event, String ts) {

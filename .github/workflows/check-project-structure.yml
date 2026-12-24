@@ -29,7 +29,9 @@ jobs:
       # 가드가 조용히 죽으면 --check는 통과하면서 문서만 틀린다. 가드 자체를
       # 먼저 검사한다.
       - run: pip install pytest
-      - run: python3 -m pytest scripts/test_generate_project_structure.py -q
+      # scripts/ 시험 전부. 수집 건수가 test_*.py 시험 합과 맞는지 로그에서 본다(#541).
+      - run: python3 -m pytest scripts -q
+      - run: python3 scripts/experiments.py --selftest
       - run: python3 scripts/generate_project_structure.py --check
       - name: 실패를 슬랙 채널로 (설계 26번, 오너 메일만으로는 팀이 못 본다)
         if: failure()

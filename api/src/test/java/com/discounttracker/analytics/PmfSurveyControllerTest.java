@@ -44,6 +44,19 @@ class PmfSurveyControllerTest {
         mvc.perform(get("/api/survey").param("surveyId", PmfSurveyService.ID).param("visitorId", v).param("sessionId", "new"))
                 .andExpect(jsonPath("$.eligible").value(false)).andExpect(jsonPath("$.state").value("dismissed"));
     }
+    @Test void statusKeysAreFixedAndRoundIsReadAndEchoed() throws Exception {
+        String v = seed();
+        mvc.perform(get("/api/survey").param("surveyId", PmfSurveyService.ID).param("visitorId", v).param("sessionId", "new"))
+                .andExpect(jsonPath("$.length()").value(5)).andExpect(jsonPath("$.state").value("available")).andExpect(jsonPath("$.round").value(1));
+        String withRound = mapper.writeValueAsString(Map.of("visitorId", v, "sessionId", "new", "surveyId", PmfSurveyService.ID, "choice", "very_disappointed", "round", 1));
+        mvc.perform(post("/api/survey").contentType(MediaType.APPLICATION_JSON).content(withRound)).andExpect(status().isOk());
+        mvc.perform(post("/api/survey").contentType(MediaType.APPLICATION_JSON).content(withRound))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.state").value("answered"));
+        mvc.perform(get("/api/survey").param("surveyId", PmfSurveyService.ID).param("visitorId", v).param("sessionId", "new"))
+                .andExpect(jsonPath("$.state").value("answered")).andExpect(jsonPath("$.round").value(1)).andExpect(jsonPath("$.eligible").value(false));
+        long lines = java.nio.file.Files.readAllLines(events.path()).stream().filter(l -> l.contains(v) && l.contains("survey_answer") && l.contains("\"round\":\"1\"")).count();
+        org.junit.jupiter.api.Assertions.assertEquals(1, lines);
+    }
     @Test void localDemoIsNotRegisteredInNormalProfile() throws Exception {
         mvc.perform(post("/api/survey/demo").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isNotFound());
     }

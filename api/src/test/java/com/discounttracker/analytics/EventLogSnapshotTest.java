@@ -68,8 +68,11 @@ class EventLogSnapshotTest {
         PopularityIndex p = new PopularityIndex(new EventLog(log.toString(), new ObjectMapper()), new ObjectMapper(), clock, snap);
         p.warmUp();
         List<Object> out = new ArrayList<>();
-        out.add(p.scores());
-        for (String b : BRANDS) out.add(List.of(p.todayOf(b), p.yesterdayOf(b)));
+        // 누름에 platform·amount가 없어 열쇠가 전부 ANY다. live가 비어도 다 센다.
+        for (String b : BRANDS) {
+            int[] c = p.liveCounts(b, java.util.Set.of());
+            out.add(List.of(c[0], c[1], c[2]));
+        }
         return out;
     }
 

@@ -265,6 +265,7 @@ web/scripts/verify-api-base.mjs
 web/scripts/verify-brand-route.mjs
 web/scripts/verify-dev-deployment.mjs
 web/scripts/verify-dev-output.mjs
+web/scripts/verify-first-paint-chunks.mjs
 web/scripts/verify-posthog-sdk.mjs
 web/scripts/verify-search-filters.mjs
 web/src/App.css
@@ -376,6 +377,7 @@ web/src/popularStrip.test.js
 web/src/posthog.js
 web/src/posthogDelivery.js
 web/src/posthogDelivery.test.js
+web/src/prerenderBestAmount.test.js
 web/src/prerenderBreadcrumb.test.js
 web/src/privacy.js
 web/src/pushNotifications.js
@@ -389,18 +391,25 @@ web/src/report.test.js
 web/src/shareAttribution.js
 web/src/shareAttribution.test.js
 web/src/sheetParts.jsx
+web/src/shells/my-brands-v2/ChartBoundary.jsx
+web/src/shells/my-brands-v2/ChartBoundary.test.js
 web/src/shells/my-brands-v2/DetailSheet.jsx
 web/src/shells/my-brands-v2/MyBrandsV2Shell.jsx
 web/src/shells/my-brands-v2/PriceChart.jsx
 web/src/shells/my-brands-v2/V2Card.jsx
 web/src/shells/my-brands-v2/data.js
 web/src/shells/my-brands-v2/data.test.js
+web/src/shells/my-brands-v2/historyCache.js
+web/src/shells/my-brands-v2/historyCache.test.js
+web/src/shells/my-brands-v2/loadPriceChart.js
+web/src/shells/my-brands-v2/loadPriceChart.test.js
 web/src/shells/my-brands-v2/my-brands-v2.css
 web/src/shells/my-brands-v2/parts.jsx
 web/src/shells/my-brands-v2/platform-logos/baemin.png
 web/src/shells/my-brands-v2/platform-logos/coupangeats.svg
 web/src/shells/my-brands-v2/platform-logos/ddangyo.png
 web/src/shells/my-brands-v2/platform-logos/yogiyo.svg
+web/src/shells/my-brands-v2/priceChartImport.test.js
 web/src/shells/my-brands-v2/share.png
 web/src/shortShareLink.js
 web/src/shortShareLink.test.js
@@ -496,7 +505,7 @@ flowchart TB
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
 | `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 224 |
-| `web/` | 브랜드 비교 UI와 행동 이벤트 | 223 |
+| `web/` | 브랜드 비교 UI와 행동 이벤트 | 232 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
 경계는 [`ADR-002`](decisions/ADR-002-mono-is-the-public-source.md)에
@@ -665,6 +674,7 @@ HTTP 경계:
 | `posthog.js` | PostHog SDK 어댑터 |
 | `posthogDelivery.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `posthogDelivery.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
+| `prerenderBestAmount.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `prerenderBreadcrumb.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `privacy.js` | DNT/GPC 추적 거부 판정 |
 | `pushNotifications.js` | 런타임 모듈, 세부 책임은 코드 확인 |

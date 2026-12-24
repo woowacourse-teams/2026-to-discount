@@ -61,7 +61,7 @@ python scripts/experiments.py --help                      # 나머지 명령
         실제로는 4명이 10회를 눌렀다
 ```
 
-**사람 수로 세라.** `uniqIf(distinct_id, event='offer_link_click')`이지 `countIf`가 아니다.
+**사람 수로 세라.** `uniqIf(distinct_id, event='offer_link_click')`이지 `countIf`가 아니다. 단 서버 인기순(`PopularityIndex`)의 사람 키(`ipHash`)는 날짜가 바뀔 때와 서버를 새로 띄울 때(재시작, 배포, 무중단 배포의 임시 인스턴스, `ClientFingerprint` 솔트를 프로세스마다 새로 뽑는다) 바뀐다. 그래서 7일 창은 날짜별(재시작별) 사람 수의 합에 가깝고, 24시간 창도 자정이나 배포를 걸치면 한 사람이 여럿으로 든다(#539).
 
 ### 3. 없는 이벤트는 안 쌓인 것이지 안 일어난 것이 아니다
 
@@ -97,7 +97,7 @@ python scripts/experiments.py --help                      # 나머지 명령
 | `link_fallback` | (2026-10-14) 쿠팡이츠 앱이 4초 안에 안 열려 공유 링크로 넘김(링크 실패 신호) | `platform` |
 | `app_open_result` | (2026-10-14, telemetry.js) 배달앱 링크로 이동한 뒤 2.5초 안에 화면이 가려졌는지(앱이 떴는지) 한 번. 쿠팡이츠는 안내 뒤 실제 이동부터 잰다 | `platform`, `scheme`, `opened`, `signal`(hidden/pagehide/timeout), `blurred`, `inApp` |
 | `web_vitals` | (2026-10-14, telemetry.js) 페이지가 처음 가려질 때 한 번. 헤드리스(측정 도구)는 안 보낸다 | `lcp`, `inp`, `cls`, `ttfb`(ms, cls는 소수), `inApp` |
-| `client_error` | (2026-10-14, telemetry.js) 잡히지 않은 오류, 거부된 Promise, 하이드레이션 복구, 에러 바운더리. 페이지당 5건, 같은 메시지 한 번 | `kind`(error/rejection/recoverable/boundary), `message`(120자), `where`(컴포넌트 스택 첫 줄), `inApp` |
+| `client_error` | (2026-10-14, telemetry.js) 잡히지 않은 오류, 거부된 Promise, 하이드레이션 복구, 에러 바운더리. 페이지당 5건, 같은 메시지 한 번 | `kind`(error/rejection/recoverable/boundary, 할인 기록 그래프 칸은 chart_load(조각 받기 실패)/chart_render(렌더 오류), #543), `message`(120자), `where`(컴포넌트 스택 첫 줄), `inApp` |
 
 ### 조건을 어떻게 고르나 (`from`: `bar` = 펼친 바, `sheet` = 필터 시트)
 

@@ -49,7 +49,8 @@
 #             그마저 실패하면 플랫폼 색을 쓴다
 #   priority  선택. 낮을수록 먼저. 기본 999
 #   notify    선택. 기본 false. 신규 등록 또는 false에서 true로 바뀔 때 알림 대상
-#   notifyImmediately 선택. 기본 false. 07:00 이상 22:00 미만에만 즉시 발송
+#   notifyImmediately 선택. 기본 false. 서버는 배너 알림을 지금 보내지 않는다(#539).
+#             beggars-ops가 07:00 이상 22:00 미만인지만 검사한다
 #
 #   ── 무엇을 얼마나 ──
 #   amount    필수. **금액이면 구조로 적는다.** 그래야 오퍼 비교에 들어간다:

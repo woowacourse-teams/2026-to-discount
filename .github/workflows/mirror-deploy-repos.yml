@@ -33,6 +33,12 @@ on:
 permissions:
   contents: read
 
+# ref마다 한 줄로 세운다. 늦게 끝난 앞 실행이 최신 미러를 옛 내용으로 덮지 않게 한다(#541).
+# 도는 실행은 취소하지 않는다(반쯤 민 채 끊기지 않게). 대기는 하나만 남고, 남은 대기가 브랜치 최신을 받는다.
+concurrency:
+  group: mirror-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   mirror:
     runs-on: ubuntu-latest
@@ -51,6 +57,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # 이벤트 SHA가 아니라 그 시점 브랜치 머리를 받는다.
+          ref: ${{ github.ref }}
           persist-credentials: false
 
       - name: Set up deploy key
@@ -70,7 +78,11 @@ jobs:
         env:
           GIT_SSH_COMMAND: ssh -i ~/.ssh/mirror -o IdentitiesOnly=yes
           REF: ${{ github.ref_name }}
+          EVENT_SHA: ${{ github.sha }}
         run: |
+          # 실제로 받은 커밋. 이벤트 SHA와 다르면 앞 실행이 이 몫까지 대신 민 경우라 실패가 아니다.
+          SRC=$(git rev-parse HEAD)
+          if [ "$SRC" != "$EVENT_SHA" ]; then echo "이벤트 $EVENT_SHA, 받은 커밋 $SRC"; fi
           # 프리뷰는 웹만. api 미러에는 프리뷰가 없다
           if [ "$REF" != main ] && [ "${{ matrix.dir }}" != web ]; then echo "프리뷰는 web만 민다"; exit 0; fi
           if [ "$REF" = main ]; then
@@ -104,7 +116,7 @@ jobs:
           git add -A
           # 원본 커밋을 적어둔다 — 배포된 것이 모노의 어느 지점인지
           # 저쪽 로그만 보고도 되짚을 수 있어야 한다.
-          git commit -m "mirror: ${{ github.repository }}@${{ github.sha }}" \
+          git commit -m "mirror: ${{ github.repository }}@$SRC" \
                      -m "이 저장소에 직접 커밋하지 않는다. 원본은 ${{ github.repository }}의 ${{ matrix.dir }}/ 이고, 여기 직접 넣은 것은 다음 미러에 덮인다."
           git push origin "HEAD:$REF"
       - name: 실패를 슬랙 채널로 (설계 26번, 오너 메일만으로는 팀이 못 본다)

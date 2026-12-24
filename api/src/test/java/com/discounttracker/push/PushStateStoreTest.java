@@ -91,6 +91,89 @@ class PushStateStoreTest {
         assertThat(temp.resolve("push.json.corrupt-" + clock.instant().toEpochMilli())).exists();
     }
 
+    /** 파일 자리를 디렉터리로 바꿔 읽기 오류(IOException)를 만든다. 원래 파일은 .bak으로 옮겨 둔다. */
+    private Path breakReads() throws Exception {
+        Path state = properties().statePath();
+        Path backup = temp.resolve("push.json.bak");
+        Files.move(state, backup);
+        Files.createDirectory(state);
+        return backup;
+    }
+
+    private void restoreReads(Path backup) throws Exception {
+        Path state = properties().statePath();
+        Files.delete(state);
+        Files.move(backup, state);
+    }
+
+    private static boolean hasCorruptCopy(Path dir) throws Exception {
+        try (var files = Files.list(dir)) {
+            return files.anyMatch(p -> p.getFileName().toString().contains(".corrupt-"));
+        }
+    }
+
+    @Test
+    void readErrorDoesNotQuarantine() throws Exception {
+        PushStateStore store = new PushStateStore(properties(), mapper, clock);
+        store.upsert("https://fcm.googleapis.com/sub", "key", "auth", "v1", true);
+        assertThat(store.activeSubscriptions()).hasSize(1);
+
+        Path backup = breakReads();
+
+        assertThat(store.activeSubscriptions()).hasSize(1);
+        assertThat(hasCorruptCopy(temp)).isFalse();
+        assertThat(properties().statePath()).isDirectory();
+        assertThat(backup).exists();
+    }
+
+    @Test
+    void readErrorFailsMutateWithoutOverwriting() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean failReads = new java.util.concurrent.atomic.AtomicBoolean();
+        PushStateStore store = new PushStateStore(properties(), mapper, clock) {
+            @Override
+            String readText(Path path) throws java.io.IOException {
+                if (failReads.get()) throw new java.io.IOException("읽기 오류(시험)");
+                return super.readText(path);
+            }
+        };
+        store.upsert("https://fcm.googleapis.com/sub", "key", "auth", "v1", true);
+        Path state = properties().statePath();
+        byte[] before = Files.readAllBytes(state);
+        failReads.set(true);
+
+        assertThatThrownBy(() -> store.upsert("https://fcm.googleapis.com/other", "key", "auth", "v2", true))
+                .isInstanceOf(UncheckedIOException.class);
+
+        assertThat(Files.readAllBytes(state)).isEqualTo(before);
+        assertThat(hasCorruptCopy(temp)).isFalse();
+    }
+
+    @Test
+    void startupReadErrorStartsEmptyAndRecovers() throws Exception {
+        new PushStateStore(properties(), mapper, clock)
+                .upsert("https://fcm.googleapis.com/sub", "key", "auth", "v1", true);
+        Path backup = breakReads();
+
+        PushStateStore store = new PushStateStore(properties(), mapper, clock);
+        assertThat(store.activeSubscriptions()).isEmpty();
+        assertThat(hasCorruptCopy(temp)).isFalse();
+
+        restoreReads(backup);
+
+        assertThat(store.activeSubscriptions()).hasSize(1);
+    }
+
+    @Test
+    void invalidUtf8IsQuarantined() throws Exception {
+        Files.write(properties().statePath(), new byte[]{(byte) 0xC3, (byte) 0x28, (byte) 0xFF});
+
+        PushStateStore store = new PushStateStore(properties(), mapper, clock);
+
+        assertThat(store.activeSubscriptions()).isEmpty();
+        assertThat(properties().statePath()).doesNotExist();
+        assertThat(temp.resolve("push.json.corrupt-" + clock.instant().toEpochMilli())).exists();
+    }
+
     @Test
     void keepsUndeliveredActivationPendingAfterMoreThanTwentyFourHours() {
         Clock oldClock = Clock.fixed(clock.instant().minusSeconds(60L * 60 * 48),

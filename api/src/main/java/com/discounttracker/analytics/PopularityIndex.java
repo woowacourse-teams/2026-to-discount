@@ -24,7 +24,10 @@ import java.util.Set;
 
 /**
  * 브랜드별 인기(2026-09-19, 정렬 "인기순"). 원장 이벤트(events.jsonl)에서 할인 링크나 배너를 누른
- * **서로 다른 방문자 수**를 브랜드별로 센다. 한 사람이 여러 번 눌러도 1이다(docs/ANALYTICS.md "사람 수로 세라").
+ * 사람 수를 브랜드별로 센다. 사람 키(ipHash)는 날짜가 바뀔 때와 서버를 새로 띄울 때(재시작, 배포, 무중단 배포의
+ * 임시 인스턴스) 바뀐다(docs/ANALYTICS.md "사람 수로 세라"). 키가 같은 동안은 여러 번 눌러도 1이지만, 24시간 창도
+ * 자정이나 배포를 걸치면 한 사람이 여럿으로 든다. 7일 창은 날짜별(재시작별) 사람 수의 합에 가깝다.
+ * 세는 방법을 바꾸면 순위가 바뀌어 그대로 둔다(#539).
  *
  * <p>2026-10-14: 클릭·펼침 가중합(14일)에서 사람 수로 바꿨다. 가중합은 24시간 상위 5곳 중 둘이 사실상 한 사람의
  * 클릭이었다(피자헛 84%, 가마치통닭 80%). 기간은 둘이다 — 오늘(24시간)과 이번 주(7일). 하루 전 같은 기간과 상위 10곳이
@@ -50,10 +53,6 @@ public class PopularityIndex {
     private final EventLog eventLog;
     private final ObjectMapper mapper;
     private final Clock clock;
-    private volatile Map<String, Integer> scores = Map.of();     // 이번 주(7일) 사람 수
-    private volatile Map<String, Integer> today = Map.of();      // 오늘(24시간) 사람 수
-    private volatile Map<String, Integer> yesterday = Map.of();  // 그 전 24시간(24~48시간 전). 옛 웹이 읽는다(2026-10-14), 새 웹은 previous를 쓴다
-    private volatile Map<String, Integer> previous = Map.of();   // 직전 갱신 때의 오늘(24시간) 사람 수. 순위 등락용(2026-10-20)
     private volatile Instant computedAt = Instant.EPOCH;
 
     private final EventLogSnapshot snapshot;   // null이면 꺼짐(지금까지와 같은 동작)
@@ -72,42 +71,13 @@ public class PopularityIndex {
         this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.path(), "popularity", 4) : null;  // 2: 사람 키를 ipHash로(2026-11-26), 3: 오퍼 열쇠, 4: 글자 금액(2026-11-29)
     }
 
-    /** 브랜드 대표명 → 이번 주(7일) 누른 사람 수. 없으면 0. */
-    public int scoreOf(String brand) {
-        refreshIfStale();
-        return scores.getOrDefault(brand, 0);
-    }
-
-    /** 브랜드 대표명 → 오늘(24시간) 누른 사람 수. 없으면 0. */
-    public int todayOf(String brand) {
-        refreshIfStale();
-        return today.getOrDefault(brand, 0);
-    }
-
-    /** 브랜드 대표명 → 그 전 24시간(24~48시간 전) 누른 사람 수. 없으면 0. */
-    public int yesterdayOf(String brand) {
-        refreshIfStale();
-        return yesterday.getOrDefault(brand, 0);
-    }
-
-    /**
-     * 직전 갱신(REFRESH 주기) 때의 오늘(24시간) 사람 수. 순위 변동은 이것과 지금 순위의 차이로 센다 — 집계는 24시간,
-     * 등락은 갱신 주기다(2026-10-20 사용자). 첫 계산(서버를 막 띄움)에는 직전이 없어 지금 값과 같다.
-     */
-    public int previousOf(String brand) {
-        refreshIfStale();
-        return previous.getOrDefault(brand, 0);
-    }
-
-    public Map<String, Integer> scores() {
-        refreshIfStale();
-        return scores;
-    }
-
     /**
      * 지금 걸린 오퍼(앱|금액, {@link #offerKey})를 누른 사람만 센다. 내려간 오퍼나 금액이 바뀐 오퍼의 누름은 빠진다
      * (2026-11-29 사용자: 교촌치킨 배민 6천원을 보고 누른 것이지 4천원을 보고 누른 게 아니다). 금액 없는 누름(배너)은 센다.
-     * 순서: 이번 주, 오늘, 그 전 24시간, 직전 갱신의 오늘.
+     * 순서: 이번 주, 오늘, 그 전 24시간, 직전 갱신의 오늘. 직전 갱신의 오늘은 순위 등락용이고(2026-10-20 사용자)
+     * 첫 계산에는 지금 값과 같다.
+     * 이번 주 값은 날짜별(재시작별) 사람 수의 합에 가깝다. 사람 키(ipHash)는 날짜와 서버를 띄울 때마다 바뀌어
+     * 한 사람이 여러 키로 들 수 있다. 오늘 값도 자정이나 배포를 걸치면 마찬가지다(#539).
      */
     public int[] liveCounts(String brand, Set<String> live) {
         refreshIfStale();
@@ -164,28 +134,17 @@ public class PopularityIndex {
         clicks.removeIf(c -> c.at().isBefore(weekSince));
         // 10분에 한 번 도는 reload마다 쓴다. 7일 안 누름만이라 작다(주 800건 남짓).
         if (snapshot != null) snapshot.save(offset, state());
-        Map<String, Set<String>> week = new HashMap<>();
-        Map<String, Set<String>> day = new HashMap<>();
-        Map<String, Set<String>> prev = new HashMap<>();
         Map<String, Map<String, Set<String>>> weekO = new HashMap<>(), dayO = new HashMap<>(), prevO = new HashMap<>();
         for (Click c : clicks) {
-            week.computeIfAbsent(c.brand(), k -> new HashSet<>()).add(c.visitor());
             put(weekO, c);
             if (!c.at().isBefore(daySince)) {
-                day.computeIfAbsent(c.brand(), k -> new HashSet<>()).add(c.visitor());
                 put(dayO, c);
             } else if (!c.at().isBefore(prevSince)) {
-                prev.computeIfAbsent(c.brand(), k -> new HashSet<>()).add(c.visitor());
                 put(prevO, c);
             }
         }
-        Map<String, Integer> before = today;
         Map<String, Map<String, Set<String>>> beforeO = byOffer[1];
         boolean first = computedAt.equals(Instant.EPOCH);
-        scores = counts(week);
-        today = counts(day);
-        yesterday = counts(prev);
-        previous = first ? today : before;
         @SuppressWarnings("unchecked")
         Map<String, Map<String, Set<String>>>[] next = new Map[]{weekO, dayO, prevO, first ? dayO : beforeO};
         byOffer = next;
@@ -276,12 +235,6 @@ public class PopularityIndex {
 
     private static void put(Map<String, Map<String, Set<String>>> m, Click c) {
         m.computeIfAbsent(c.brand(), k -> new HashMap<>()).computeIfAbsent(c.offer(), k -> new HashSet<>()).add(c.visitor());
-    }
-
-    private static Map<String, Integer> counts(Map<String, Set<String>> people) {
-        Map<String, Integer> out = new HashMap<>();
-        people.forEach((brand, who) -> out.put(brand, who.size()));
-        return Map.copyOf(out);
     }
 
     private static Instant parse(String ts) {
