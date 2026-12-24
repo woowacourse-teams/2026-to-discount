@@ -36,12 +36,26 @@ export const FOLLOW_UP = [
   ] },
 ]
 const KEY = `dk_survey_${SURVEY_ID}`
-export function terminalState(storage = globalThis.localStorage) {
-  try { const value = storage.getItem(KEY); return ['answered', 'dismissed'].includes(value) ? value : null } catch { return null }
+// 56일(서버 REASK_AFTER와 같은 값). 이 안에서는 서버에 묻지 않아 방문마다 조회가 늘지 않게 한다.
+export const REASK_MS = 56 * 24 * 60 * 60 * 1000
+export function terminalState(storage = globalThis.localStorage, now = Date.now()) {
+  try {
+    const value = storage.getItem(KEY)
+    if (value === 'dismissed') return value
+    const m = /^answered:(\d+):(.+)$/.exec(value ?? '')
+    const at = m ? Date.parse(m[2]) : NaN
+    // 옛 값 answered와 깨진 값은 서버에 묻는다.
+    return Number.isFinite(at) && now - at < REASK_MS ? 'answered' : null
+  } catch { return null }
 }
 export function rememberTerminal(value, storage) {
   try { (storage ?? globalThis.localStorage).setItem(KEY, value) } catch { /* 서버 기록으로도 중복 참여를 막는다. */ }
 }
+export function rememberAnswered(round, storage, now = Date.now()) {
+  rememberTerminal(`answered:${round}:${new Date(now).toISOString()}`, storage)
+}
+// 첫 문항 답에 따라 이유 문항 하나를 고른다(설계 6-3).
+export const followUpFor = choice => FOLLOW_UP.find(q => q.id === (['very_disappointed', 'somewhat_disappointed'].includes(choice) ? 'benefit' : 'missing'))
 export function validDraft(draft) {
   return PMF_OPTIONS.some(([key]) => key === draft.choice) && FOLLOW_UP.every(q => {
     const value = draft[q.id]
@@ -57,7 +71,9 @@ export function submission(draft, context) {
     const text = (draft[`${q.id}_text`] || '').trim()
     if (draft[q.id] === 'other' && text) answers[`${q.id}_text`] = text
   }
-  return { visitorId: context.visitorId, sessionId: context.sessionId, surveyId: SURVEY_ID, choice: draft.choice, answers }
+  const body = { visitorId: context.visitorId, sessionId: context.sessionId, surveyId: SURVEY_ID, choice: draft.choice, answers }
+  if (Number.isInteger(context.round) && context.round > 0) body.round = context.round
+  return body
 }
 
 export function canPreviewSurvey(env) {

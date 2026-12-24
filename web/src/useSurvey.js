@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { track } from './analytics.js'
 import { API_BASE } from './api.js'
 import { getAnalyticsContext } from './analytics-context.js'
-import { SURVEY_ID, terminalState, rememberTerminal, submission, canPreviewSurvey, surveyArm, inlineSurveyBeforeCard, retryMs, isEligible, awaitingPageView } from './pmfSurvey.js'
+import { SURVEY_ID, terminalState, rememberTerminal, rememberAnswered, submission, canPreviewSurvey, surveyArm, inlineSurveyBeforeCard, retryMs, isEligible, awaitingPageView } from './pmfSurvey.js'
 
 async function json(url, options) {
   const res = await fetch(`${API_BASE}/api/survey${url}`, options)
@@ -16,7 +16,7 @@ const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/
 
 export function useSurvey() {
   // 렌더와 무관한 진행 상태. 낱개 ref 열 개를 한 덩어리로 든다.
-  const s = useRef({ arm: null, beforeCard: null, assignedArm: null, context: null, inFlight: false, preview: false, finished: false, closeSource: 'inline', viewed: false, source: 'inline' }).current
+  const s = useRef({ arm: null, beforeCard: null, assignedArm: null, context: null, inFlight: false, preview: false, finished: false, closeSource: 'inline', viewed: false, source: 'inline', round: undefined }).current
   const [isVisible, setVisible] = useState(false)
   const [confirmClose, setConfirm] = useState(false)
   const [draft, setDraft] = useState({ choice: '' })
@@ -26,14 +26,15 @@ export function useSurvey() {
   const [modalStart, setModalStart] = useState(null)
   const [canFollowUp, setCanFollowUp] = useState(false)
   const [followUpComplete, setFollowUpComplete] = useState(false)
+  const body = d => submission(d, { ...s.context, round: s.round })
   const interact = useCallback((action, props = {}) => {
-    track('survey_interaction', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: s.arm, surveyBeforeCard: s.beforeCard, source: s.source, action, ...props })
+    track('survey_interaction', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: s.arm, surveyBeforeCard: s.beforeCard, source: s.source, round: s.round, action, ...props })
   }, [])
 
   const markViewed = useCallback(displayedAfterCard => {
     if (s.viewed) return
     s.viewed = true
-    track('survey_impression', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: s.arm, surveyBeforeCard: s.beforeCard, source: 'inline', displayedAfterCard })
+    track('survey_impression', { surveyId: SURVEY_ID, preview: s.preview, surveyArm: s.arm, surveyBeforeCard: s.beforeCard, source: 'inline', round: s.round, displayedAfterCard })
     interact('question_viewed', { question: 'choice', step: 1, displayedAfterCard })
   }, [interact])
 
@@ -72,9 +73,9 @@ export function useSurvey() {
     s.inFlight = true
     setBusy(true); setError('')
     try {
-      await json(dismiss ? '/dismiss' : '', post(submission(submittedDraft, s.context)))
+      await json(dismiss ? '/dismiss' : '', post(body(submittedDraft)))
       s.finished = true
-      if (!demo && !dismiss) rememberTerminal('answered')
+      if (!demo && !dismiss) rememberAnswered(s.round ?? 1)
       if (dismiss) track('survey_dismiss', { surveyId: SURVEY_ID, preview: false, source: s.closeSource })
       else interact('submit_succeeded', { question: 'choice', step: 1 })
       setVisible(false); setConfirm(false); setModalStart(null)
@@ -88,26 +89,15 @@ export function useSurvey() {
       } else setError('응답을 저장하지 못했습니다. 다시 시도해 주세요.')
     } finally { s.inFlight = false; setBusy(false) }
   }
-  function openFollowUp() {
-    s.source = 'followup'
-    interact('followup_opened')
-    setError('')
-    setModalStart(1)
+  // 첫 문항 답 바로 뒤 이유 문항 하나(인라인). 건너뛰기는 서버 요청 없이 이벤트만 쏜다.
+  function skipFollowUp() {
+    if (s.inFlight) return
+    interact('followup_skipped')
+    setCanFollowUp(false)
   }
 
-  function closeFollowUp() {
+  async function submitFollowUp(answers) {
     if (s.inFlight) return
-    setModalStart(null)
-    setError('')
-    s.source = 'inline'
-  }
-
-  async function submitFollowUp(answers = draft) {
-    if (s.inFlight) return
-    if (!answers.benefit && !answers.missing) {
-      closeFollowUp()
-      return
-    }
     interact('followup_submit_clicked')
     s.inFlight = true
     setBusy(true)
@@ -115,13 +105,12 @@ export function useSurvey() {
     try {
       if (!s.preview) {
         try {
-          await json('/follow-up', post(submission(answers, s.context)))
+          await json('/follow-up', post(body({ ...draft, ...answers })))
         } catch (e) {
           if (e.state !== 'followup_saved') throw e
         }
       }
       interact('followup_submit_succeeded')
-      setModalStart(null)
       setFollowUpComplete(true)
     } catch (e) {
       interact('followup_submit_failed', { reason: e.state || 'request_failed' })
@@ -152,7 +141,7 @@ export function useSurvey() {
     setVisible(true)
   }
   return { previewSurvey, arm: s.arm, beforeCard: s.beforeCard, isPreview: s.preview, markViewed, interact, isVisible, confirmClose, draft, setDraft, busy, error,
-    complete, canFollowUp, followUpComplete, openFollowUp, closeFollowUp, hideComplete,
+    complete, canFollowUp, followUpComplete, skipFollowUp, submitFollowUp, hideComplete,
     modalStart, isCardOpen: modalStart !== null,
     openCard: () => {
       if (s.inFlight) return
@@ -160,7 +149,7 @@ export function useSurvey() {
       setError('')
       setModalStart(0)
     },
-    submit: modalStart === 1 ? submitFollowUp : answers => finish(false, answers),
+    submit: answers => finish(false, answers),
     requestClose, cancelClose, dismiss: () => finish(true),
     submitChoice: choice => {
       if (s.inFlight) return
@@ -198,6 +187,7 @@ function useSurveyCheck(s, interact, setVisible) {
         const status = await json(`?surveyId=${SURVEY_ID}&visitorId=${encodeURIComponent(visitorId)}&sessionId=${encodeURIComponent(sessionId)}`)
         if (!alive || s.preview || s.finished || s.inFlight) return
         const eligible = isEligible(status)
+        if (eligible) s.round = status.round
         if (eligible) {
           const firstAssignment = s.assignedArm === null
           s.assignedArm ??= surveyArm(visitorId)

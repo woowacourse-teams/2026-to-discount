@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SURVEY_ID, terminalState, rememberTerminal, validDraft, submission, canPreviewSurvey, canAdvanceQuestion, FOLLOW_UP } from './pmfSurvey.js'
+import { SURVEY_ID, terminalState, rememberTerminal, rememberAnswered, REASK_MS, followUpFor, awaitingPageView, validDraft, submission, canPreviewSurvey, canAdvanceQuestion, FOLLOW_UP } from './pmfSurvey.js'
 
 test('이전 설문 닫기와 쿠폰 기록은 PMF 응답을 막지 않는다', () => {
   const map = new Map([['dk_survey_dismissed', '1,2'], ['dk_survey_answered', '1'], ['dk_survey_code', 'old-link']])
@@ -62,4 +62,33 @@ test('설문 자격 조회: 같은 설문이고 켜져 있고 자격이 있을 �
   assert.equal(awaitingPageView({ enabled: true, state: 'available', eligible: false }), true)
   assert.equal(awaitingPageView({ enabled: true, state: 'answered', eligible: false }), false)
   assert.equal(awaitingPageView({ enabled: true, state: 'available', eligible: true }), false)
+})
+
+test('브라우저 기억: dismissed만 영구 종료, 옛 answered와 깨진 값은 서버에 묻는다', () => {
+  const store = v => ({ getItem: () => v })
+  assert.equal(terminalState(store('dismissed')), 'dismissed')
+  assert.equal(terminalState(store('answered')), null)
+  assert.equal(terminalState(store('answered:x:y')), null)
+})
+test('브라우저 기억: answered:<회차>:<시각>은 56일 안에서만 서버 조회를 건너뛴다', () => {
+  const at = Date.parse('2026-12-24T00:00:00.000Z')
+  const map = new Map()
+  rememberAnswered(1, { setItem: (k, v) => map.set(k, v) }, at)
+  const storage = { getItem: k => map.get(k) }
+  assert.match([...map.values()][0], /^answered:1:2026-12-24T00:00:00\.000Z$/)
+  assert.equal(terminalState(storage, at + REASK_MS - 1), 'answered')
+  assert.equal(terminalState(storage, at + REASK_MS), null)
+})
+test('제출 본문에 서버가 준 회차가 실린다, 없으면 싣지 않는다', () => {
+  assert.equal(submission({ choice: 'very_disappointed' }, { visitorId: 'v', sessionId: 's', round: 2 }).round, 2)
+  assert.equal('round' in submission({ choice: 'very_disappointed' }, { visitorId: 'v', sessionId: 's' }), false)
+})
+test('쉬는 중과 답한 상태는 재시도 대상이 아니다', () => {
+  for (const state of ['resting', 'answered', 'dismissed']) assert.equal(awaitingPageView({ enabled: true, state, eligible: false }), false)
+})
+test('이유 문항은 첫 답에 따라 하나만 고른다', () => {
+  assert.equal(followUpFor('very_disappointed').id, 'benefit')
+  assert.equal(followUpFor('somewhat_disappointed').id, 'benefit')
+  assert.equal(followUpFor('not_disappointed').id, 'missing')
+  assert.equal(followUpFor('no_longer_using').id, 'missing')
 })

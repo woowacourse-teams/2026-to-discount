@@ -63,14 +63,12 @@ test('응답 완료 문구는 문항 노출로 기록하지 않는다', () => {
   assert.deepEqual(observeSurvey(true), { events: [], observers: [] })
 })
 
-test('기존 팝업은 하단 안내에서 1번, 인라인 응답 뒤에는 2번부터 계측한다', () => {
-  for (const [modalStart, question, step] of [[0, 'choice', 1], [1, 'benefit', 2]]) {
-    effects.length = 0
-    const events = []
-    SurveyModal({ survey: { draft: {}, modalStart, isCardOpen: true, interact: (...args) => events.push(args) } })
-    for (const { effect } of effects) effect()
-    assert.deepEqual(events, [['question_viewed', { question, step }]])
-  }
+test('기존 팝업은 하단 안내에서 1번 문항부터 계측한다', () => {
+  effects.length = 0
+  const events = []
+  SurveyModal({ survey: { draft: {}, modalStart: 0, isCardOpen: true, interact: (...args) => events.push(args) } })
+  for (const { effect } of effects) effect()
+  assert.deepEqual(events, [['question_viewed', { question: 'choice', step: 1 }]])
 })
 
 test('닫기 확인창만 열 때 기존 팝업 문항을 노출로 세지 않는다', () => {
