@@ -145,7 +145,7 @@ export function InlineSurveyCard({ survey, displayedAfterCard }) {
         <div className="pmf-heading" ref={heading}>
           <h2 id="pmf-inline-title">{PMF_QUESTION}</h2>
         </div>
-        <div role="group" aria-labelledby="pmf-inline-title" className="pmf-options pmf-options--pair">
+        <div role="group" aria-labelledby="pmf-inline-title" className="pmf-options">
           {PMF_OPTIONS.map(([value, label]) => <button key={value} type="button" disabled={busy}
             className={draft.choice === value ? 'pmf-option is-selected' : 'pmf-option'} onClick={() => pick(value)}>
             {label}
