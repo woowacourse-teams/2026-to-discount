@@ -107,7 +107,7 @@ jobs:
           SLOT: ${{ vars.CLAUDE_TOKEN_SLOT }}
         run: |
           # 사용률 기준 전환(2026-11-03): 우선 토큰(SLOT, 비면 1)의 5시간/주간 사용률을 한 번 물어 90% 미만이면 쓴다.
-          # 90% 이상이거나 한도 오류면 다른 토큰도 물어 사용률이 낮은 쪽을 쓴다. 사용률은 stream-json의 rate_limit_info.utilization.
+          # 90% 이상이거나 한도 오류면 다른 토큰도 물어 90% 미만일 때만 넘어간다. 둘 다 90% 이상이면 우선 토큰을 유지한다(사용자 2026-12-24). 사용률은 stream-json의 rate_limit_info.utilization.
           # SLOT=1only/2only면 시험 없이 그 토큰만 쓴다.
           # 이 PC 실행기에 둔 토큰(실행기 .env의 RUNNER_CLAUDE_TOKEN_FILE)이 있으면 그것을 먼저 쓴다(사용자 2026-11-22). 값은 가리고 출력하지 않는다.
           if [ -n "$RUNNER_CLAUDE_TOKEN_FILE" ] && [ -s "$RUNNER_CLAUDE_TOKEN_FILE" ]; then t=$(tr -d '[:space:]' < "$RUNNER_CLAUDE_TOKEN_FILE"); echo "::add-mask::$t"; echo "LOCAL_CLAUDE_TOKEN=$t" >> "$GITHUB_ENV"; echo "which=local" >> "$GITHUB_OUTPUT"; echo "실행기 토큰"; exit 0; fi
@@ -122,7 +122,7 @@ jobs:
           u=$(util $pref); echo "토큰 $pref 사용률 ${u}%"
           if [ -z "$T2" ] || [ "$u" -lt 90 ]; then echo "which=$pref" >> "$GITHUB_OUTPUT"; exit 0; fi
           alt=$((3 - pref)); ua=$(util $alt); echo "토큰 $alt 사용률 ${ua}%"
-          if [ "$ua" -lt "$u" ]; then echo "which=$alt" >> "$GITHUB_OUTPUT"; echo "90% 넘어 토큰 $alt로 전환"; else echo "which=$pref" >> "$GITHUB_OUTPUT"; echo "둘 다 높음, 토큰 $pref 유지"; fi
+          if [ "$ua" -lt 90 ]; then echo "which=$alt" >> "$GITHUB_OUTPUT"; echo "90% 넘어 토큰 $alt로 전환"; else echo "which=$pref" >> "$GITHUB_OUTPUT"; echo "둘 다 높음, 토큰 $pref 유지"; fi
       - if: steps.issue.outputs.num != ''
         id: claude
         uses: anthropics/claude-code-action@a5a423f75c251dcbff8a74e99f83b2cb03c72bfa # v1
