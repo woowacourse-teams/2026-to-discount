@@ -130,7 +130,9 @@ export function InlineSurveyCard({ survey, displayedAfterCard }) {
     survey.submitChoice(choice)
   }
 
-  return <section className="pmf-inline" aria-labelledby={complete ? undefined : 'pmf-inline-title'}>
+  const done = complete && (!survey.canFollowUp || survey.followUpComplete)
+  return <section className={done ? 'pmf-inline pmf-inline--done' : 'pmf-inline'} aria-labelledby={complete ? undefined : 'pmf-inline-title'}>
+    {!done && <p className="pmf-inline__head">의견을 들려주세요</p>}
     <button className="pmf-x" type="button" aria-label="설문 닫기" disabled={busy}
       onClick={complete ? () => { if (survey.canFollowUp && !survey.followUpComplete) survey.skipFollowUp(); survey.hideComplete() } : () => survey.requestClose()}>×</button>
       {complete ? <div key={survey.followUpComplete ? 'follow-up-complete' : 'complete'} className="pmf-inline__result">

@@ -44,12 +44,16 @@ html:has(body.has-pmf-modal) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .pmf-modal { transition: none; } .pmf-heading, .pmf-option, .pmf-other { animation: none; } .pmf-option, .pmf-submit, .pmf-close { transition: none; } }
 
 /* 목록 사이 설문 카드. 높이를 재거나 정하지 않는다. 내용만큼 늘어나야 잘리지 않는다(2026-12-24, 아래 38px이 잘렸다). */
-.pmf-inline { position: relative; grid-column: 1 / -1; align-self: start; padding: 20px; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 8px rgba(0, 0, 0, .03); }
+.pmf-inline { position: relative; grid-column: 1 / -1; align-self: start; overflow: clip; padding: 0 20px 20px; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 8px rgba(0, 0, 0, .03); }
 .pmf-inline__question, .pmf-inline__result { animation: pmf-inline-reveal .22s ease-out both; }
 @keyframes pmf-inline-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .pmf-inline__question, .pmf-inline__result { animation: none; } }
-.pmf-inline .pmf-x { top: 12px; right: 12px; background: none; }
-.pmf-inline .pmf-heading { margin: 0 32px 16px 0; }
+/* 머리 띠. 할인 카드 사이에서 설문임을 알아보게 한다(2026-12-24 사용자). */
+.pmf-inline__head { margin: 0 -20px 18px; padding: 0 56px 0 20px; background: var(--sale); color: #fff; font-size: .9375rem; font-weight: 700; line-height: 44px; }
+.pmf-inline--done { padding-top: 20px; }
+.pmf-inline .pmf-x { top: 5px; right: 10px; background: none; color: #fff; }
+.pmf-inline--done .pmf-x { top: 13px; color: var(--text-muted); }
+.pmf-inline .pmf-heading { margin: 0 0 16px; }
 .pmf-inline .pmf-heading h2 { min-height: 0; font-size: 1.1rem; }
 /* 보기는 글자 폭만큼의 알약. 첫 문항만 두 칸으로 맞춘다. */
 .pmf-inline .pmf-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
