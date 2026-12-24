@@ -141,6 +141,8 @@ React 18 + Vite 5, 정적 `dist/`. 라우터는 안 쓴다. **홈(`/`)만 Vercel
 | 저장소 구조 | 사람은 모노레포에만 커밋 → `mirror-deploy-repos.yml`이 `rsync -a --delete`로 개별 배포 저장소에 미러 |
 | web 배포 | Vercel 자동 |
 | api 배포 | 미러 저장소 `nn98/delivery-discount-api`의 self-hosted 러너가 `main` push마다 빌드, 재시작, 헬스체크. 이 저장소에는 배포 워크플로가 없다(ADR-002) |
+| 무중단 배포 | 임시 인스턴스를 먼저 띄우고 본 인스턴스를 교체한다. 실패하면 이전 jar로 되돌린다. [api/deploy/prod/README.md](../api/deploy/prod/README.md) |
+| 부하 시험 | 개발 조회 API에 k6로 단계별 부하를 걸고 서버 자원을 감시한다. 운영 URL은 막는다. [api/load-tests/README.md](../api/load-tests/README.md) |
 | 검증 | `check-web.yml`, `check-project-structure.yml`. GitHub 호스팅 러너에서만(배포 권한 있는 러너엔 PR 트리거 안 붙임) |
 | 주간 모니터링 | tracker 저장소 `weekly.yml` 월요일 09:00 KST. 어느 플랫폼을 다시 훑어야 하는지 |
 | 백업 | 별도 인프라 없이 **git 커밋 자체가 백업**(DB가 없다) |
@@ -195,9 +197,7 @@ visitorId를 콤마로 넣으면 그 id만 접속일과 전환수 조건을 건�
 |---|---|
 | 인증, 인가 | 로그인 자체가 없는 서비스 |
 | API 스펙 문서(Swagger) | 소비자는 우리 프론트 하나 |
-| 무중단 배포 | 단일 인스턴스. 인프라를 새로 들여야 값어치가 생긴다 |
 | 캐시 | 하루 1회 갱신 소량 데이터라 이미 빠르다 |
-| 부하 테스트 | 하루 방문 수백 명대, 부하가 안 생긴다 |
 | 쿼리 튜닝 | 137건. 메모리에 올려 순회해도 즉시 |
 | 서버 APM(Sentry 등) | 로그 확인 비용보다 값어치가 낮다 |
 
