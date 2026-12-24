@@ -391,6 +391,8 @@ web/src/report.test.js
 web/src/shareAttribution.js
 web/src/shareAttribution.test.js
 web/src/sheetParts.jsx
+web/src/shells/my-brands-v2/ChartBoundary.jsx
+web/src/shells/my-brands-v2/ChartBoundary.test.js
 web/src/shells/my-brands-v2/DetailSheet.jsx
 web/src/shells/my-brands-v2/MyBrandsV2Shell.jsx
 web/src/shells/my-brands-v2/PriceChart.jsx

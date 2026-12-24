@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { BrandLogo } from '../../logos.jsx'
 import { useDragClose } from '../../sheetParts.jsx'
 import { track } from '../../analytics.js'
@@ -7,33 +7,11 @@ import { sharedOfferKey } from '../../offerSharing.js'
 import { detailOf } from './data.js'
 import { prefetchHistory } from './historyCache.js'
 import { loadPriceChart } from './loadPriceChart.js'
+import ChartBoundary from './ChartBoundary.jsx'
 import OfferShareButton from '../../OfferShareButton.jsx'
 import { Amount, Chip, GoButton, MinOrder, PlatformLogo, offerLinkProps } from './parts.jsx'
 
 const FADE = 140  // 닫힘: 그 자리에서 투명해진다. 열림(180ms 페이드와 살짝 커짐)은 my-brands-v2.css의 v2-sheet-in.
-
-// 그래프 조각(recharts)을 받다 실패하면 그 칸에만 다시 시도 버튼을 보인다. 시트 나머지는 그대로다.
-// 최상위 ErrorBoundary는 새로고침으로 풀어서 못 쓴다. 다시 시도는 attempt를 올려 새 lazy와 새 경계를 만든다(key).
-// 문구는 후보다(#543 열린 질문): 사용자가 정한다.
-class ChartBoundary extends Component {
-  state = { failed: false }
-
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-
-  render() {
-    if (!this.state.failed) return this.props.children
-    return (
-      <figure className="v2-hist">
-        <div className="load-error" role="alert">
-          <p className="load-error__title">그래프를 불러오지 못했어요</p>
-          <button type="button" className="load-error__retry" onClick={this.props.onRetry}>다시 시도</button>
-        </div>
-      </figure>
-    )
-  }
-}
 
 // 대기 자리: 그래프 칸과 같은 높이(.v2-hist__chart)를 잡아 시트 높이가 뛰지 않게 한다.
 const chartWaiting = <figure className="v2-hist" aria-hidden="true"><div className="v2-hist__chart" /></figure>
