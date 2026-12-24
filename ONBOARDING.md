@@ -54,20 +54,13 @@ http://localhost:5173
 
 ### 3. tracker
 
-```bash
-cd tracker
-pip install pyyaml pytest
-python -m pytest -q
-```
-
-앱 화면을 읽어 새 데이터를 만드는 코드는 이 저장소에 없다. 원장에 관측을 추가할 때는 `ingest.py`를 쓴다. **`export_data.py`는 돌리지 않는다.** 돌리면 종료된 할인이 되살아난다.
+tracker는 별도 저장소다(ADR-002). 이 저장소의 `tracker/`에는 README만 있어 여기서 tracker 시험을 돌리지 않는다. 앱 화면을 읽어 새 데이터를 만드는 코드와 그 시험은 그 저장소에 있다. 원장에 관측을 추가할 때는 `ingest.py`를 쓴다. **`export_data.py`는 돌리지 않는다.** 돌리면 종료된 할인이 되살아난다.
 
 ## 테스트
 
 ```bash
-cd tracker && python -m pytest -q   # 67 passed
-cd api     && ./gradlew test        # 75 passed
-cd web     && npm run build         # ✓ built
+cd api     && ./gradlew test
+cd web     && npm run build
 ```
 
 ## 더 볼 것

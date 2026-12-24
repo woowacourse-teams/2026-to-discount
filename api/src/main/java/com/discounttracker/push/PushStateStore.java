@@ -131,6 +131,10 @@ public class PushStateStore {
         });
     }
 
+    /**
+     * 배너 상태(banners 칸)를 적기만 한다. 지금 이 상태로 사용자에게 보내지 않는다
+     * ({@link BannerNotificationService}). 지우지 않는 이유: 사용자 결정 2026-12-24(#539).
+     */
     public synchronized List<BannerNotificationState> observe(Map<String, Boolean> notifyByBanner,
                                                                Map<String, Boolean> immediateByBanner) {
         return mutate(s -> {

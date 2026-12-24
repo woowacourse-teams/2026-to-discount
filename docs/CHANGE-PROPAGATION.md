@@ -140,7 +140,7 @@
 | --- | --- |
 | 칸을 붙이는 쪽 | tracker `banner_routine.carry_over_open_banners` (`notify`만 잇는다) |
 | 창을 재는 쪽 | beggars-ops `ops_apply.check_notification_fields` (07:00~22:00) |
-| 보내는 쪽 | `api/.../push/BannerNotificationService.java` |
+| 보내는 쪽 | `api/.../push/NewOfferNotificationService.java`(새 오퍼 하루 한 건). 배너 쪽 `BannerNotificationService`는 상태만 적고 보내지 않는다(#539) |
 | 상태 | 서버 `data/push-state.json` |
 
 - **묶인 이유**: `notify`와 `notifyImmediately`가 한 칸처럼 보이지만 성격이 다르다.
