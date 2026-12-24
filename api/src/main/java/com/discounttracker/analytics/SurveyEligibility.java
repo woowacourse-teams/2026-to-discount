@@ -61,11 +61,11 @@ public class SurveyEligibility {
     public SurveyEligibility(EventLog eventLog,
                              @Value("${analytics.snapshot.enabled:true}") boolean snapshotEnabled) {
         this.eventLog = eventLog;
-        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.path(), "survey", 1) : null;
+        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.path(), "survey", 2) : null;
     }
 
     /**
-     * @param days        서로 다른 접속 날짜 수(Asia/Seoul 기준 ts 앞 10글자)
+     * @param days        서로 다른 접속 날짜 수(ts를 Asia/Seoul 날짜로 바꾼 값)
      * @param conversions offer_link_click + banner_click 건수
      * @param answered    이미 설문에 답했나 — 1인 1회를 여기서 가른다
      * @param dev         한 번이라도 개발 트래픽(?dev=1)을 보낸 브라우저인가
@@ -284,7 +284,13 @@ public class SurveyEligibility {
         }
 
         String ts = text(node, "ts");
-        if (ts != null && ts.length() >= 10) t.days.add(ts.substring(0, 10));
+        if (ts != null) {
+            try {
+                t.days.add(java.time.OffsetDateTime.parse(ts).atZoneSameInstant(java.time.ZoneId.of("Asia/Seoul")).toLocalDate().toString());
+            } catch (java.time.format.DateTimeParseException ignored) {
+                // 그 줄의 날짜만 건너뛴다. 이벤트 수(전환, 답함)는 그대로 센다.
+            }
+        }
         if (CONVERSIONS.contains(event)) t.conversions++;
     }
 

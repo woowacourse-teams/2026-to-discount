@@ -39,6 +39,8 @@ public class OfferRepository {
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
     private volatile List<OfferRecord> cache = List.of();
+    /** 파일을 한 번이라도 성공해서 읽었는가. 목록이 비었는지가 아니라 읽었는지를 본다(`[]`도 정상 읽기). */
+    private volatile boolean loaded = false;
 
     public OfferRepository(@Value("${discount.export-path}") Resource source) {
         this.source = source;
@@ -46,7 +48,12 @@ public class OfferRepository {
 
     public void reload() {
         if (!source.exists()) {
-            // 조용히 비우면 화면이 텅 빈 채로 아무 신호가 없다 — 경로를
+            if (loaded) {
+                // 이미 읽은 목록이 있는데 파일이 사라졌다. 비우면 화면이 조용히 텅 빈다. 직전 목록을 지키고 실패로 알린다(#538).
+                log.error("export.json이 없다 — 직전 목록 {}건을 유지한다. source={}", cache.size(), source);
+                throw new IllegalStateException("export.json이 없다");
+            }
+            // 시작 때는 빈 목록으로 뜬다. 조용히 비우면 경로를
             // 잘못 잡았을 때 이걸 못 알아채고 데이터 문제로 오해한다.
             log.warn("export.json이 없다 — 빈 목록으로 시작한다. source={}", source);
             cache = List.of();
@@ -54,6 +61,7 @@ public class OfferRepository {
         }
         try (InputStream in = source.getInputStream()) {
             cache = List.of(mapper.readValue(in, OfferRecord[].class));
+            loaded = true;
             log.info("export.json 로드 완료 — {}건, source={}", cache.size(), source);
         } catch (IOException | JacksonException e) {
             // 여기서 로그를 남기지 않으면 무엇이 왜 깨졌는지가 사라진다.

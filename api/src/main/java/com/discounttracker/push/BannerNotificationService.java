@@ -10,6 +10,10 @@ import java.util.Map;
 /**
  * 배너 reload 때 알림 켜짐 상태만 푸시 상태 파일에 적는다. 사용자 알림은 신규 오퍼 하루 1건
  * ({@link NewOfferNotificationService})으로 바뀌어 배너 reload는 보내지 않는다.
+ *
+ * <p>지금 사용자에게 보내지 않는다. 배너 reload 때 {@code notify}, {@code notifyImmediately} 상태만 적는다.
+ * 그래서 {@link ReloadResult}의 {@code immediateAllowed}는 늘 false, {@code immediateSent}는 늘 0이다.
+ * 지우지 않는 이유: 사용자 결정 2026-12-24(#539).
  */
 @Service
 public class BannerNotificationService {
