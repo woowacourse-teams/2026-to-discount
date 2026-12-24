@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { FOLLOW_UP, PMF_OPTIONS, PMF_QUESTION, validDraft, canAdvanceQuestion } from './pmfSurvey.js'
+import { FOLLOW_UP, PMF_OPTIONS, PMF_QUESTION, validDraft, canAdvanceQuestion, followUpFor } from './pmfSurvey.js'
 
 let openDialogs = 0
 let originalScroll
@@ -95,10 +95,11 @@ function Dialog({ children, label, onClose, busy = false, className = '', inacti
 
 export default function SurveyCard({ survey }) {
   const { draft, setDraft, busy, confirmClose } = survey
-  const [step, setStep] = useState(survey.modalStart ?? 0)
+  const [step, setStep] = useState(0)
   const formRef = useRef(null)
   const previousPositions = useRef({})
-  const questions = [{ id: 'choice', title: PMF_QUESTION, options: PMF_OPTIONS }, ...FOLLOW_UP]
+  // 이유 문항은 첫 답에 따라 하나만 이어진다(설계 6-3). 고르기 전에는 자리만 잡는다.
+  const questions = [{ id: 'choice', title: PMF_QUESTION, options: PMF_OPTIONS }, followUpFor(draft.choice)]
   const question = questions[step]
   const selected = draft[question.id]
   const progress = step + (selected ? 1 : 0)
@@ -125,7 +126,8 @@ export default function SurveyCard({ survey }) {
     if (!survey.isCardOpen) return
     survey.interact('question_viewed', { question: question.id, step: step + 1 })
   }, [question.id, step, survey.isCardOpen, survey.interact])
-  function pick(value) { survey.interact('option_selected', { question: question.id, step: step + 1, value }); setDraft(d => ({ ...d, [question.id]: value })) }
+  // 첫 답이 바뀌면 이유 문항도 바뀌므로 앞서 고른 이유는 비운다.
+  function pick(value) { survey.interact('option_selected', { question: question.id, step: step + 1, value }); setDraft(d => question.id === 'choice' ? { choice: value } : { ...d, [question.id]: value }) }
   function advance() {
     if (!canContinue || busy) return
     survey.interact(step < questions.length - 1 ? 'next_clicked' : 'submit_step_clicked', { question: question.id, step: step + 1 })
@@ -133,9 +135,9 @@ export default function SurveyCard({ survey }) {
     else if (validDraft(draft)) survey.submit()
   }
   return <>
-    {survey.isCardOpen && <Dialog label="pmf-title" onClose={survey.modalStart === 1 ? survey.closeFollowUp : () => survey.requestClose('card')} busy={busy} inactive={confirmClose}>
-      <button className="pmf-x" type="button" aria-label="설문 닫기" disabled={busy} onClick={survey.modalStart === 1 ? survey.closeFollowUp : () => survey.requestClose('card')}>×</button>
-      <form ref={formRef} data-max-options={Math.max(...questions.map(q => q.options.length))} className={`pmf-form${selected === 'other' ? ' pmf-form--other' : ''}`} onSubmit={e => { e.preventDefault(); advance() }}>
+    {survey.isCardOpen && <Dialog label="pmf-title" onClose={() => survey.requestClose('card')} busy={busy} inactive={confirmClose}>
+      <button className="pmf-x" type="button" aria-label="설문 닫기" disabled={busy} onClick={() => survey.requestClose('card')}>×</button>
+      <form ref={formRef} data-max-options={Math.max(PMF_OPTIONS.length, ...FOLLOW_UP.map(q => q.options.length))} className={`pmf-form${selected === 'other' ? ' pmf-form--other' : ''}`} onSubmit={e => { e.preventDefault(); advance() }}>
         <div className="pmf-progress-group">
         <div className="pmf-progress" role="progressbar" aria-label="설문 진행" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={progress}>
           <span style={{ width: `${progress / questions.length * 100}%` }} />
@@ -168,10 +170,10 @@ export default function SurveyCard({ survey }) {
             }}>건너뛰기</button>
           </div>
           <div className="pmf-step-actions">
-            {step > (survey.modalStart ?? 0) && <button className="pmf-back" type="button" disabled={busy} onClick={() => { survey.interact('previous_clicked', { question: question.id, step: step + 1 }); setStep(step - 1) }}>이전</button>}
+            {step > 0 && <button className="pmf-back" type="button" disabled={busy} onClick={() => { survey.interact('previous_clicked', { question: question.id, step: step + 1 }); setStep(step - 1) }}>이전</button>}
             <button className="pmf-submit" type="submit" disabled={busy || !canContinue}>{busy ? '저장 중…' : step < questions.length - 1 ? '다음' : '제출하기'}</button>
           </div>
-          <button className="pmf-close" type="button" disabled={busy} onClick={survey.modalStart === 1 ? survey.closeFollowUp : () => survey.requestClose('card')}>닫기</button>
+          <button className="pmf-close" type="button" disabled={busy} onClick={() => survey.requestClose('card')}>닫기</button>
 
         </div>
       </form>
@@ -233,14 +235,12 @@ export function InlineSurveyCard({ survey, displayedAfterCard }) {
       onClick={complete ? survey.hideComplete : () => survey.requestClose('inline')}>×</button>
     <div ref={content} className="pmf-inline__content">
       {complete ? <div key={survey.followUpComplete ? 'follow-up-complete' : 'complete'} className="pmf-inline__result">
-        <p className="pmf-inline__thanks" role="status">
-          {survey.followUpComplete ? '추가 의견도 보내주셔서 감사합니다!' : '소중한 의견 감사합니다!'}
-        </p>
-        {survey.canFollowUp && !survey.followUpComplete &&
-          <button className="pmf-submit pmf-inline__follow-up" type="button" onClick={survey.openFollowUp}>
-            추가 설문 답하기
-          </button>}
-      </div> : <div className="pmf-inline__question">
+        {survey.canFollowUp && !survey.followUpComplete
+          ? <InlineFollowUp survey={survey} />
+          : <p className="pmf-inline__thanks" role="status">
+            {survey.followUpComplete ? '추가 의견도 보내주셔서 감사합니다!' : '소중한 의견 감사합니다!'}
+          </p>}
+      </div> :<div className="pmf-inline__question">
         <div className="pmf-heading" ref={heading}>
           <h2 id="pmf-inline-title">{PMF_QUESTION}</h2>
         </div>
@@ -255,4 +255,28 @@ export function InlineSurveyCard({ survey, displayedAfterCard }) {
       </div>}
     </div>
   </section>
+}
+
+// 첫 문항 답 바로 뒤 이유 문항 하나. 고르면 그 키만 보내고, 건너뛰면 서버 요청 없이 끝낸다.
+function InlineFollowUp({ survey }) {
+  const { draft, busy } = survey
+  const question = followUpFor(draft.choice)
+  const [other, setOther] = useState(false)
+  const [text, setText] = useState('')
+  const send = value => survey.submitFollowUp({ [question.id]: value, ...(value === 'other' ? { [`${question.id}_text`]: text } : {}) })
+  return <div className="pmf-inline__question">
+    <div className="pmf-heading"><h2 id="pmf-inline-follow-title">{question.title}</h2></div>
+    <div role="group" aria-labelledby="pmf-inline-follow-title" className="pmf-options">
+      {question.options.map(([value, label]) => <button key={value} type="button" disabled={busy}
+        className={other && value === 'other' ? 'pmf-option is-selected' : 'pmf-option'}
+        onClick={() => value === 'other' ? setOther(true) : send(value)}>{label}</button>)}
+    </div>
+    {other && <label className="pmf-other">직접 입력
+      <textarea disabled={busy} maxLength={200} value={text} onChange={e => setText(e.target.value)} />
+      <span>{text.length}/200</span>
+    </label>}
+    {other && <button className="pmf-submit" type="button" disabled={busy} onClick={() => send('other')}>보내기</button>}
+    {survey.error && <p role="alert" className="pmf-error">{survey.error}</p>}
+    <button className="pmf-text-button" type="button" disabled={busy} onClick={survey.skipFollowUp}>건너뛰기</button>
+  </div>
 }
