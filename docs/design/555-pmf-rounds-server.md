@@ -145,3 +145,11 @@ static final Duration REST = Duration.ofDays(14);           // 쉬는 기간
 ## 8. 미해결
 
 - 544 미해결 3(운영 JVM 시간대)은 이번 범위 밖이다. 이번 변경은 시간대를 `Asia/Seoul`로 명시해 JVM 시간대와 무관하다.
+
+## 9. 변경 이력
+
+- 2026-12-24 구현 중 정한 세부(권한자 댓글은 `/approve-design`뿐이라 설계 변경 없음):
+  - 새 줄 `ts`는 `OffsetDateTime.toString()` 대신 `withNano(0).format(ISO_OFFSET_DATE_TIME)`으로 쓴다(`SurveySettings`와 같은 방식). `toString()`은 초가 0이면 초를 생략해 `2026-11-04T15:00+09:00`이 되는데, 초 없는 값은 `Instant.parse`와 파이썬 쪽 읽기에 불안하다. 결과는 늘 `…:00+09:00` 꼴이다.
+  - 읽는 쪽 `Instant.parse`는 `OffsetDateTime.parse(...).toInstant()`로 바꿨다(오프셋과 `Z`를 모두 받는다).
+  - 추가 문항의 `round`가 `answeredRounds`와 다르면 `not_eligible`(409)로 돌려준다(2-5는 코드를 정하지 않았다).
+  - 닫기도 응답과 같은 거절 코드를 쓴다: `dismissed`, 낡은 `round`는 `answered`, 대상이 아니면 응답한 적 있으면 `answered`, 없으면 `not_eligible`.
