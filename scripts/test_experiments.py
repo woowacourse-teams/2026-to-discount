@@ -1,10 +1,13 @@
 """알림 안내 미리보기가 실험 모집단에 섞이지 않는지 검증한다."""
+import contextlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
 import experiments
+from argparse import Namespace
 
 
 class PreviewAggregationTest(unittest.TestCase):
@@ -45,6 +48,34 @@ class PreviewAggregationTest(unittest.TestCase):
         people, rows = experiments.load(source)
         assert len(people) == 4
         assert len(rows) == 4
+
+
+def _top(rows, event):
+    people = {}
+    for r in rows:
+        v = people.setdefault(r[1], experiments.Visitor(r[1]))
+        v.days = {"d"}
+    args = Namespace(event=event, prop="brand", limit=10, include_dev=False,
+                     include_bots=False, only=None, since=None, until=None)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        experiments.cmd_top(people, rows, args)
+    return buf.getvalue()
+
+
+def test_top_counts_every_event_in_a_comma_list():
+    """--event 기본값(offer_link_click,banner_click)이 늘 빈 표가 되던 것을 막는다."""
+    rows = [("d", "p1", "offer_link_click", {"brand": "A"}, "1", "s", "/"),
+            ("d", "p2", "banner_click", {"brand": "B"}, "1", "s", "/"),
+            ("d", "p3", "page_view", {"brand": "C"}, "1", "s", "/")]
+    out = _top(rows, experiments.GOAL)
+    assert out.splitlines()[0] == "offer_link_click,banner_click의 brand별 도달 인원"
+    assert "A" in out and "B" in out and "C" not in out
+
+
+def test_top_says_so_when_nobody_matches():
+    out = _top([("d", "p1", "page_view", {"brand": "A"}, "1", "s", "/")], "banner_click")
+    assert "해당 이벤트에 brand 값이 있는 사람이 없다" in out
 
 
 class KstDayTest(unittest.TestCase):
