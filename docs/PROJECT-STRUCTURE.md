@@ -111,6 +111,7 @@ api/src/main/java/com/discounttracker/push/PushProperties.java
 api/src/main/java/com/discounttracker/push/PushStateStore.java
 api/src/main/java/com/discounttracker/push/PushSubscription.java
 api/src/main/java/com/discounttracker/push/PushTrackingToken.java
+api/src/main/java/com/discounttracker/push/SubscriptionsRead.java
 api/src/main/java/com/discounttracker/push/WebPushSender.java
 api/src/main/java/com/discounttracker/sharing/ShareLinkController.java
 api/src/main/java/com/discounttracker/sharing/ShareLinkStore.java
@@ -505,7 +506,7 @@ flowchart TB
 
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
-| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 224 |
+| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 225 |
 | `web/` | 브랜드 비교 UI와 행동 이벤트 | 233 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
@@ -525,7 +526,7 @@ flowchart TB
 | `history/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 6 |
 | `insight/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 1 |
 | `offer/` | 원장 스냅샷 적재, 만료 판정, 오퍼 선택 | 13 |
-| `push/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 11 |
+| `push/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 12 |
 | `sharing/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 2 |
 | `storage/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 1 |
 | `web/` | HTTP 엔드포인트와 CORS | 11 |
