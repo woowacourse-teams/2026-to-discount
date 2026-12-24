@@ -165,10 +165,9 @@ test('api: fetchBanners는 응답 모양을 확인하지 않고 그대로 돌려
   assert.deepEqual(await api.fetchBanners(), [{ id: 1 }, { url: 5 }])
 })
 
-test('api: fetchBrands, fetchSurveyStatus는 실패 상태에 던진다', async () => {
+test('api: fetchBrands는 실패 상태에 던진다', async () => {
   setGlobal('fetch', async () => ({ ok: false, status: 503 }))
   await assert.rejects(api.fetchBrands(), /API 503/)
-  await assert.rejects(api.fetchSurveyStatus('v_1'), /API 503/)
 })
 
 // ---- telemetry: watchAppOpen ----

@@ -20,6 +20,7 @@ import './App.css'
 import { exitGuard, homeUnderDirectLanding } from './backClose.js'
 import { showNotice } from './offerLink.js'
 import { goLive } from './pageNow.js'
+import { onPreloadError } from './chunkReload.js'
 
 // 홈 카드(#291): 모두 B다. 이벤트마다 props.home으로 실리는 값 모양은 지킨다(대시보드가 읽는다).
 setHomeContext('v2', false)
@@ -39,14 +40,8 @@ const later = (fn) => ('requestIdleCallback' in window ? window.requestIdleCallb
 // 배포 전에 열어 둔 화면이 지워진 옛 청크(FilterSheet, SurveyDock 등)를 부르면 import가 실패해
 // 필터 버튼이 아무 반응이 없다(PostHog client_error 7일 8건, 2026-10-17). 한 번만 새로고침해
 // 새 index.html을 받는다. 1분 안에 또 실패하면 새로고침하지 않고 오류를 그대로 둔다(무한 새로고침 방지).
-window.addEventListener('vite:preloadError', (event) => {
-  let last = 0
-  try { last = Number(sessionStorage.getItem('dk_chunk_reload')) || 0 } catch { /* 저장소 막힘 */ }
-  if (Date.now() - last < 60_000) return
-  try { sessionStorage.setItem('dk_chunk_reload', String(Date.now())) } catch { return }
-  event.preventDefault()
-  window.location.reload()
-})
+// 그래프 조각은 예외다(chunkReload.js).
+window.addEventListener('vite:preloadError', onPreloadError)
 
 function startPostHog() {
   // SDK(압축 85KB)는 페이지 로드가 끝나고 브라우저가 한가할 때 받는다. 그 전 이벤트는

@@ -16,6 +16,13 @@ test('import가 실패하면 다음 호출이 새로 부른다', async () => {
   assert.equal(calls, 3)
 })
 
+test('기본 로더는 받는 동안 새로고침을 억제한다', async () => {
+  // 기본 로더는 실제 import('./PriceChart.jsx')라 node에서 못 부른다. 소스로 withoutReload를 거치는지 본다.
+  const { readFileSync } = await import('node:fs')
+  const text = readFileSync(new URL('./loadPriceChart.js', import.meta.url), 'utf8')
+  assert.match(text, /withoutReload\(\(\) => import\('\.\/PriceChart\.jsx'\)\)/)
+})
+
 test('성공한 뒤 다시 부르면 같은 promise고 다시 받지 않는다', async () => {
   let calls = 0
   const up = async () => { calls++; return { default: 'chart' } }

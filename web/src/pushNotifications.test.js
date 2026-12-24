@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import {
   disablePush,
@@ -6,7 +7,8 @@ import {
   isIos,
   isStandalone,
   pushAvailability,
-  refreshExistingSubscription,
+  currentSubscription,
+  startSubscriptionSync,
   syncPushSubscription,
 } from './pushNotifications.js'
 
@@ -115,7 +117,7 @@ test('기존 구독 저장이 실패하면 브라우저 구독을 유지한다',
   assert.equal(unsubscribed, false)
 })
 
-test('기존 구독은 현재 visitorId로 갱신하고 해제할 수 있다', async () => {
+test('기존 구독은 해제할 수 있다', async () => {
   const existing = subscription()
   let unsubscribed = false
   existing.unsubscribe = async () => { unsubscribed = true; return true }
@@ -126,17 +128,12 @@ test('기존 구독은 현재 visitorId로 갱신하고 해제할 수 있다', a
   }
   const navigatorValue = navigatorWith(existing)
 
-  assert.equal(await refreshExistingSubscription({
-    visitorId: 'v_new', analyticsEnabled: false, navigatorValue, fetchValue,
-  }), true)
-  assert.equal(JSON.parse(requests[0].options.body).visitorId, 'v_new')
-
   assert.deepEqual(await disablePush({ navigatorValue, fetchValue }), {
     localUnsubscribed: true,
     serverDeleted: true,
     endpoint: existing.endpoint,
   })
-  assert.equal(requests[1].options.method, 'DELETE')
+  assert.equal(requests[0].options.method, 'DELETE')
   assert.equal(unsubscribed, true)
 })
 
@@ -189,4 +186,60 @@ test('브라우저 구독 조회와 서버 동기화를 분리할 수 있다', a
 
   assert.equal(requests.length, 1)
   assert.equal(JSON.parse(requests[0].options.body).visitorId, 'v_local')
+})
+
+// 앱 시작 경로(PushNotificationSetting의 effect): currentSubscription → startSubscriptionSync.
+// 재시도 래퍼는 넘긴 작업을 바로 돌려 POST까지 가는지 본다.
+async function startupSync(existing) {
+  let lookups = 0
+  const base = navigatorWith(existing)
+  const navigatorValue = {
+    ...base,
+    serviceWorker: {
+      register: base.serviceWorker.register,
+      ready: base.serviceWorker.ready.then((worker) => ({
+        pushManager: { getSubscription: async () => { lookups += 1; return worker.pushManager.getSubscription() } },
+      })),
+    },
+  }
+  const requests = []
+  const fetchValue = async (url, options = {}) => { requests.push({ url, options }); return { ok: true } }
+  const tasks = []
+  const retry = { start: (task) => tasks.push(task()) }
+
+  const found = await currentSubscription({ navigatorValue })
+  const started = startSubscriptionSync({
+    subscription: found, retry, visitorId: 'v_now', analyticsEnabled: false, fetchValue,
+  })
+  await Promise.all(tasks)
+  return { lookups, requests, started }
+}
+
+test('앱 시작: 기존 구독이 있으면 현재 visitorId와 동의 값으로 한 번 저장한다', async () => {
+  const { lookups, requests, started } = await startupSync(subscription())
+
+  assert.equal(lookups, 1)
+  assert.equal(started, true)
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].options.method, 'POST')
+  assert.ok(requests[0].url.endsWith('/api/push/subscriptions'))
+  const body = JSON.parse(requests[0].options.body)
+  assert.equal(body.endpoint, 'https://push.example/subscription')
+  assert.equal(body.visitorId, 'v_now')
+  assert.equal(body.analyticsEnabled, false)
+})
+
+test('앱 시작: 기존 구독이 없으면 조회는 했고 저장은 하지 않는다', async () => {
+  const { lookups, requests, started } = await startupSync(null)
+
+  assert.equal(lookups, 1)
+  assert.equal(started, false)
+  assert.equal(requests.length, 0)
+})
+
+test('PushNotificationSetting이 앱 시작 때 currentSubscription → startSubscriptionSync를 부른다', async () => {
+  const source = await readFile(new URL('./PushNotificationSetting.jsx', import.meta.url), 'utf8')
+  assert.match(source, /import \{[^}]*\bstartSubscriptionSync\b[^}]*\} from '\.\/pushNotifications\.js'/)
+  assert.match(source, /currentSubscription\(\)[\s\S]*?startSubscriptionSync\(\{/)
+  assert.match(source, /refreshSubscription\(\{ initialize: true \}\)/)
 })
