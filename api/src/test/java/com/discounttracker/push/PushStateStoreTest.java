@@ -128,15 +128,23 @@ class PushStateStoreTest {
 
     @Test
     void readErrorFailsMutateWithoutOverwriting() throws Exception {
-        PushStateStore store = new PushStateStore(properties(), mapper, clock);
+        java.util.concurrent.atomic.AtomicBoolean failReads = new java.util.concurrent.atomic.AtomicBoolean();
+        PushStateStore store = new PushStateStore(properties(), mapper, clock) {
+            @Override
+            String readText(Path path) throws java.io.IOException {
+                if (failReads.get()) throw new java.io.IOException("읽기 오류(시험)");
+                return super.readText(path);
+            }
+        };
         store.upsert("https://fcm.googleapis.com/sub", "key", "auth", "v1", true);
-        Path backup = breakReads();
-        byte[] before = Files.readAllBytes(backup);
+        Path state = properties().statePath();
+        byte[] before = Files.readAllBytes(state);
+        failReads.set(true);
 
         assertThatThrownBy(() -> store.upsert("https://fcm.googleapis.com/other", "key", "auth", "v2", true))
                 .isInstanceOf(UncheckedIOException.class);
 
-        assertThat(Files.readAllBytes(backup)).isEqualTo(before);
+        assertThat(Files.readAllBytes(state)).isEqualTo(before);
         assertThat(hasCorruptCopy(temp)).isFalse();
     }
 

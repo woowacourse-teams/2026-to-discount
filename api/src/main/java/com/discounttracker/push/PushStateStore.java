@@ -49,6 +49,8 @@ public class PushStateStore {
     private final Duration lockTimeout;
     private State state;
     private FileSignature signature;
+    /** 읽기 오류가 이어지는 중인지. 로그를 연속 실패의 첫 건만 error로 남기는 데 쓴다. */
+    private volatile boolean readFailing;
 
     @Autowired
     public PushStateStore(PushProperties properties, ObjectMapper mapper, Clock clock) {
@@ -334,11 +336,22 @@ public class PushStateStore {
             text = readText(properties.statePath());
         } catch (CharacterCodingException e) {
             // UTF-8이 아닌 바이트: 내용이 손상된 것이다.
+            readFailing = false;
             return recoverDamagedState(e, fallback);
         } catch (IOException e) {
             // 읽기 오류는 파일이 손상됐다는 뜻이 아니다. 옮기지 않고 둔다.
-            log.error("Push 상태 파일을 읽지 못했다(파일은 그대로 둔다): path={}", properties.statePath(), e);
+            // refresh가 1초마다 다시 읽으므로 연속 실패의 첫 건만 error와 스택으로 남기고 이후는 debug.
+            if (!readFailing) {
+                readFailing = true;
+                log.error("Push 상태 파일을 읽지 못했다(파일은 그대로 둔다): path={}", properties.statePath(), e);
+            } else {
+                log.debug("Push 상태 파일 읽기 실패가 이어진다: path={}", properties.statePath(), e);
+            }
             throw new UncheckedIOException("Push 상태 파일 읽기 실패: " + properties.statePath(), e);
+        }
+        if (readFailing) {
+            readFailing = false;
+            log.info("Push 상태 파일 읽기가 되살아났다: path={}", properties.statePath());
         }
         try {
             State loaded = mapper.readValue(text, State.class);
