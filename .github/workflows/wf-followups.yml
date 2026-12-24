@@ -172,3 +172,7 @@ jobs:
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
           jq -c '.[] | select(.type == "result") | {num_turns, subtype, api_error_status, error: (if .is_error then (.result // "" | .[0:300]) else null end), denied: [.permission_denials[]? | {tool_name, input: (.tool_input.command // .tool_input.file_path // "")}]}' "$EXEC_FILE" || true
+      # 세션 액션이 origin 주소를 바꿔 두면 다음 작업의 checkout이 작업 폴더를 지우고 새로 받는다(#567).
+      - name: origin 주소 되돌리기
+        if: always()
+        run: git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" || true

@@ -266,6 +266,10 @@ jobs:
           if [ "$(git rev-parse HEAD)" = "$START" ]; then echo "새 커밋 없음, push 건너뜀"; exit 0; fi
           git format-patch "$START..HEAD" -o "$RUNNER_TEMP/patches"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+      # 세션 액션이 origin 주소를 바꿔 두면 다음 checkout이 작업 폴더를 지우고 새로 받는다(#567). checkout 앞에서 되돌린다.
+      - name: origin 주소 되돌리기
+        if: always()
+        run: git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" || true
       - if: "!cancelled() && steps.keep.outputs.branch != ''"
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -349,3 +353,7 @@ jobs:
             exit 0
           fi
           gh pr comment "$PR" --body "리뷰 반영 세션이 실패했다. 로그: $RUN_URL . 원인을 확인한 뒤 blocked 라벨을 떼고 /reflect 를 다시 달면 다시 돈다(남은 반영 횟수 안에서)."
+      # 세션 커밋이 없거나 앞 단계가 실패, 취소돼도 다음 작업이 저장소를 다시 받지 않게 한다(#567).
+      - name: origin 주소 되돌리기
+        if: always()
+        run: git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" || true
