@@ -61,7 +61,7 @@ export function PlatformLogo({ platform, label }) {
   return logo ? <img className="v2-sheet__logo" src={logo} alt={label} /> : <span style={{ color: appColor(platform) }}>{label}</span>
 }
 
-// 앱 이동 링크 속성. 운영 카드(CouponCard.jsx OfferLinkA)와 같은 규칙이다:
+// 앱 이동 링크 속성. 규칙:
 // - 주소는 offerLink(수집 링크, 브랜드 링크, 앱 검색 링크, 허브, 앱 기본 링크 순 폴백, 쿠팡이츠는 허브 탭 링크).
 // - 웹 주소(http)만 새 탭(noreferrer). 앱 스킴(coupangeats://, baemin:// 등)은 같은 탭이어야 앱이 열린다.
 // - 누르면 offer_link_click을 남기고, openWithNotice가 앱 열림 확인, 쿠팡이츠 안내, 설치 안내와 푸시 안내(offerPrompt)를 맡는다.

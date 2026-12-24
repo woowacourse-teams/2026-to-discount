@@ -67,8 +67,6 @@ public class EventController {
             // 브랜드 카드 좋아요/싫어요(2026-11-04, #309, CouponCard.jsx). 누를 때마다 한 건,
             // 취소는 reaction=none. 최신값 접기는 분석 쪽이 한다.
             "brand_reaction",
-            // 메인 화면 A/B(2026-10-05): 접기(두 안 모두)와 쿠폰 카드 캐러셀 넘기기.
-            "brand_collapse", "coupon_carousel_swipe",
             // 할인 그래프(2026-10-10): 날짜 짚기(누르기 한 번에 한 건)와 기간 탭 바꾸기.
             "history_point_select", "history_drag", "history_range_change", "sheet_tab",
             // 인기 브랜드 HOT 순위 노출(2026-10-17, PopularDock.jsx). 누름과 펼침은 quick_filter key=popular_dock, popular_dock_toggle

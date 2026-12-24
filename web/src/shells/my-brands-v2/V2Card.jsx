@@ -11,7 +11,7 @@ import DetailSheet from './DetailSheet.jsx'
 import { prefetchHistory } from './historyCache.js'
 import { Amount, Chip, ExternalIcon, GoButton, MinOrder, Reactions, offerLinkProps } from './parts.jsx'
 
-// 홈 시안(my-brands-v2)의 카드 한 장. App.jsx가 운영 쿠폰 카드(CouponCard)에 주는 props를 그대로 받는다:
+// 홈 카드(my-brands-v2, 서버도 이 카드를 그린다) 한 장. App.jsx가 주는 props를 받는다:
 // brand, position(1부터), highlighted(#brand-이름이나 순위로 찾아온 카드), onInteract, include, onHide, onReact, reaction,
 // leaving(숨기는 중), sharedKey와 onShareTargetVisible(공유 링크로 들어온 오퍼). 목록, 필터, 숨기기, 배너, 설문, 푸터 같은
 // 나머지는 전부 App.jsx가 하고, 이 카드는 모양과 카드 안 동작만 맡는다.

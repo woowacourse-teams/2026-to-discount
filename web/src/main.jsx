@@ -1,6 +1,5 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { flushSync } from 'react-dom'
 import { Analytics } from '@vercel/analytics/react'
 import App from './App.jsx'
 import ErrorBoundary from './ErrorBoundary.jsx'
@@ -15,7 +14,6 @@ import { startGa4 } from './ga4.js'
 import { optedOut } from './privacy.js'
 import { markVariantOnRoot } from './variant.js'
 import { getAnalyticsContext } from './analytics-context.js'
-import { currentHomeArm } from './homeExperiment.js'
 import { decideBannerHoldout } from './bannerHoldout.js'
 import { initializeShareAttribution } from './shareAttribution.js'
 import './App.css'
@@ -23,14 +21,11 @@ import { exitGuard, homeUnderDirectLanding } from './backClose.js'
 import { showNotice } from './offerLink.js'
 import { goLive } from './pageNow.js'
 
-// 홈 카드(#291): 모두 B(?home=a 강제만 A). 이벤트마다 props.home(+ 강제면 home_forced)로 실린다.
-const { arm: homeArm, forced: homeForced } = currentHomeArm({ search: window.location.search })
-// index.html 머리가 서버 HTML(운영 카드)을 숨겨 뒀다. 그릴 준비가 되면 푼다.
-const releaseHomeWait = () => document.documentElement.removeAttribute('data-home-wait')
-setHomeContext(homeArm, homeForced)
+// 홈 카드(#291): 모두 B다. 이벤트마다 props.home으로 실리는 값 모양은 지킨다(대시보드가 읽는다).
+setHomeContext('v2', false)
 // 배너 비노출군(#348). 첫 이벤트(page_view) 전에 정해야 모든 이벤트에 banner_holdout이 맞게 실린다.
 decideBannerHoldout(getAnalyticsContext().visitorId)
-document.documentElement.dataset.home = homeArm
+document.documentElement.dataset.home = 'v2'
 homeUnderDirectLanding()
 exitGuard((text) => showNotice(text, 1600))
 
@@ -117,40 +112,9 @@ const makeTree = (home) => (
     {!optedOut() && !quiet && <Analytics />}
   </React.StrictMode>
 )
-if (!ssr || homeArm === 'v2') goLive() // 하이드레이션하지 않는 경로는 처음부터 실시간. 하이드레이션은 App이 마운트된 뒤에 푼다
+if (!ssr) goLive() // 하이드레이션하지 않는 경로는 처음부터 실시간. 하이드레이션은 App이 마운트된 뒤에 푼다
 const tree = makeTree(<App initial={ssr} />)
 const rootEl = document.getElementById('root')
-// ?home=a면 쿠폰 카드 조각을 하이드레이션 전에 미리 받는다(받는 동안 운영 카드가 보였다가 바뀌는 깜박임과 최대 콘텐츠 표시 시간 손해를 줄인다).
-// 첫 렌더에는 영향이 없다(App은 마운트 뒤에 주소를 읽는다).
-
-if (homeArm !== 'v2') releaseHomeWait()
-if (homeArm === 'v2') {
-  // 시안 카드(B, #291): 서버가 그려 보낸 HTML은 운영 카드라 하이드레이션하지 않고 통째로 새로 그린다. 서버 데이터(initial)는 그대로 넘겨
-  // 다시 받지 않는다. 시안 코드와 CSS는 이 갈래에서만 받는다(A에는 시안 CSS가 실리지 않는다). 못 받으면 운영 카드로 그린다.
-  // 받는 동안은 서버 HTML을 숨겨 두고, 새 화면이 실제로 그려진 뒤에 푼다(운영 카드가 보였다 시안으로 바뀌는 깜박임 방지).
-  // 비우고 풀고 render만 부르면 첫 커밋이 다음 프레임이라 빈 화면이 한 번 보이고 바닥글이 오르내려 CLS 2가 났다(2026-11-20 web-perf).
-  const drawB = (node) => { rootEl.replaceChildren(); const root = ReactDOM.createRoot(rootEl); flushSync(() => root.render(node)); releaseHomeWait() }
-  import('./shells/my-brands-v2/MyBrandsV2Shell.jsx')
-    .then(({ default: MyBrandsV2Shell }) => drawB(makeTree(<MyBrandsV2Shell initial={ssr} />)))
-    .catch(() => drawB(tree))
-} else if (ssr) {
-  ReactDOM.hydrateRoot(rootEl, tree, { onRecoverableError })
-  // iOS WebKit(사파리, 카카오톡 인앱)은 서버가 그린 쿠폰의 컨테이너 단위(cqw) 글자를 처음 한 번 잘못 배치한다.
-  // 금액 위에 '원 할인'이 겹치고 최소주문 글자가 사라진 채 남았다(2026-10-07 실기). 다시 그리면 풀리므로
-  // 컨테이너를 한 번 껐다 켜 배치를 새로 하게 한다.
-  // 2026-10-13 재발(카카오톡 인앱): 글꼴이 하이드레이션 뒤에 도착하면 글자 폭이 다시 어긋났다. 글꼴 도착 뒤에도 한 번 더.
-  const relayout = () => {
-    const els = rootEl.querySelectorAll('.cc-ticket, .cc--compact, .cc-carousel-wrap, .brand-grid, .cc-sheet__item')
-    els.forEach((el) => { el.style.containerType = 'normal' })
-    void rootEl.offsetWidth
-    els.forEach((el) => { el.style.containerType = '' })
-  }
-  // 겹침은 iOS WebKit에서만 났다. 다른 기기는 재배치 비용만 남아 건너뛴다(2026-10-14).
-  const iosWebKit = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  if (iosWebKit) {
-    requestAnimationFrame(relayout)
-    document.fonts?.ready.then(() => requestAnimationFrame(relayout))
-    document.fonts?.addEventListener?.('loadingdone', () => requestAnimationFrame(relayout))
-  }
-}
+// 서버가 그린 카드(B)와 브라우저가 그리는 카드가 같은 트리라 하이드레이션 하나로 이어받는다(#546). 서버 HTML을 숨기거나 다시 그리지 않는다.
+if (ssr) ReactDOM.hydrateRoot(rootEl, tree, { onRecoverableError })
 else ReactDOM.createRoot(rootEl).render(tree)
