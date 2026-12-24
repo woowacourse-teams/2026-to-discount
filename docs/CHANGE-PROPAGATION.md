@@ -328,6 +328,17 @@
 - **끊기면**: 세션 다음 작업의 checkout이 3~5분을 쓰고 로그에 `Deleting the contents of`가 찍힌다. 그사이 WSL 파일 캐시가 쌓여 PC 메모리도 모자란다.
 - **막는 것**: 없다. 확인은 `grep -c "origin 주소 되돌리기" .github/workflows/wf-*.yml`이 design, implement, reflect는 2, review, summary, followups는 1이어야 한다.
 
+## 18. 실패한 세션의 커밋 push (push on failure)
+
+세션이 턴 한도 등으로 실패해도 만든 커밋을 브랜치에 올린다(#566, #570). 취소(사람 취소, 시간 초과)는 올리지 않고, PR은 성공한 실행에서만 만든다.
+
+| 자리 | 파일 |
+| --- | --- |
+| "세션 커밋 보관", 두 번째 checkout, push 단계 | `.github/workflows/wf-design.yml`, `wf-implement.yml`, `wf-reflect.yml` |
+
+- **묶인 이유**: 세 단계 중 하나라도 `!cancelled()`가 빠지면 뒤가 건너뛰어져 커밋이 artifact로만 남는다.
+- **막는 것**: 없다. 확인은 `grep -n 'cancelled()' .github/workflows/wf-design.yml`에서 keep, 두 번째 checkout, push가 `!cancelled()`이고 "초안 PR 만들기"에는 없어야 한다.
+
 ## 묶음을 줄이는 법
 
 적어 두는 것은 임시방편이다. 줄이는 수단은 넷이고, 위로 갈수록 좋다.
