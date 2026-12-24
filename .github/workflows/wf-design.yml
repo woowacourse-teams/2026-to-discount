@@ -92,14 +92,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f mono/.claude/skills/pr-body-ko/SKILL.md ]; then echo "SKILL=mono/.claude/skills/pr-body-ko/SKILL.md" >> "$GITHUB_ENV"; else echo "SKILL=.claude/skills/pr-body-ko/SKILL.md" >> "$GITHUB_ENV"; fi
+          gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate > "$RUNNER_TEMP/ic.json"
+          # 권한 판정은 collaborators/<이름>/permission 하나로 한다(#562). 조회가 실패하면 허용하지 않는다.
+          ok=$(jq -r '.[].user.login // empty' "$RUNNER_TEMP/ic.json" | sort -u | while read -r u; do
+            p=$(gh api "repos/$GH_REPO/collaborators/$u/permission" -q .permission 2>/dev/null) || true
+            if [ "$p" = admin ] || [ "$p" = write ]; then echo "$u"; fi
+          done | jq -R . | jq -s .)
           {
             echo "# 이슈 #$ISSUE: $(gh api "repos/$GH_REPO/issues/$ISSUE" -q .title)"
             echo
             gh api "repos/$GH_REPO/issues/$ISSUE" -q '.body // ""'
             echo
-            echo "## 댓글 (OWNER, MEMBER, COLLABORATOR만)"
-            gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate \
-              | jq -r '.[] | select(.author_association=="OWNER" or .author_association=="MEMBER" or .author_association=="COLLABORATOR") | "### \(.user.login) \(.created_at)\n\(.body)\n"'
+            echo "## 댓글 (쓰기 권한자만)"
+            jq -r --argjson ok "$ok" '.[] | select(.user.login | IN($ok[])) | "### \(.user.login) \(.created_at)\n\(.body)\n"' "$RUNNER_TEMP/ic.json"
           } > "$RUNNER_TEMP/issue-input.md"
       # Claude 액션의 자체 설치가 동시 실행 때 429로 실패했다(2026-10-22 tracker #22, mono #143). 간격을 두고 다시 시도해 설치한다.
       - name: Claude Code 설치(재시도)

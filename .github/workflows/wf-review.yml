@@ -66,6 +66,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ steps.issue.outputs.num }}
         run: |
+          gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate > "$RUNNER_TEMP/ic.json"
+          # 권한 판정은 collaborators/<이름>/permission 하나로 한다(#562). 조회가 실패하면 허용하지 않는다.
+          ok=$(jq -r '.[].user.login // empty' "$RUNNER_TEMP/ic.json" | sort -u | while read -r u; do
+            p=$(gh api "repos/$GH_REPO/collaborators/$u/permission" -q .permission 2>/dev/null) || true
+            if [ "$p" = admin ] || [ "$p" = write ]; then echo "$u"; fi
+          done | jq -R . | jq -s .)
           {
             echo "# PR #$PR: $(gh api "repos/$GH_REPO/pulls/$PR" -q .title)"
             echo
@@ -74,9 +80,8 @@ jobs:
             echo "# 이슈 #$ISSUE: $(gh api "repos/$GH_REPO/issues/$ISSUE" -q .title)"
             gh api "repos/$GH_REPO/issues/$ISSUE" -q '.body // ""'
             echo
-            echo "## 이슈 댓글 (OWNER, MEMBER, COLLABORATOR만)"
-            gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate \
-              | jq -r '.[] | select(.author_association=="OWNER" or .author_association=="MEMBER" or .author_association=="COLLABORATOR") | "### \(.user.login) \(.created_at)\n\(.body)\n"'
+            echo "## 이슈 댓글 (쓰기 권한자만)"
+            jq -r --argjson ok "$ok" '.[] | select(.user.login | IN($ok[])) | "### \(.user.login) \(.created_at)\n\(.body)\n"' "$RUNNER_TEMP/ic.json"
           } > "$RUNNER_TEMP/review-input.md"
           gh pr diff "$PR" -R "$GH_REPO" > "$RUNNER_TEMP/pr.diff"
           echo "diff 줄 수: $(wc -l < "$RUNNER_TEMP/pr.diff")"

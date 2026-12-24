@@ -288,6 +288,20 @@
 - **끊기면**: 같은 원장이 어느 쪽을 거치느냐에 따라 다른 결과를 낸다. 한쪽이 상세를 버리면 카드에서 최소주문과 조건이 사라진다([ADR-006](../api/docs/decisions/ADR-006-dedup-merges-loser-detail.md)). 서버가 거르기를 병합 뒤로 미루면 지난 오퍼가 이긴 다음 빠지면서 살아 있는 오퍼까지 사라진다([ADR-008](../api/docs/decisions/ADR-008-drop-expired-offers-at-request-time.md)).
 - **막는 것**: 각자 시험뿐이다. tracker `tests/test_store.py`, `tests/test_same_day_other_source.py`, `tests/test_ce_store_benefits_parse.py`(지난 구간), 서버 `OfferRecordTest`, `OfferConvergenceTest`, `BrandComparisonServiceTest`(지난 오퍼). 두 쪽을 맞대는 계약 파일은 없다.
 
+## 15. 워크플로 댓글 입력 권한 판정 (workflow comment filter)
+
+세션 입력에 넣을 댓글과 리뷰 작성자를 어떤 기준으로 거르는가.
+
+| 자리 | 파일 |
+| --- | --- |
+| 반영 | `.github/workflows/wf-reflect.yml` "지적 입력 준비"(스레드, PR 댓글, 리뷰 본문) |
+| 설계, 구현 | `wf-design.yml` "입력 준비", `wf-implement.yml` "이슈 입력 준비" |
+| 리뷰, 요약 | `wf-review.yml` "리뷰 입력 준비", `wf-summary.yml` "요약 입력 준비" |
+
+- **묶인 이유**: 다섯 파일이 같은 셸 조각(작성자별 `collaborators/<이름>/permission`이 admin, write인 사람만 허용)을 복사해 쓴다. `author_association`은 워크플로 토큰에서 조직 구성원이 다르게 나와 쓰지 않는다(#562).
+- **끊기면**: 한 곳만 `author_association`으로 남으면 권한자의 댓글이 그 단계 세션에서만 조용히 빠진다.
+- **막는 것**: 없다. `grep -rn author_association .github`이 0건이어야 한다.
+
 ## 묶음을 줄이는 법
 
 적어 두는 것은 임시방편이다. 줄이는 수단은 넷이고, 위로 갈수록 좋다.
