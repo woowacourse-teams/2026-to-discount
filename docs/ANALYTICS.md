@@ -61,7 +61,7 @@ python scripts/experiments.py --help                      # 나머지 명령
         실제로는 4명이 10회를 눌렀다
 ```
 
-**사람 수로 세라.** `uniqIf(distinct_id, event='offer_link_click')`이지 `countIf`가 아니다. 단 서버 인기순(`PopularityIndex`)의 7일 창은 사람 키(`ipHash`)가 날마다 바뀌어 날짜별 사람 수의 합에 가깝다. 매일 누른 한 사람이 최대 7로 든다. 24시간 창은 한 사람이 1이다(#539).
+**사람 수로 세라.** `uniqIf(distinct_id, event='offer_link_click')`이지 `countIf`가 아니다. 단 서버 인기순(`PopularityIndex`)의 사람 키(`ipHash`)는 날짜가 바뀔 때와 서버를 새로 띄울 때(재시작, 배포, 무중단 배포의 임시 인스턴스, `ClientFingerprint` 솔트를 프로세스마다 새로 뽑는다) 바뀐다. 그래서 7일 창은 날짜별(재시작별) 사람 수의 합에 가깝고, 24시간 창도 자정이나 배포를 걸치면 한 사람이 여럿으로 든다(#539).
 
 ### 3. 없는 이벤트는 안 쌓인 것이지 안 일어난 것이 아니다
 

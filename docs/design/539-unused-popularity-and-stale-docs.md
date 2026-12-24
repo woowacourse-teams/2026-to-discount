@@ -65,3 +65,4 @@
 ## 변경 이력
 
 - 2026-12-24 구현: 설계와 달라진 결정 댓글은 없었다. `scores()`는 저장소 안에서 `EventLogSnapshotTest`만 불러 같이 지웠고, 그 시험은 브랜드별 `liveCounts`의 `[0]`~`[2]` 목록을 비교하도록 바꿨다. `docs/ANALYTICS.md`의 "사람 수로 세라"에 7일 창 단서를 붙였다.
+- 2026-12-24 리뷰 반영: 사람 키는 날짜뿐 아니라 서버를 띄울 때마다(`ClientFingerprint` 솔트) 바뀐다. 주석과 `docs/ANALYTICS.md`에서 "24시간 창은 1", "최대 7"을 고치고 자정을 걸친 24시간 창 시험을 더했다. `banners.yml`의 `notifyImmediately` 주석과 `docs/CHANGE-PROPAGATION.md` 5절 규칙("창 숫자는 서버 한 곳")도 서버가 배너 알림을 보내지 않는 실제에 맞췄다.

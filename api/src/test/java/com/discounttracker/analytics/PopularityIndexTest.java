@@ -77,6 +77,20 @@ class PopularityIndexTest {
         assertEquals(1, c[1]);
     }
 
+    /** 24시간 창도 자정을 걸치면 키가 바뀌어 한 사람이 둘로 센다(#539). */
+    @Test
+    void dayCountSplitsOnePersonAcrossMidnightKeyChange(@TempDir Path dir) throws Exception {
+        Path log = dir.resolve("events.jsonl");
+        Files.writeString(log, String.join("\n",
+                ev("2026-10-13T23:30:00+09:00", "offer_link_click", "v1", "bhc", ",\"ipHash\":\"d1\""),
+                ev("2026-10-14T00:30:00+09:00", "offer_link_click", "v1", "bhc", ",\"ipHash\":\"d2\""),
+                ""), StandardCharsets.UTF_8);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-13T16:00:00Z"), ZoneId.of("Asia/Seoul"));
+        PopularityIndex idx = new PopularityIndex(new EventLog(log.toString(), new ObjectMapper()), new ObjectMapper(), clock);
+
+        assertEquals(2, idx.liveCounts("bhc", Set.of())[1]);
+    }
+
     /** 내려간 오퍼(앱|금액)를 누른 사람은 인기에서 빠진다. 배너 누름은 금액이 없어 센다(2026-11-29 교촌치킨 배민 6천원). */
     @Test
     void liveCountsSkipClicksOnOffersNoLongerShown(@TempDir Path dir) throws Exception {
