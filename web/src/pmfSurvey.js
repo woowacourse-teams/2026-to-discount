@@ -1,22 +1,6 @@
 export const SURVEY_ID = 'pmf-2026-11'
-function surveyHash(visitorId, purpose) {
-  let hash = 2166136261
-  for (const char of `${SURVEY_ID}:${purpose}:${visitorId}`) {
-    hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
-  }
-  return hash >>> 0
-}
-
-export function surveyArm(visitorId) {
-  const bucket = surveyHash(visitorId, 'entry-v1') / 0x100000000
-  return bucket < 0.2 ? 'dock' : 'inline'
-}
-
-export function inlineSurveyBeforeCard(visitorId) {
-  const bucket = surveyHash(visitorId, 'inline-position-v1') / 0x100000000
-  if (bucket < 0.4) return 2
-  return bucket < 0.8 ? 3 : 4
-}
+// 설문 자리는 하단 카드 하나다. 예전 'dock'(눌러야 열리는 안내)과 응답률을 섞지 않으려고 값을 따로 둔다.
+export const SURVEY_ARM = 'dock_card'
 
 export const PMF_QUESTION = '저희 제품을 더 이상 쓸 수 없다면 어떨거 같으신가요?'
 export const PMF_OPTIONS = [
@@ -56,13 +40,6 @@ export function rememberAnswered(round, storage, now = Date.now()) {
 }
 // 첫 문항 답에 따라 이유 문항 하나를 고른다(설계 6-3).
 export const followUpFor = choice => FOLLOW_UP.find(q => q.id === (['very_disappointed', 'somewhat_disappointed'].includes(choice) ? 'benefit' : 'missing'))
-export function validDraft(draft) {
-  return PMF_OPTIONS.some(([key]) => key === draft.choice) && FOLLOW_UP.every(q => {
-    const value = draft[q.id]
-    return !value || (q.options.some(([key]) => key === value)
-      && (value !== 'other' || ((draft[`${q.id}_text`] || '').length <= 200)))
-  })
-}
 export function submission(draft, context) {
   const answers = {}
   for (const q of FOLLOW_UP) {
@@ -80,11 +57,6 @@ export function canPreviewSurvey(env) {
   return env.DEV === true || env.VITE_APP_ENV === 'development'
 }
 
-export function canAdvanceQuestion(question, draft) {
-  const value = draft[question.id]
-  return question.options.some(([key]) => key === value)
-    && (value !== 'other' || ((draft[`${question.id}_text`] || '').length <= 200))
-}
 // 첫 page_view가 원장에 도착하기 전의 조회를 최종 탈락으로 보지 않는다.
 // 5, 10, 20, 40초로 늦춘다. 같은 공유기 뒤 여러 기기가 5초 주기로 몰려 nginx 분당 한도(IP당 60건)에 429가 났다(2026-11-12 17시대 440건).
 export const retryMs = attempts => 5000 * 2 ** (attempts - 1)
