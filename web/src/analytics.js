@@ -16,7 +16,6 @@ import { shareAnalyticsProps } from './shareAttribution.js'
 import { bannerHoldout } from './bannerHoldout.js'
 
 import { inApp, standalone } from './telemetry.js'
-import { gaState } from './ga4.js'
 
 const MAX_PENDING_POSTHOG_EVENTS = 100
 
@@ -262,9 +261,6 @@ function sendExit() {
   exitSent = true
   enqueue(createAnalyticsEvent('page_exit', {
     dwellMs: activeMs,
-    // 임시 GA4 누락 원인 측정(2026-12-09 ~ 2026-12-16, 12-16에 이 줄과 ga4.js gaState를 뺀다).
-    // ga: 1 스크립트 로드됨, 0 로드 실패(차단기 추정), wait 아직 안 띄움. dwellMs로 10초 미만 비율을 센다.
-    props: { ga: gaState() },
   }), false)
   flush(true)
 }

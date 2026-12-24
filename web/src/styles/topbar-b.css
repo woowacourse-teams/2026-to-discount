@@ -1,39 +1,5 @@
 /* 상단 바 B안(TopBarB.jsx) 스타일. 2026-09 화면 실험 B안에서 되살림(1e9a40f에서 지운 App.css 규칙 중 검색칸, 칩, 아이콘 버튼, 메뉴 바).
    옛 규칙은 루트 아래였는데, 지금은 루트가 늘 a라 그 접두를 뗐다. 클래스 이름이 지금 화면과 겹치지 않는다. */
-/* 판 없는 목록 — 알약 칩을 세로로 쌓으면 목록이 아니라 태그 더미로
-   읽혔다. 배경을 걷고 선택된 하나만 하이라이트한다. */
-/* 카테고리 줄만 가로 스크롤한다. 하이라이트 좌표계(.category-bar,
-   position:relative)는 그대로 두고 이 래퍼가 스크롤만 맡는다 —
-   offsetLeft는 .category-bar 자신 기준이라 바깥이 스크롤돼도
-   좌표 계산엔 영향이 없다. */
-.title-bar__scroll {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  /* 이 줄 위에서의 터치 제스처는 가로 스크롤 전용. 기본값(auto)이면
-     모바일에서 탭을 옆으로 넘기려고 스와이프해도 브라우저가 세로
-     스크롤로 채가서 화면이 통째로 위로 날아가 버린다. */
-  touch-action: pan-x;
-  overscroll-behavior-x: contain;
-  /* 오른쪽으로 더 있다는 걸 암시하는 페이드. */
-  mask-image: linear-gradient(to right, black calc(100% - 14px), transparent);
-  -webkit-mask-image: linear-gradient(to right, black calc(100% - 14px), transparent);
-  scrollbar-width: none;
-}
-
-.title-bar__scroll::-webkit-scrollbar { display: none; }
-
-/* 펼친 상태 — 가로 스크롤 대신 여러 줄로 접는다. */
-.title-bar__scroll--expanded {
-  flex-wrap: wrap;
-  overflow: visible;
-  touch-action: auto;
-  mask-image: none;
-  -webkit-mask-image: none;
-}
 
 /* ── 선형 메뉴바(카테고리바) ─────────────────────────────────────────
    타이틀바 아래에 붙어 같이 따라온다. 예전에는 판 하나를 JS가 실측해
@@ -322,10 +288,6 @@
 
 .search-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.search-chip--cart { background: var(--text); border-color: var(--text); color: #fff; }
-
-.search-chip--cart:hover { border-color: var(--text); background: var(--save-hover); }
-
 /* 누르면 무엇이 일어나는지 알려주는 표시. 이제 버튼이 아니라 그림이다. */
 .search-chip__x {
   color: inherit;
@@ -352,10 +314,6 @@
 .search-field__content::-webkit-scrollbar { display: none; }
 
 .search-field__input { min-width: 5rem; }
-
-
-/* 신규를 고르면 정렬 줄 아래 한 줄 안내(App.jsx) */
-.update-note { margin: 2px 4px 10px; font-size: 13px; color: var(--text-muted); }
 
 /* 신규 보기는 꺼져 있어도 할인 강조색으로 눈에 띄게(2026-10-10 사용자) */
 .menu-bar__item--accent, .menu-bar__item--accent:hover { color: var(--sale); font-weight: 700; isolation: isolate; }

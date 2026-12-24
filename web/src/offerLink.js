@@ -59,23 +59,6 @@ const PLATFORM_BRAND_SEARCH_LINKS = {
 // /benefithub은 광고 SDK 딥링크다). 요기요만 확인돼 있고 그것은
 // PLATFORM_BRAND_SEARCH_LINKS에 있다.
 
-// 브랜드별 링크가 없는 앱을 그 앱의 오늘 행사 주소로 보낸다.
-//
-// 쿠팡이츠는 브랜드별 공유 링크가 하나도 없어(2026-08-31 기준 오퍼 25건
-// 전부) 앱 홈이 유일한 도착점이었다. 홈에서 슈퍼딜을 다시 찾아 들어가야
-// 하니, 그 화면으로 바로 보내는 편이 낫다.
-//
-// 주소를 코드에 박지 않는다. 허브 주소는 날짜를 달고 매일 바뀌는데
-// (V5_HUB_0831) 박아 두면 다음 날 "종료된 이벤트"로 떨어져 앱 홈만도
-// 못하다. 배너는 매일 갱신되므로 거기서 받아 쓴다.
-//
-// 아무 배너나 쓰면 안 된다. 배너 주소가 한 브랜드 전용 행사일 수 있고,
-// 그러면 파스쿠찌를 보러 온 사람이 두찜 행사로 간다. 여러 브랜드를 담은
-// 허브 주소만 고른다.
-const HUB_LINK_MARKERS = { coupangeats: 'V5_HUB_' }
-
-let hubLinks = {}
-
 // 쿠팡이츠는 오퍼와 배너 모두 이 링크(와우 라운지)로 보낸다(2026-10-06 사용자). 수집이 매일 받는 허브 공유 링크보다 우선.
 // 마지막 기본값이다. 수집이 매일 검증한 공유 링크를 오퍼 link로 실어 보내면 그게 먼저다(2026-10-12 만료 링크가 박혀 있었다).
 export const COUPANGEATS_LINK = 'https://share.coupangeats.com/37Wuta60X8b'
@@ -199,16 +182,6 @@ function makeDim(text) {
   return dim
 }
 
-export function setHubLinks(banners) {
-  const next = {}
-  for (const banner of banners ?? []) {
-    const marker = HUB_LINK_MARKERS[banner?.platform]
-    if (!marker || typeof banner.url !== 'string' || next[banner.platform]) continue
-    if (banner.url.includes(marker)) next[banner.platform] = banner.url
-  }
-  hubLinks = next
-}
-
 // 사람이 brands.yml에 넣은 공유 링크(원장 오퍼)만 통과한다. 배너 오퍼의 공유 링크는 만료 사고(2026-10-12) 길이라 막는다(#141).
 function coupangeatsLink(offer) {
   const link = offer.link
@@ -218,7 +191,7 @@ function coupangeatsLink(offer) {
   return COUPANGEATS_LINK
 }
 
-/** 오퍼 링크 사다리. 오퍼 자신의 링크 → 브랜드 링크 → 앱 안 브랜드 검색 → 허브 → 앱 열기. */
+/** 오퍼 링크 사다리. 오퍼 자신의 링크 → 브랜드 링크 → 앱 안 브랜드 검색 → 앱 열기. */
 export function offerLink(offer, brandLinks, brandName) {
   // 쿠팡이츠: 수집이 그 쿠폰이 있는 허브 탭 링크(coupangeats://…anchorTabNo=N)를 실었으면 그 탭으로, 아니면 공유 링크(2026-10-07)
   // 2026-10-16 사용자: 탭까지 붙여. 앱이 안 열리면 openWithNotice가 4초 뒤 공유 링크로 넘긴다.
@@ -228,7 +201,6 @@ export function offerLink(offer, brandLinks, brandName) {
     offer.link,
     brandLinks?.[offer.platform],
     PLATFORM_BRAND_SEARCH_LINKS[offer.platform]?.(brandName),
-    hubLinks[offer.platform],
     PLATFORM_APP_LINKS[offer.platform],
   ].map(safeHref).find(Boolean)
 }

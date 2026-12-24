@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createDayRollover } from './dayRollover.js'
-import { seoulDate } from './seoulDate.js'
+import { seoulDate, seoulHour } from './seoulDate.js'
 
 // 시계를 손으로 돌린다. today는 실제 seoulDate 판정을 쓴다(UTC가 아니라 서울 기준 경계를 본다).
 function setup({ start = '2026-12-24T03:00:00Z', fails = 0 } = {}) {
@@ -24,6 +24,12 @@ function setup({ start = '2026-12-24T03:00:00Z', fails = 0 } = {}) {
 test('양성 신호: 서울 날짜는 UTC 15:00에 바뀐다', () => {
   assert.equal(seoulDate(new Date('2026-12-24T14:59:59Z')), '2026-12-24')
   assert.equal(seoulDate(new Date('2026-12-24T15:00:01Z')), '2026-12-25')
+})
+
+test('서울 시각의 시는 기기 시간대와 무관하다', () => {
+  assert.equal(seoulHour(new Date('2026-12-24T21:30:00Z')), 6)
+  assert.equal(seoulHour(new Date('2026-12-24T22:00:00Z')), 7)
+  assert.equal(seoulHour(new Date('2026-12-24T15:00:00Z')), 0)
 })
 
 test('같은 날 다시 보임은 받지 않는다', async () => {
