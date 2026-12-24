@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 // 실제 SurveyCard의 effect를 실행한다. 브라우저의 노출 판정을 모사해 문항 계측 시점을 검증한다.
 const compiled = await build({
   stdin: {
-    contents: "export { default as SurveyModal, InlineSurveyCard as SurveyCard } from './SurveyCard.jsx'; export { effects } from 'react';",
+    contents: "export { default as CloseConfirm, InlineSurveyCard as SurveyCard } from './SurveyCard.jsx'; export { effects } from 'react';",
     resolveDir: fileURLToPath(new URL('.', import.meta.url)), // pathname은 윈도에서 /C:/...가 되어 경로를 못 찾는다
   },
   bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic',
@@ -23,12 +23,12 @@ const compiled = await build({
         export const jsx = (type, props) => ({ type, props });
         export const jsxs = jsx;
         export const Fragment = 'fragment';
-        export const createPortal = () => null;
+        export const createPortal = children => children;
       ` }))
     },
   }],
 })
-const { SurveyCard, SurveyModal, effects } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
+const { SurveyCard, CloseConfirm, effects } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)
 
 function observeSurvey(complete = false) {
   effects.length = 0
@@ -61,22 +61,6 @@ test('질문 영역의 절반 이상이 화면에 들어올 때만 노출을 기
 
 test('응답 완료 문구는 문항 노출로 기록하지 않는다', () => {
   assert.deepEqual(observeSurvey(true), { events: [], observers: [] })
-})
-
-test('기존 팝업은 하단 안내에서 1번 문항부터 계측한다', () => {
-  effects.length = 0
-  const events = []
-  SurveyModal({ survey: { draft: {}, modalStart: 0, isCardOpen: true, interact: (...args) => events.push(args) } })
-  for (const { effect } of effects) effect()
-  assert.deepEqual(events, [['question_viewed', { question: 'choice', step: 1 }]])
-})
-
-test('닫기 확인창만 열 때 기존 팝업 문항을 노출로 세지 않는다', () => {
-  effects.length = 0
-  const events = []
-  SurveyModal({ survey: { draft: {}, confirmClose: true, interact: (...args) => events.push(args) } })
-  for (const { effect } of effects) effect()
-  assert.deepEqual(events, [])
 })
 
 function walk(node, visit) {
@@ -122,4 +106,45 @@ test('이유 문항 선택지를 누르면 그 문항 키 하나만 보낸다', 
   first.onClick()
   assert.equal(calls[0][0], 'submit')
   assert.deepEqual(Object.keys(calls[0][1]), ['benefit'])
+})
+
+const labels = tree => buttons(tree).map(b => b.children)
+const first = ['매우 실망', '약간 실망', '실망하지 않음', '더 이상 쓰지 않음']
+
+test('대상자에게 첫 문항과 보기 넷이 눌러 열지 않고도 바로 보인다', () => {
+  const tree = SurveyCard({ survey: { draft: {}, complete: false, markViewed() {} } })
+  assert.deepEqual(labels(tree).filter(l => first.includes(l)), first)
+})
+
+test('보기를 누르면 그 자리에서 바로 저장한다', () => {
+  const picked = []
+  const events = []
+  const tree = SurveyCard({ survey: { draft: {}, complete: false, markViewed() {}, interact: (...a) => events.push(a), submitChoice: c => picked.push(c) } })
+  buttons(tree).find(b => b.children === '매우 실망').onClick()
+  assert.deepEqual(picked, ['very_disappointed'])
+})
+
+test('답한 뒤 같은 자리에 이유 문항 하나가 이어진다', () => {
+  const tree = SurveyCard({ survey: inlineSurvey([]) })
+  const shown = labels(tree)
+  assert.equal(shown.includes('건너뛰기'), true)
+  assert.equal(first.some(l => shown.includes(l)), false)
+})
+
+test('×는 닫기 확인을 연다', () => {
+  const closed = []
+  buttons(SurveyCard({ survey: { draft: {}, complete: false, markViewed() {}, requestClose: s => closed.push(s) } })).find(b => b['aria-label'] === '설문 닫기').onClick()
+  assert.deepEqual(closed, ['dock_card'])
+})
+
+test('닫기 확인 창은 약속 문구를 지키고 닫기를 확정하거나 취소한다', () => {
+  globalThis.document ??= { body: {} }
+  const calls = []
+  const survey = { confirmClose: true, busy: false, cancelClose: () => calls.push('cancel'), dismiss: () => calls.push('dismiss') }
+  const bs = buttons(CloseConfirm({ survey }))
+  bs.find(b => b.children === '계속 응답하기').onClick()
+  bs.find(b => b.children === '설문 닫기').onClick()
+  assert.deepEqual(calls, ['cancel', 'dismiss'])
+  assert.equal(JSON.stringify(CloseConfirm({ survey })).includes('이 설문을 닫으면 다시 표시되지 않습니다.'), true)
+  assert.equal(CloseConfirm({ survey: { ...survey, confirmClose: false } }), false)
 })
