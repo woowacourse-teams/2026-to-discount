@@ -559,10 +559,10 @@
       var line = mk('path', { class: 'line', d: d }); svg.appendChild(line)
       line.style.setProperty('--len', Math.ceil(line.getTotalLength ? line.getTotalLength() : 900))
       m.pts.forEach(function (p, i) {
-        var isTick = i % k === 0, last = i === n - 1
+        var last = i === n - 1, isTick = last || (i % k === 0 && n - 1 - i >= k / 2)
         svg.appendChild(mk('circle', { class: 'dot', cx: X(p.x), cy: Y(p.v), r: 4 }))
-        // 값 글자는 첫 점, 마지막 점, 눈금 칸. 마지막 점 바로 옆 눈금 칸은 겹쳐서 뺀다
-        if (last || (isTick && n - 1 - i >= k / 2)) svg.appendChild(mk('text', { class: 'val', x: X(p.x), y: Y(p.v) - 10, 'text-anchor': 'middle' }, num(p.v)))
+        // 값과 날짜는 눈금 칸과 마지막 점(잠정 표시 *)에 적는다. 마지막 점 바로 옆 눈금 칸은 겹쳐서 뺀다
+        if (isTick) svg.appendChild(mk('text', { class: 'val', x: X(p.x), y: Y(p.v) - 10, 'text-anchor': 'middle' }, num(p.v)))
         if (isTick) svg.appendChild(mk('text', { x: X(p.x), y: B + 18, 'text-anchor': 'middle' }, p.name))
         var hit = mk('rect', { class: 'hit', x: X(p.x) - Math.min(26, (R - L) / (n - 1) / 2), y: T - 10, width: Math.min(52, (R - L) / (n - 1)), height: B - T + 30 }); svg.appendChild(hit)
         hit.addEventListener('pointermove', function (e) { show(tip, cum, e, '<b>' + p.tip + '</b><br />누적 ' + num(p.v) + '명') })
@@ -617,6 +617,7 @@
       cells.forEach(function (c) { names[c.dataset.ov] = 1 })
       var a = Object.keys(names).sort().join(), b = Object.keys(v.fields).sort().join()
       if (a !== b) throw new Error('칸 이름이 HTML과 다르다: ' + a + ' / ' + b)
+      drawCum(v.cum); drawWeekly(v.weekly) // 그리다 예외가 나면 글자도 안 바꾸게 먼저 그린다
       cells.forEach(function (c) {
         var x = v.fields[c.dataset.ov]
         if (c.dataset.ovAttr) c.setAttribute(c.dataset.ovAttr, x)
@@ -626,7 +627,6 @@
           if (c.dataset.counted) c.textContent = fmt(x, +(c.dataset.dec || 0))
         } else c.textContent = x
       })
-      drawCum(v.cum); drawWeekly(v.weekly)
     }
     if (cells.length && window.overviewView && window.fetch && window.AbortController) {
       var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort() }, 5000)
