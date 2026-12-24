@@ -241,8 +241,8 @@
 | 칸 | 뜻 | 쓰는 쪽 | 읽는 쪽 |
 | --- | --- | --- | --- |
 | `steps.<단계>.helper_spans` | 도우미 폰마다 실제로 일한 구간(`from`, `to`). 4a, 4c, 4d, 3b, 3c만 쓴다(tracker #448, #984) | tracker `capture/ops.py`(`_helper_span`). 폰이 일을 집고 놓을 때 찍는 `helper_mark` 줄을 읽는다 | 콘솔 `timelineLanes`(폰 탭 타임라인의 도우미 막대) |
-| `steps.<단계>.conn` | `{시리얼: 원래 연결 이름}`. 시리얼로 바꾼 폰이 있을 때만 생긴다(tracker #953) | tracker `capture/ops.py`(`_conns`) | 없음 |
-| `fleet.<시리얼>.conns` | 이 시리얼 항목에 합친 무선 주소 목록(tracker #953) | tracker `capture/fleet/events.py`(`with_registry`) | 없음 |
+| `steps.<단계>.conn` | `{시리얼: 원래 연결 이름}`. 시리얼로 바꾼 폰이 있을 때만 생긴다(tracker #953) | tracker `capture/ops.py`(`_conns`). 서버로 올리는 사본에는 무선 주소가 빠진다(tracker PR #1074, 2026-12-24). 수집 PC의 로컬 파일에는 그대로 있다 | 없음 |
+| `fleet.<시리얼>.conns` | 이 시리얼 항목에 합친 무선 주소 목록(tracker #953) | tracker `capture/fleet/events.py`(`with_registry`). 서버로 올리는 사본에는 무선 주소가 빠진다(tracker PR #1074, 2026-12-24). 수집 PC의 로컬 파일에는 그대로 있다 | 없음 |
 | `fleet.<시리얼>.temp.carried` | 이번 회차에 온도 기록이 없어 같은 날 앞 회차 값을 가져왔을 때 그 회차의 run_id(tracker #953) | tracker `capture/fleet/events.py`(`_carried_temp`) | 없음(`temp`도 없음) |
 | `fleet.<시리얼>.device`, `accounts` | 폰 대장의 id와 이름, 앱별 계정과 등급. 수집 주소는 안 싣는다(tracker #939) | tracker `capture/fleet/events.py`(`with_registry`) | 없음 |
 | `fleet.<시리얼>.registry` | `ok`는 대장에 있는 폰, `unknown`은 대장에 없는 시리얼. 칸이 없으면 대장을 못 읽었거나 칸이 생기기 전 기록이다(tracker #939) | tracker `capture/fleet/events.py`(`with_registry`) | 없음 |
@@ -301,6 +301,32 @@
 - **묶인 이유**: 다섯 파일이 같은 셸 조각(작성자별 `collaborators/<이름>/permission`이 admin, write인 사람만 허용)을 복사해 쓴다. `author_association`은 워크플로 토큰에서 조직 구성원이 다르게 나와 쓰지 않는다(#562).
 - **끊기면**: 한 곳만 `author_association`으로 남으면 권한자의 댓글이 그 단계 세션에서만 조용히 빠진다.
 - **막는 것**: 없다. `grep -rn author_association .github`이 0건이어야 한다.
+
+## 16. 창 깨우기 결과 줄 (scrcpy wake line)
+
+창 깨우기 스크립트가 찍는 마지막 줄을 파서가 읽는다. 두 저장소 밖(tracker)에 있는 묶음이라 여기에는 자리만 적는다.
+
+| 자리 | 파일 |
+| --- | --- |
+| 출력하는 쪽 | tracker `scripts/scrcpy_wake.ps1`의 마지막 줄 `handle=<0|1> waited=<초> exited=<0|1>` |
+| 읽는 쪽 | tracker `capture/fleet/strategy.py` |
+
+- **묶인 이유**: 줄의 칸 이름과 순서를 두 파일이 각자 적는다(이름의 커네선스).
+- **끊기면**: 파서가 줄을 못 읽어 깨우기 경로가 `new_noline`으로 남는다.
+- **막는 것**: tracker `tests/test_fleet_strategy_wake.py`, `tests/test_scrcpy_wake_script.py`. 실제 출력과 파서를 맞대는 시험은 없다.
+
+## 17. 세션 뒤 origin 주소 되돌림 (session origin restore)
+
+세션 액션(`claude-code-action`)이 `origin` 주소를 바꿔 두면 다음 checkout이 작업 폴더를 지우고 새로 받는다(#567).
+
+| 자리 | 파일 |
+| --- | --- |
+| 두 번째 checkout 앞과 잡 끝, 둘 다 | `.github/workflows/wf-design.yml`, `wf-implement.yml`, `wf-reflect.yml` |
+| 잡 끝 | `.github/workflows/wf-review.yml`, `wf-summary.yml`, `wf-followups.yml` |
+
+- **묶인 이유**: 여섯 파일이 같은 단계(`origin 주소 되돌리기`, `if: always()`, `git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"`)를 복사해 쓴다. 세션 액션을 부르는 워크플로를 더하면 같은 단계를 잡 끝에 넣는다.
+- **끊기면**: 세션 다음 작업의 checkout이 3~5분을 쓰고 로그에 `Deleting the contents of`가 찍힌다. 그사이 WSL 파일 캐시가 쌓여 PC 메모리도 모자란다.
+- **막는 것**: 없다. 확인은 `grep -c "origin 주소 되돌리기" .github/workflows/wf-*.yml`이 design, implement, reflect는 2, review, summary, followups는 1이어야 한다.
 
 ## 묶음을 줄이는 법
 
