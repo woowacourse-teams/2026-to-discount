@@ -3,6 +3,7 @@ import { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRe
 import { goLive, usePageMinute } from './pageNow.js'
 import { importRetry } from './lazyRetry.js'
 import { fetchBanners, fetchBrands } from './api.js'
+import { createDayRollover, useDayRollover } from './dayRollover.js'
 import { setFilterContext, track } from './analytics.js'
 import EventBanner from './EventBanner.jsx'
 import { bannerHoldout } from './bannerHoldout.js'
@@ -282,16 +283,31 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
 
   // reloadKey를 올리면 다시 부른다 — 실패 화면의 "다시 시도" 버튼용.
   const [reloadKey, setReloadKey] = useState(0)
+  // 자정을 넘긴 탭: 다시 보일 때 서울 날짜가 받은 날과 다르면 목록과 배너를 조용히 다시 받는다(dayRollover.js).
+  // SSR 목록의 날짜는 서버가 그린 시각(renderedAt)이다. 없으면 지금.
+  const rollover = useMemo(() => createDayRollover({
+    sinceMs: initial?.renderedAt,
+    // 배너 실패는 삼킨다(아래 배너 effect와 같다). 목록이 실패하면 통째로 실패다.
+    load: async () => {
+      const [got, bannersGot] = await Promise.all([fetchBrands(), fetchBanners().catch(() => null)])
+      return { got, bannersGot }
+    },
+    apply: ({ got, bannersGot }) => {
+      setBrands(got)
+      if (bannersGot) { setHubLinks(bannersGot); setBanners(bannersGot) }
+    },
+  }), [])
+  useDayRollover(rollover)
   useEffect(() => {
     if (reloadKey === 0 && initial?.brands) return
     let alive = true
     setError(null)
     setBrands(null)
     fetchBrands()
-      .then((v) => { if (alive) setBrands(v) })
+      .then((v) => { if (alive) { setBrands(v); rollover.mark() } })
       .catch((e) => { if (alive) setError(e.message) })
     return () => { alive = false }
-  }, [reloadKey])
+  }, [reloadKey, rollover])
 
   // 배너 실패는 삼킨다. 카드 그리드와 달리 배너는 부가 정보라, 못 불러왔다는
   // 사실을 화면에 띄울 이유가 없다 — 빈 목록과 같게 다룬다.
