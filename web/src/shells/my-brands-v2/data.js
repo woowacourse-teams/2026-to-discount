@@ -79,11 +79,11 @@ export function cardOf(brand, include) {
     amount: offer.amount ?? null,
     amountLabel: amountLabel(offer),
     chips,
-    // 신규 오퍼가 하나라도 있는 브랜드(운영 카드 왼쪽 위 NEW! 리본과 같은 조건: CouponCard.jsx brand.offers.some(isUpdated))
+    // 신규 오퍼가 하나라도 있는 브랜드(brand.offers.some(isUpdated))
     isNew: brand.offers.some((o) => isUpdated(o)),
     minLabel: minText(offer.minOrderAmount),
     capLabel: capText(offer),
-    // 품절, 오픈 전은 카드 몸통에 내고 금액 채도를 뺀다(CouponCard.jsx stateLabel과 같은 말)
+    // 품절, 오픈 전은 카드 몸통에 내고 금액 채도를 뺀다(filters.js grayOffer와 같은 조건)
     state: offer.soldOut ? '품절' : beforeOpen(offer) ? '오픈 전' : null,
     // 랜덤도 금액 채도를 뺀다(2026-11-15 사용자). 라벨은 이미 칩이 있어 state에는 넣지 않는다.
     dim: !!(offer.soldOut || beforeOpen(offer) || offer.qualifier === '랜덤' || offer.qualifier === '특정메뉴'),

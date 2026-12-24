@@ -273,7 +273,6 @@ web/src/App.jsx
 web/src/BestHistoryChart.jsx
 web/src/BrandGridSkeleton.jsx
 web/src/BrandSuggestions.jsx
-web/src/CouponCard.jsx
 web/src/ErrorBoundary.jsx
 web/src/EventBanner.jsx
 web/src/FilterSheet.jsx
@@ -325,8 +324,6 @@ web/src/brandReactions.test.js
 web/src/cardId.js
 web/src/cardShift.js
 web/src/cardShift.test.js
-web/src/couponCard.test.js
-web/src/couponLayout.test.js
 web/src/couponModel.js
 web/src/couponModel.test.js
 web/src/dayRollover.js
@@ -343,8 +340,6 @@ web/src/hiddenBrands.js
 web/src/hiddenBrands.test.js
 web/src/historyChart.js
 web/src/historyChart.test.js
-web/src/homeExperiment.js
-web/src/homeExperiment.test.js
 web/src/homeRollout.test.js
 web/src/lazyRetry.js
 web/src/lazyRetry.test.js
@@ -401,7 +396,6 @@ web/src/shells/my-brands-v2/ChartBoundary.test.js
 web/src/shells/my-brands-v2/DetailSheet.jsx
 web/src/shells/my-brands-v2/HistoryNotice.jsx
 web/src/shells/my-brands-v2/HistoryNotice.test.js
-web/src/shells/my-brands-v2/MyBrandsV2Shell.jsx
 web/src/shells/my-brands-v2/PriceChart.jsx
 web/src/shells/my-brands-v2/V2Card.jsx
 web/src/shells/my-brands-v2/data.js
@@ -422,6 +416,7 @@ web/src/shortShareLink.js
 web/src/shortShareLink.test.js
 web/src/shortShareRedirect.js
 web/src/sourceProps.test.js
+web/src/ssrHome.test.js
 web/src/ssrJson.js
 web/src/ssrJson.test.js
 web/src/styles/banner.css
@@ -429,7 +424,6 @@ web/src/styles/base.css
 web/src/styles/brand-card.css
 web/src/styles/card-foot-bar.css
 web/src/styles/cat-bar.css
-web/src/styles/coupon-card.css
 web/src/styles/filter-sheet.css
 web/src/styles/first-guide.css
 web/src/styles/footer-push.css
@@ -512,7 +506,7 @@ flowchart TB
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
 | `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 224 |
-| `web/` | 브랜드 비교 UI와 행동 이벤트 | 239 |
+| `web/` | 브랜드 비교 UI와 행동 이벤트 | 233 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
 경계는 [`ADR-002`](decisions/ADR-002-mono-is-the-public-source.md)에
@@ -577,7 +571,6 @@ HTTP 경계:
 | `BestHistoryChart.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `BrandGridSkeleton.jsx` | 로딩 중 카드 자리지킴 |
 | `BrandSuggestions.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
-| `CouponCard.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `ErrorBoundary.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `EventBanner.jsx` | 당일 행사 배너 |
 | `FilterSheet.jsx` | 앱·분류·정렬 필터 바텀시트(옛 B안, 2026-09-16 A 바에 병합) |
@@ -629,8 +622,6 @@ HTTP 경계:
 | `cardId.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `cardShift.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `cardShift.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
-| `couponCard.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
-| `couponLayout.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `couponModel.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `couponModel.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `dayRollover.js` | 런타임 모듈, 세부 책임은 코드 확인 |
@@ -646,8 +637,6 @@ HTTP 경계:
 | `hiddenBrands.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `historyChart.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `historyChart.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
-| `homeExperiment.js` | 런타임 모듈, 세부 책임은 코드 확인 |
-| `homeExperiment.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `homeRollout.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `lazyRetry.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `lazyRetry.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
@@ -703,6 +692,7 @@ HTTP 경계:
 | `shortShareLink.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `shortShareRedirect.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `sourceProps.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
+| `ssrHome.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `ssrJson.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `ssrJson.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `surveyQuestions.js` | 런타임 모듈, 세부 책임은 코드 확인 |

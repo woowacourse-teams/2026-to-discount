@@ -17,8 +17,9 @@ import { applyFilters, categoryFromSearch, isSpecialCategory, searchWithCategory
 const HiddenBrandsSheet = lazy(() => importRetry(() => import('./HiddenBrandsSheet.jsx')))
 const HideBrandAsk = lazy(() => importRetry(() => import('./HideBrandAsk.jsx')))
 // 정적으로 싣는다. lazy면 카드마다 하이드레이션 경계가 생겨, 조각을 받는 동안 급한 갱신이 닿으면 React가
-// 서버 화면을 버리고 다시 그렸다(React #421 x 카드 수, TBT 2.3초, 2026-10-14). 15KB.
-import CouponCard from './CouponCard.jsx'
+// 서버 화면을 버리고 다시 그렸다(React #421 x 카드 수, TBT 2.3초, 2026-10-14). 서버도 이 카드를 그려 브라우저가 이어받는다(#546).
+import V2Card from './shells/my-brands-v2/V2Card.jsx'
+import './shells/my-brands-v2/my-brands-v2.css'
 import { nextReaction, reactionOf, readReactions, setReaction } from './brandReactions.js'
 import { applyHidden, readHidden, revivedNames, setRule, showBrand } from './hiddenBrands.js'
 
@@ -92,9 +93,9 @@ function routeFilters() {
 // initial은 서버 렌더(SSR, api/ssr.js)가 요청 시점에 받은 데이터다. 있으면 첫 화면을 그걸로
 // 그리고 같은 값을 다시 부르지 않는다. 첫 렌더는 서버와 같아야 하므로 브라우저에만 있는 값
 // (localStorage, 시각, 화면 폭)은 전부 effect에서 읽는다.
-// Card: 카드 한 장을 그리는 컴포넌트. 기본은 운영 쿠폰 카드이고, 홈 시안(shells/)이 자기 카드를 끼워 넣을 때만 바꾼다.
-// mainClassName: 본문 <main>에 더하는 클래스(시안의 스타일 걸이). 둘 다 기본값이면 운영 동작은 그대로다.
-export default function App({ initial = null, Card = CouponCard, mainClassName }) {
+// Card: 카드 한 장을 그리는 컴포넌트. 기본은 홈 카드(V2Card)다.
+// mainClassName: 본문 <main>에 더하는 클래스(카드 스타일 걸이, my-brands-v2.css가 `.v2` 아래에 선다).
+export default function App({ initial = null, Card = V2Card, mainClassName = 'v2' }) {
   const [pushToggleSlot, setPushToggleSlot] = useState(null)
   // 알림 토글 자리는 ref가 붙을 때 받는다. 급한 업데이트로 받으면 하이드레이션 중인 쿠폰 카드(Suspense)가
   // 업데이트를 받아 통째로 다시 그려져, a홈이 서버 화면 -> 운영 카드 -> 쿠폰 카드로 바뀌어 보였다(React #421,
@@ -194,9 +195,6 @@ export default function App({ initial = null, Card = CouponCard, mainClassName }
       } catch { /* 주소를 못 고치면 그대로 */ }
     })
   }, [filters.categories])
-  // 쿠폰 카드 CSS. 서버 렌더와 그 실패 때 보내는 사전 렌더링 HTML 모두 <head>에 링크가 있어(api/ssr.js) 캐시로 끝난다.
-  // 개발 서버(vite)에서만 여기서 처음 받는다.
-  useEffect(() => { import('./styles/coupon-card.css') }, [])
   const [mounted, setMounted] = useState(false)
   useEffect(() => { setMounted(true); goLive() }, []) // 하이드레이션이 끝났으니 오픈 시각 판정을 실시간으로(pageNow.js)
   // 첫 방문 안내(firstVisitGuide.js). 2026-10-14부터 ?guide=1로만 뜬다. 카드가 그려진 뒤에 띄운다.

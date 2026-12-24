@@ -1,4 +1,4 @@
-// 내 제보 목록 그리기(설계 311). couponCard.test.js처럼 esbuild로 JSX를 묶어 renderToStaticMarkup으로 본다.
+// 내 제보 목록 그리기(설계 311). esbuild로 JSX를 묶어 renderToStaticMarkup으로 본다.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
