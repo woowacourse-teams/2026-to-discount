@@ -253,23 +253,29 @@ jobs:
       # App 토큰으로 같은 브랜치를 다시 checkout해 그 자격으로 push한다. 새 커밋이 없으면 건너뛰고 아래 확인이 잡는다.
       - name: 세션 커밋 보관
         id: keep
-        if: steps.start.outputs.sha != ''
+        # 세션이 실패(턴 한도 등)해도 커밋이 있으면 올린다(#537). 취소(사람 취소, 시간 초과)는 올리지 않는다.
+        if: "!cancelled() && steps.start.outputs.sha != ''"
         env:
           BRANCH: ${{ steps.branch.outputs.name }}
           START: ${{ steps.start.outputs.sha }}
         run: |
           case "$BRANCH" in feat/[0-9]*-*) ;; *) echo "feat/ 브랜치가 아니다: '$BRANCH'"; exit 1 ;; esac
+          # push 단계가 돌면 워킹 트리가 두 번째 checkout으로 바뀌어 커밋 안 된 변경이 사라진다. 먼저 떠 둔다.
+          mkdir -p "$RUNNER_TEMP/patches"
+          git diff HEAD > "$RUNNER_TEMP/patches/uncommitted.diff" || true
+          echo "n=$(git rev-list --count "$START..HEAD")" >> "$GITHUB_OUTPUT"
           if [ "$(git rev-parse HEAD)" = "$START" ]; then echo "새 커밋 없음, push 건너뜀"; exit 0; fi
           git format-patch "$START..HEAD" -o "$RUNNER_TEMP/patches"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
-      - if: steps.keep.outputs.branch != ''
+      - if: "!cancelled() && steps.keep.outputs.branch != ''"
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.keep.outputs.branch }}
           fetch-depth: 0
           token: ${{ steps.apptoken.outputs.token }}
       - name: 브랜치 push
-        if: steps.keep.outputs.branch != ''
+        id: push
+        if: "!cancelled() && steps.keep.outputs.branch != ''"
         env:
           BRANCH: ${{ steps.keep.outputs.branch }}
           START: ${{ steps.start.outputs.sha }}
@@ -288,7 +294,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/patches"
           git format-patch "$START..HEAD" -o "$RUNNER_TEMP/patches" || true
-          git diff HEAD > "$RUNNER_TEMP/patches/uncommitted.diff" || true
+          # 보관 단계가 이미 떠 둔 파일이 있으면 덮지 않는다(push 뒤 워킹 트리는 두 번째 checkout이라 비어 있다).
+          [ -s "$RUNNER_TEMP/patches/uncommitted.diff" ] || git diff HEAD > "$RUNNER_TEMP/patches/uncommitted.diff" || true
       - name: 구현 결과 보관
         if: always() && steps.start.outputs.sha != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -329,16 +336,31 @@ jobs:
           t=$(head -1 "$RUNNER_TEMP/pr-title.txt" 2>/dev/null || true)
           if [ -n "$t" ]; then gh pr edit "$pr" -R "$GH_REPO" --title "$t"; fi
       - name: 거부된 도구와 턴 수
+        id: turns
         if: always() && steps.claude.outputs.execution_file != ''
         env:
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
           jq -c '.[] | select(.type == "result") | {num_turns, subtype, api_error_status, error: (if .is_error then (.result // "" | .[0:300]) else null end), denied: [.permission_denials[]? | {tool_name, input: (.tool_input.command // .tool_input.file_path // "")}]}' "$EXEC_FILE" || true
+          # 턴 한도 판정은 문구가 아니라 결과의 subtype(error_max_turns)으로 한다. 못 읽으면 비워 둔다.
+          s=$(jq -r '[.[] | select(.type == "result") | .subtype // empty] | last // ""' "$EXEC_FILE" 2>/dev/null || true)
+          echo "subtype=$s" >> "$GITHUB_OUTPUT"
       - name: 실패하면 blocked 라벨과 원인 댓글
         if: (failure() || cancelled()) && steps.role.outputs.agent != ''
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+          PUSHED: ${{ steps.keep.outputs.n }}
+          PUSH_OK: ${{ steps.push.outcome }}
+          SUBTYPE: ${{ steps.turns.outputs.subtype }}
+          SESSION: ${{ steps.claude.outcome }}
         run: |
           gh issue edit "$ISSUE" --add-label blocked
+          # "멈췄다"는 세션이 실패해 커밋을 올린 경우만 쓴다. 세션은 성공했는데 뒤 확인이 실패하면(인계 댓글 없음 등) 아래 기존 문구로 로그를 보게 한다.
+          if [ "$SESSION" = failure ] && [ "$PUSH_OK" = success ] && [ "${PUSHED:-0}" -gt 0 ]; then
+            why="턴 한도 또는 오류"; [ "$SUBTYPE" = error_max_turns ] && why="턴 한도"
+            gh issue comment "$ISSUE" --body "구현 세션이 멈췄다($why). 브랜치 $BRANCH 에 커밋 ${PUSHED}개를 올렸다. PR은 draft 그대로다. 커밋 안 된 변경은 실행 페이지 Artifacts의 uncommitted.diff에 있다: $RUN_URL . 이어가려면 blocked 라벨을 떼고 /approve-design 을 다시 단다."
+            exit 0
+          fi
           gh issue comment "$ISSUE" --body "구현 세션이 실패했다. 로그와 보관된 패치는 실행 페이지의 Artifacts에 있다: $RUN_URL . 원인을 확인한 뒤 blocked 라벨을 떼고 /approve-design 을 다시 달면 다시 돈다."
