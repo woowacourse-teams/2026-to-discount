@@ -265,6 +265,10 @@ jobs:
         run: |
           if [ "$(git rev-parse HEAD)" != "$START" ]; then echo "그사이 원격 브랜치가 바뀌었다. 패치를 그 위에 적용한다"; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" am "$RUNNER_TEMP"/patches/*.patch
+          # 구조 문서를 다시 만든다. 세션이 파일을 더하고 안 만들어 구조 검사가 브랜치마다 실패하고 슬랙 알림이 났다(2026-11-03, 6건).
+          if [ -f scripts/generate_project_structure.py ]; then python3 scripts/generate_project_structure.py > /dev/null
+            if ! git diff --quiet -- docs/PROJECT-STRUCTURE.md; then git add docs/PROJECT-STRUCTURE.md
+              git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "docs: 구조 문서 재생성" -- docs/PROJECT-STRUCTURE.md; fi; fi
           git push origin "HEAD:refs/heads/$BRANCH"
       # 세션이 실패해도(턴 상한 등) 커밋을 잃지 않게 패치로 보관한다(14일). 2026-10-23 mono #153 반영이 40턴으로 실패해 커밋을 잃었다.
       - name: 반영 패치 만들기

@@ -9,7 +9,18 @@ import experiments as ex
 def FakeVisitor(dev=False, bot=None, widths=()):
     v = ex.Visitor("x")
     v.dev, v.bot, v.widths = dev, bot, set(widths)
+    # 창 조절 판정은 #511부터 세션별 폭을 본다. 한 세션에서 본 폭으로 채운다. devices는 비워 둔다.
+    if widths:
+        v.sess_widths["s"] = set(widths)
     return v
+
+
+def test_widths_seen_in_different_sessions_are_not_a_resize():
+    """#511: 모니터 두 대, 다른 날, 폰 회전은 사람이다. 폭 800과 1440을 다른 세션에서 봤으면 제외하지 않는다."""
+    v = FakeVisitor()
+    v.sess_widths["s1"] = {800}
+    v.sess_widths["s2"] = {1440}
+    assert ex.excluded(v) is None
 
 
 def test_every_exclusion_reason_drops_the_visitor():

@@ -379,9 +379,14 @@ def population(people, args):
     return [v for v in people.values() if keep(v, args)]
 
 
+def _split(text):
+    """쉼표로 나눈 이름들. 앞뒤 공백과 빈 조각은 버린다."""
+    return tuple(g.strip() for g in text.split(",") if g.strip())
+
+
 def goals(args):
     """전환으로 볼 이벤트들. 쉼표로 여럿 받는다 — 합집합이다."""
-    return tuple(g.strip() for g in args.goal.split(",") if g.strip())
+    return _split(args.goal)
 
 
 # ---- 명령 -------------------------------------------------------------
@@ -726,14 +731,17 @@ def cmd_features(people, rows, args):
 
 def cmd_top(people, rows, args):
     pop = {v.id for v in population(people, args)}
+    events = set(_split(args.event))   # 쉼표로 여럿이면 합집합. 한 사람이 같은 값을 두 이벤트에서 내도 한 번 센다
     seen = collections.defaultdict(set)
     for _, vid, ev, props, _ts, _sid, _path in rows:
-        if ev != args.event or vid not in pop:
+        if ev not in events or vid not in pop:
             continue
         val = props.get(args.prop)
         if val:
             seen[val].add(vid)
     print("%s의 %s별 도달 인원" % (args.event, args.prop))
+    if not seen:
+        print("해당 이벤트에 %s 값이 있는 사람이 없다" % args.prop)
     for val, who in sorted(seen.items(), key=lambda kv: -len(kv[1]))[:args.limit]:
         print("  %-24s %5d" % (val, len(who)))
 
@@ -862,6 +870,28 @@ def main(argv=None):
     COMMANDS[args.command](people, rows, args)
 
 
+def _top_output(event):
+    """cmd_top을 다른 사람이 낸 두 이벤트 행에 돌려 {값: 인원}으로 돌려준다."""
+    import contextlib
+    import io
+    people = {"p1": Visitor("p1"), "p2": Visitor("p2")}
+    for v in people.values():
+        v.days = {"d"}
+    rows = [("d", "p1", "offer_link_click", {"brand": "A"}, "1", "s", "/"),
+            ("d", "p2", "banner_click", {"brand": "B"}, "1", "s", "/")]
+    args = argparse.Namespace(event=event, prop="brand", limit=10, include_dev=False,
+                              include_bots=False, only=None, since=None, until=None)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        cmd_top(people, rows, args)
+    got = {}
+    for line in buf.getvalue().splitlines()[1:]:
+        parts = line.split()
+        if len(parts) == 2 and parts[1].isdigit():
+            got[parts[0]] = int(parts[1])
+    return got
+
+
 def selftest():
     """계산이 틀리면 여기서 걸린다."""
     z, p = ztest(200, 575, 57, 316)
@@ -881,6 +911,9 @@ def selftest():
     ns = argparse.Namespace(goal=GOAL)
     assert goals(ns) == ("offer_link_click", "banner_click"), goals(ns)
     assert goals(argparse.Namespace(goal="a, b ,")) == ("a", "b")
+
+    # top은 쉼표로 나눈 이벤트를 합집합으로 센다. 예전에는 늘 빈 표였다.
+    assert _top_output(GOAL) == {"A": 1, "B": 1}, _top_output(GOAL)
 
     v = Visitor("x")
     v.sess_widths = {"s1": {390}, "s2": {1280}}
