@@ -93,7 +93,7 @@ function Dialog({ children, label, onClose, busy = false, className = '', inacti
   </div>, document.body)
 }
 
-// 닫기 확인 창. 하단 카드의 ×가 연다.
+// 닫기 확인 창. 설문 카드의 ×가 연다.
 export default function CloseConfirm({ survey }) {
   const { busy, confirmClose } = survey
   return confirmClose && <Dialog label="pmf-close-title" onClose={survey.cancelClose} busy={busy} className="pmf-confirm">
@@ -107,50 +107,32 @@ export default function CloseConfirm({ survey }) {
   </Dialog>
 }
 
-export function InlineSurveyCard({ survey }) {
+export function InlineSurveyCard({ survey, displayedAfterCard }) {
   const { draft, busy, complete, markViewed, isPreview } = survey
   const heading = useRef(null)
-  const card = useRef(null)
-  const content = useRef(null)
-
-  useLayoutEffect(() => {
-    const element = card.current
-    const body = content.current
-    if (!element || !body || typeof ResizeObserver !== 'function') return
-
-    function fitContent() {
-      element.style.setProperty('--pmf-inline-content-height', `${body.offsetHeight}px`)
-    }
-
-    fitContent()
-    const observer = new ResizeObserver(fitContent)
-    observer.observe(body)
-    return () => observer.disconnect()
-  }, [])
 
   useEffect(() => {
     if (complete || !heading.current) return
     if (isPreview) heading.current.scrollIntoView({ block: 'center' })
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5)) return
-      markViewed()
+      markViewed(displayedAfterCard)
       observer.disconnect()
     }, { threshold: 0.5 })
     observer.observe(heading.current)
     return () => observer.disconnect()
-  }, [complete, markViewed, isPreview])
+  }, [complete, markViewed, displayedAfterCard, isPreview])
 
   function pick(choice) {
     if (busy) return
-    markViewed()
+    markViewed(displayedAfterCard)
     survey.interact('option_selected', { question: 'choice', step: 1, value: choice })
     survey.submitChoice(choice)
   }
 
-  return <section ref={card} className="pmf-modal pmf-inline pmf-bottom-card" aria-labelledby={complete ? undefined : 'pmf-inline-title'}>
+  return <section className="pmf-inline" aria-labelledby={complete ? undefined : 'pmf-inline-title'}>
     <button className="pmf-x" type="button" aria-label="설문 닫기" disabled={busy}
-      onClick={complete ? () => { if (survey.canFollowUp && !survey.followUpComplete) survey.skipFollowUp(); survey.hideComplete() } : () => survey.requestClose('dock_card')}>×</button>
-    <div ref={content} className="pmf-inline__content">
+      onClick={complete ? () => { if (survey.canFollowUp && !survey.followUpComplete) survey.skipFollowUp(); survey.hideComplete() } : () => survey.requestClose()}>×</button>
       {complete ? <div key={survey.followUpComplete ? 'follow-up-complete' : 'complete'} className="pmf-inline__result">
         {survey.canFollowUp && !survey.followUpComplete
           ? <InlineFollowUp survey={survey} />
@@ -161,7 +143,7 @@ export function InlineSurveyCard({ survey }) {
         <div className="pmf-heading" ref={heading}>
           <h2 id="pmf-inline-title">{PMF_QUESTION}</h2>
         </div>
-        <div role="group" aria-labelledby="pmf-inline-title" className="pmf-options">
+        <div role="group" aria-labelledby="pmf-inline-title" className="pmf-options pmf-options--pair">
           {PMF_OPTIONS.map(([value, label]) => <button key={value} type="button" disabled={busy}
             className={draft.choice === value ? 'pmf-option is-selected' : 'pmf-option'} onClick={() => pick(value)}>
             {label}
@@ -170,7 +152,6 @@ export function InlineSurveyCard({ survey }) {
         {busy && <p role="status" className="pmf-inline__saving">저장 중…</p>}
         {survey.error && !survey.confirmClose && <p role="alert" className="pmf-error">{survey.error}</p>}
       </div>}
-    </div>
   </section>
 }
 

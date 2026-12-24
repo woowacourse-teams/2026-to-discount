@@ -43,41 +43,24 @@ html:has(body.has-pmf-modal) { overflow: hidden; }
 .pmf-options { grid-auto-rows: 44px; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .pmf-modal { transition: none; } .pmf-heading, .pmf-option, .pmf-other { animation: none; } .pmf-option, .pmf-submit, .pmf-close { transition: none; } }
 
-
-
-.pmf-inline {
-  grid-column: 1 / -1;
-  justify-self: center;
-  margin-inline: auto;
-  transform: none;
-  box-shadow: 0 4px 12px rgba(40,25,10,.06);
-  box-sizing: content-box;
-  width: min(calc(100% - 42px), 338px);
-  height: var(--pmf-inline-content-height, auto);
-  overflow: clip;
-  transition: height .28s cubic-bezier(.22, .8, .25, 1);
-}
-.pmf-inline__content, .pmf-inline__question, .pmf-inline__result { display: flow-root; }
-.pmf-inline__question { animation: pmf-inline-reveal .22s ease-out both; }
-.pmf-inline__result { animation: pmf-inline-reveal .24s ease-out .05s both; }
-@keyframes pmf-inline-reveal {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pmf-inline { transition: none; }
-  .pmf-inline__question, .pmf-inline__result { animation: none; }
-}
-.pmf-inline .pmf-x { top: 6px; right: 6px; }
-.pmf-inline .pmf-heading { padding-right: 24px; }
-.pmf-inline .pmf-heading h2 { min-height: 0; }
-.pmf-inline__thanks { margin: 0; text-align: center; font-weight: 700; }
-.pmf-inline button.pmf-option { color: var(--text); font-family: inherit; }
-.pmf-inline button.pmf-option.is-selected { color: var(--sale); }
-.pmf-inline__thanks { padding-inline: 26px; }
-.pmf-inline__follow-up { margin-top: 16px; }
-.pmf-inline__saving { margin: 8px 0 0; color: var(--text-muted); font-size: .875rem; }
-/* 하단 카드: 목록 끝에서 흐름에 놓이고, 스크롤하는 동안 화면 아래에 붙는다. 맨 끝까지 내리면 자리를 차지해 내용을 가리지 않는다. */
-.pmf-bottom { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + .5rem); z-index: 49; display: flex; justify-content: center; margin-top: 1rem; pointer-events: none; }
-.pmf-bottom .pmf-bottom-card { pointer-events: auto; box-shadow: 0 4px 12px rgba(40,25,10,.1), 0 12px 32px rgba(40,25,10,.14); }
-html.has-bottom-banner .pmf-bottom { bottom: calc(var(--banner-dock-h) + .5rem); }
+/* 목록 사이 설문 카드. 높이를 재거나 정하지 않는다. 내용만큼 늘어나야 잘리지 않는다(2026-12-24, 아래 38px이 잘렸다). */
+.pmf-inline { position: relative; grid-column: 1 / -1; align-self: start; padding: 20px; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 8px rgba(0, 0, 0, .03); }
+.pmf-inline__question, .pmf-inline__result { animation: pmf-inline-reveal .22s ease-out both; }
+@keyframes pmf-inline-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .pmf-inline__question, .pmf-inline__result { animation: none; } }
+.pmf-inline .pmf-x { top: 12px; right: 12px; background: none; }
+.pmf-inline .pmf-heading { margin: 0 32px 16px 0; }
+.pmf-inline .pmf-heading h2 { min-height: 0; font-size: 1.1rem; }
+/* 보기는 글자 폭만큼의 알약. 첫 문항만 두 칸으로 맞춘다. */
+.pmf-inline .pmf-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.pmf-inline .pmf-options--pair { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: auto; }
+.pmf-inline .pmf-option { height: auto; padding: 10px 16px; border: 0; border-radius: 999px; background: var(--sale-weak); color: var(--sale); font-family: inherit; font-size: .9375rem; font-weight: 600; word-break: keep-all; }
+.pmf-inline .pmf-options--pair .pmf-option { min-height: 48px; border-radius: 12px; }
+.pmf-inline .pmf-option:active, .pmf-inline .pmf-option.is-selected, .pmf-inline .pmf-submit { background: var(--sale); color: #fff; }
+.pmf-inline .pmf-option:disabled:not(.is-selected) { opacity: .5; }
+.pmf-inline .pmf-other { margin: 16px 0 12px; }
+.pmf-inline .pmf-submit { border: 0; border-radius: 12px; }
+.pmf-inline .pmf-text-button { display: block; min-height: 44px; margin: 4px auto -12px; padding: 0 16px; font-size: .875rem; }
+.pmf-inline :focus-visible { outline: 2px solid var(--sale); outline-offset: 2px; }
+.pmf-inline__thanks { margin: 0; padding-inline: 28px; text-align: center; font-weight: 700; }
+.pmf-inline__saving { margin: 12px 0 0; color: var(--text-muted); font-size: .875rem; }
