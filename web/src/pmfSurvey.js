@@ -77,7 +77,7 @@ export function submission(draft, context) {
 }
 
 export function canPreviewSurvey(env) {
-  return env.DEV === true || env.VITE_APP_ENV === 'development'
+  return true // 프리뷰 브랜치 전용(병합하지 않는다): 설문 미리보기 버튼을 켠다
 }
 
 export function canAdvanceQuestion(question, draft) {
