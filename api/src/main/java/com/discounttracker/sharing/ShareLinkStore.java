@@ -102,14 +102,18 @@ public class ShareLinkStore {
     private String createLocked(Target target) throws IOException {
         if (!target.valid()) throw new IllegalArgumentException("Invalid share target");
         refreshIfGrown(false);
+        // 잠금 안이라 쓰는 중인 다른 프로세스는 없으니 \n 없는 꼬리는 최종 상태다.
+        // 줄바꿈으로 끊어 새 줄과 붙지 않게 하고, 그 꼬리를 한 번 더 읽는다. 완결 JSON이면 반영되고 깨졌으면 경고 후 건너뛴다.
+        if (endsWithoutNewline()) {
+            Files.writeString(path, "\n", StandardOpenOption.APPEND);
+            refreshIfGrown(false);
+        }
         if (codes.containsKey(target)) return codes.get(target);
         byte[] bytes = new byte[12];
         String code;
         do { random.nextBytes(bytes); code = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); } while (entries.containsKey(code));
         Files.createDirectories(path.getParent());
-        // 잠금 안이라 쓰는 중인 다른 프로세스는 없다. \n 없이 끝난 반쪽 꼬리는 줄바꿈으로 끊어 새 줄과 붙지 않게 한다.
-        String prefix = endsWithoutNewline() ? "\n" : "";
-        Files.writeString(path, prefix + mapper.writeValueAsString(new Entry(code, target)) + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        Files.writeString(path, mapper.writeValueAsString(new Entry(code, target)) + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         readOffset = Files.size(path);
         entries.put(code, target);
         codes.put(target, code);
