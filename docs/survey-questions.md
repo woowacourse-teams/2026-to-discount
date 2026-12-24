@@ -7,10 +7,9 @@
 
 1. `web/src/App.jsx`가 페이지가 뜨자마자 `GET /api/survey?visitorId=...`로
    묻는다. 서버가 `eligible: true`를 주면 `surveyOn`이 켜진다.
-2. 켜지면 화면 우측 하단에 `SurveyDock.jsx`의 알약 배너가 뜬다
-   ("어떻게 쓰고 계신가요?"). 이 시점엔 아직 질문 내용이 안 보인다.
-3. 배너를 누르면 `SurveyCard.jsx`가 펼쳐진다. 여기서 실제 문항이
-   보인다.
+2. 켜지면 할인 목록 사이에 `SurveyCard.jsx`의 설문 카드가 뜬다(#544부터 눌러 열지 않는다).
+   첫 문항과 보기가 바로 보인다.
+3. 보기를 누르면 같은 자리에서 저장하고 이유 문항 하나를 잇는다.
 4. 첫 섹션에 답하면 "보내고 쿠폰 받기"가 눌린다. 나머지 섹션들은
    답 안 해도 보낼 수 있다(첫 섹션만 필수).
 5. 서버가 응답을 받고 원장에 적은 뒤 기프티콘 코드를 돌려주면 카드가
@@ -195,7 +194,6 @@ export const SECTIONS = [
 |---|---|
 | `web/src/surveyQuestions.js` | 문항 정의. **여기만 고치면 됨** |
 | `web/src/SurveyCard.jsx` | 펼친 카드를 그린다. 섹션을 순회해 렌더만 함 |
-| `web/src/SurveyDock.jsx` | 우측 하단 배너(펼치기 전) |
 | `web/src/App.css` | `.survey-*` 클래스. 머리 띠 색은 `.survey-header` |
 | `api/.../SurveyController.java` | `POST /api/survey`. `choice`(필수) + `answers`(선택) |
 | `api/.../SurveyService.java` | 첫 섹션 화이트리스트(`CHOICES`), 원장 기록 |
