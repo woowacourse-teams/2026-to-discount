@@ -76,3 +76,28 @@ def test_top_counts_every_event_in_a_comma_list():
 def test_top_says_so_when_nobody_matches():
     out = _top([("d", "p1", "page_view", {"brand": "A"}, "1", "s", "/")], "banner_click")
     assert "해당 이벤트에 brand 값이 있는 사람이 없다" in out
+
+
+class KstDayTest(unittest.TestCase):
+    def test_converts_to_korean_date(self):
+        assert experiments.kst_day("2026-12-23T16:30:00Z") == "2026-12-24"
+        assert experiments.kst_day("2026-12-23T16:30:00.123Z") == "2026-12-24"
+        assert experiments.kst_day("2026-12-24T00:30:00+09:00") == "2026-12-24"
+        assert experiments.kst_day("2026-12-24T09:00:00") == "2026-12-24"
+
+    def test_empty_and_broken_give_empty_string(self):
+        assert experiments.kst_day("") == ""
+        assert experiments.kst_day(None) == ""
+        assert experiments.kst_day("깨진 값") == ""
+
+    def test_load_uses_korean_day_for_rows_and_until(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        source = Path(temp.name) / "events.jsonl"
+        lines = [{"visitorId": "a", "event": "page_view", "ts": "2026-12-23T16:30:00Z"},
+                 {"visitorId": "b", "event": "page_view", "ts": "2026-12-23T14:00:00Z"}]
+        source.write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
+        people, rows = experiments.load(source)
+        assert people["a"].days == {"2026-12-24"} and people["b"].days == {"2026-12-23"}
+        people, rows = experiments.load(source, until="2026-12-24")
+        assert set(people) == {"b"}

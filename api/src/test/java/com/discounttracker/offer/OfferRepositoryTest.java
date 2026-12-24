@@ -3,7 +3,11 @@ package com.discounttracker.offer;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -59,6 +63,33 @@ class OfferRepositoryTest {
                 new ClassPathResource("data/does-not-exist.json"));
         repo.reload();
         assertTrue(repo.findAll().isEmpty());
+    }
+
+    @Test
+    void missingFileAfterLoadKeepsPreviousList(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, JSON);
+        OfferRepository repo = new OfferRepository(new FileSystemResource(file));
+        repo.reload();
+        assertEquals(2, repo.findAll().size());
+
+        Files.delete(file);
+
+        assertThrows(IllegalStateException.class, repo::reload);
+        assertEquals(2, repo.findAll().size());
+    }
+
+    @Test
+    void missingFileAfterEmptyLoadStillFails(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, "[]");
+        OfferRepository repo = new OfferRepository(new FileSystemResource(file));
+        repo.reload();
+        assertTrue(repo.findAll().isEmpty());
+
+        Files.delete(file);
+
+        assertThrows(IllegalStateException.class, repo::reload);
     }
 
     @Test

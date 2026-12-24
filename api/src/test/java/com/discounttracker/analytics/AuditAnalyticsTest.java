@@ -87,6 +87,6 @@ class AuditAnalyticsTest {
         Files.write(log, lines, StandardCharsets.UTF_8);
         Clock clock = Clock.fixed(Instant.parse("2026-10-14T06:00:00Z"), ZoneId.of("Asia/Seoul"));
         var idx = new PopularityIndex(new EventLog(log.toString(), new ObjectMapper()), new ObjectMapper(), clock);
-        assertTrue(idx.todayOf("bhc") <= 1);
+        assertTrue(idx.liveCounts("bhc", java.util.Set.of())[1] <= 1);
     }
 }

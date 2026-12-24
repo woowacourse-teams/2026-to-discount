@@ -16,6 +16,8 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadEnv } from 'vite'
 import { resolveApiBase } from '../src/apiBase.js'
+import { displayBestAmount, isBundle } from '../src/filters.js'
+import { OWN_LABEL } from '../src/platforms.js'
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
 const SITE = process.env.SITE_ORIGIN ?? 'https://beggars-five.vercel.app'
@@ -43,12 +45,19 @@ function esc(s) {
 
 const won = (n) => `${Number(n).toLocaleString('ko-KR')}원`
 
+// 자사 오퍼(own)는 PLATFORM_LABEL에 없다. 키를 그대로 찍지 않고 앱 화면과 같은 이름을 쓴다.
+const appLabel = (platform) => PLATFORM_LABEL[platform] ?? (platform === 'own' ? OWN_LABEL : platform)
+
+// 묶음 행사(1+1)의 amount는 정렬용 값이라 금액으로 적지 않는다. 원문을 적고, 원문이 없으면 null.
+const amountText = (o) => (isBundle(o) ? (o.rawText || null) : won(o.amount))
+
 // 오퍼 한 줄. 금액을 못 읽은 오퍼(rawText만 있는 것)는 싣지 않는다 —
 // 검색 결과에 "확인 필요"만 늘어놔 봐야 누른 사람이 속는다.
 function offerLine(o) {
   if (o.amount == null) return null
-  const app = PLATFORM_LABEL[o.platform] ?? o.platform
-  const bits = [`${app} ${won(o.amount)}`]
+  const text = amountText(o)
+  if (text == null) return null
+  const bits = [`${appLabel(o.platform)} ${text}`]
   if (o.qualifier) bits.push(`(${o.qualifier})`)
   if (o.minOrderAmount != null) bits.push(`· ${won(o.minOrderAmount)} 이상`)
   if (o.expiresAt) bits.push(`· ${o.expiresAt}까지`)
@@ -255,9 +264,10 @@ function tierLines(o) {
 }
 
 function offerSection(o) {
-  const app = PLATFORM_LABEL[o.platform] ?? o.platform
+  const app = appLabel(o.platform)
   const rows = []
-  if (o.amount != null) rows.push(['할인 금액', won(o.amount) + (o.qualifier ? ` (${o.qualifier})` : '')])
+  const text = o.amount != null ? amountText(o) : null
+  if (text != null) rows.push(['할인 금액', text + (o.qualifier ? ` (${o.qualifier})` : '')])
   if (o.minOrderAmount != null) rows.push(['최소 주문 금액', won(o.minOrderAmount)])
   if (o.expiresAt) rows.push(['사용 기한', o.expiresAt])
   if (o.badge) rows.push(['받는 방법', o.badge])
@@ -321,8 +331,9 @@ function socialMeta(type, title, desc, url) {
 export function brandPage(b, siblings, today, appTags) {
   const offers = (b.offers ?? []).filter((o) => o.amount != null)
   const cat = CATEGORY_LABEL[b.category]
-  const apps = offers.map((o) => PLATFORM_LABEL[o.platform] ?? o.platform)
-  const best = Math.max(...offers.map((o) => o.amount))
+  const apps = offers.map((o) => appLabel(o.platform))
+  // 앱 카드와 같은 기준(확정만, 랜덤·특정메뉴·품절·묶음 제외). 없으면 금액 구를 뺀다.
+  const best = displayBestAmount(offers)
   // 자사 배너(own)는 배달앱이 아니라 앱 이름에서 뺀다. 순서는 PLATFORM_LABEL 순서로 고정한다.
   const order = Object.values(PLATFORM_LABEL)
   const appNames = [...new Set(apps)].filter((a) => order.includes(a)).sort((x, y) => order.indexOf(x) - order.indexOf(y))
@@ -330,7 +341,7 @@ export function brandPage(b, siblings, today, appTags) {
   // 제목에는 그 브랜드가 실제로 있는 앱만 적는다. 네 앱을 다 적으면 한 앱뿐인 브랜드에서 거짓이 된다.
   const title = appNames.length > 1 ? `${b.name} 최고 할인 쿠폰 - ${appList} 비교`
     : appNames.length === 1 ? `${b.name} ${appList} 최고 할인 쿠폰` : `${b.name} 최고 할인 쿠폰`
-  const desc = `${b.name}${cat ? ` ${cat}` : ''} 배달 할인 쿠폰을 ${appList ? `${appList}에서 ` : ''}모아 비교했습니다. 최고 할인은 ${won(best)}이고, 선착순과 멤버십 할인, 최소주문 금액, 사용 기한까지 앱마다 확인할 수 있습니다.`
+  const desc = `${b.name}${cat ? ` ${cat}` : ''} 배달 할인 쿠폰을 ${appList ? `${appList}에서 ` : ''}모아 비교했습니다. ${best == null ? '' : `최고 할인은 ${won(best)}이고, `}선착순과 멤버십 할인, 최소주문 금액, 사용 기한까지 앱마다 확인할 수 있습니다.`
   const url = `${SITE}/brand/${encodeURIComponent(slugOf(b.name))}`
   return `<!doctype html>
 <html lang="ko">

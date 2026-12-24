@@ -115,6 +115,19 @@ class Visitor:
         return None
 
 
+_KST = datetime.timezone(datetime.timedelta(hours=9))
+
+
+def kst_day(ts):
+    """원장 시각(Z, +09:00 등)의 한국 날짜 YYYY-MM-DD. 빈 값, 깨진 값은 빈 문자열."""
+    try:
+        t = datetime.datetime.fromisoformat((ts or "").replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    # 오프셋이 없는 값은 쓰인 날짜 그대로 둔다(예전 ts[:10]과 같다).
+    return (t.astimezone(_KST) if t.tzinfo else t).date().isoformat()
+
+
 def load(src, until=None):
     """원장을 방문자 단위로 접는다. 이벤트 원문은 들고 있지 않는다.
 
@@ -132,7 +145,7 @@ def load(src, until=None):
                 e = json.loads(line)
             except ValueError:
                 continue
-            if until and (e.get("ts") or "")[:10] >= until:
+            if until and kst_day(e.get("ts")) >= until:
                 continue
             # 미리보기는 원장에 남기되 실험 방문자와 이벤트 집계에는 포함하지 않는다.
             props = e.get("props")
@@ -174,7 +187,7 @@ def load(src, until=None):
                 v.variant = e["variant"]
             if isinstance(e.get("dwellMs"), int):
                 v.dwell += e["dwellMs"]
-            day = (e.get("ts") or "")[:10]
+            day = kst_day(e.get("ts"))
             if e.get("ipHash"):
                 v.ips.add((day, e["ipHash"]))
             v.days.add(day)

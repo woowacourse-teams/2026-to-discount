@@ -345,11 +345,13 @@ public class BannerCatalog {
 
     @SuppressWarnings("unchecked")
     private List<Banner> read() {
-        if (!source.exists()) return List.of();
+        // 파일이 없거나 내용이 비면 읽지 못한 것이다. 빈 목록을 성공으로 돌리면 직전 배너가 조용히 사라진다(#538).
+        // 일부러 비울 때는 "banners: []" 또는 "banners:"를 쓴다.
+        if (!source.exists()) throw new IllegalStateException("banners.yml이 없다");
 
         try (InputStream in = source.getInputStream()) {
             Map<String, Object> root = new Yaml().load(in);
-            if (root == null) return List.of();
+            if (root == null) throw new IllegalStateException("banners.yml이 비었다");
             // 키 오타나 리스트가 아닌 값을 빈 목록으로 받으면 배너가 다 사라졌는데 reload가 성공한다. 실패로 돌려 이전 목록을 지킨다.
             if (!root.containsKey("banners")) throw new IllegalStateException("banners.yml에 최상위 banners 키가 없다: " + root.keySet());
             Object raw = root.get("banners");

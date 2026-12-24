@@ -395,9 +395,57 @@ class BannerCatalogTest {
     }
 
     @Test
-    void emptyOrMissingFileIsHarmless() {
-        assertTrue(catalogOn("", "2026-08-11").active().isEmpty());
-        assertTrue(catalogOn("banners: []", "2026-08-11").active().isEmpty());
+    void missingOrBlankFileAtStartupStartsEmptyButReportsFailure() {
+        BannerCatalog blank = catalogOn("", "2026-08-11");
+        assertTrue(blank.active().isEmpty());
+        assertFalse(blank.reload());
+
+        Clock clock = Clock.fixed(Instant.parse("2026-08-11T00:00:00Z"), SEOUL);
+        BannerCatalog missing = new BannerCatalog(
+                new org.springframework.core.io.ClassPathResource("does-not-exist-banners.yml"), clock, brands());
+        assertTrue(missing.active().isEmpty());
+        assertFalse(missing.reload());
+    }
+
+    @Test
+    void deliberatelyEmptyListIsASuccessfulRead() {
+        for (String yaml : List.of("banners: []", "banners:")) {
+            BannerCatalog catalog = catalogOn(yaml, "2026-08-11");
+            assertTrue(catalog.reload(), yaml);
+            assertTrue(catalog.active().isEmpty(), yaml);
+        }
+    }
+
+    @Test
+    void missingFileKeepsPreviousBanners(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path file = dir.resolve("banners.yml");
+        java.nio.file.Files.writeString(file, YAML);
+        BannerCatalog catalog = catalogFrom(file, "2026-08-11");
+        assertEquals(2, catalog.active().size());
+
+        java.nio.file.Files.delete(file);
+
+        assertFalse(catalog.reload());
+        assertEquals(2, catalog.active().size());
+    }
+
+    @Test
+    void blankFileKeepsPreviousBanners(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path file = dir.resolve("banners.yml");
+        java.nio.file.Files.writeString(file, YAML);
+        BannerCatalog catalog = catalogFrom(file, "2026-08-11");
+        assertEquals(2, catalog.active().size());
+
+        for (String blank : List.of("", "# 주석만\n")) {
+            java.nio.file.Files.writeString(file, blank);
+            assertFalse(catalog.reload(), blank);
+            assertEquals(2, catalog.active().size(), blank);
+        }
+    }
+
+    private BannerCatalog catalogFrom(java.nio.file.Path file, String isoDate) {
+        Clock clock = Clock.fixed(Instant.parse(isoDate + "T00:00:00Z"), SEOUL);
+        return new BannerCatalog(new org.springframework.core.io.FileSystemResource(file), clock, brands());
     }
 
     @Test

@@ -43,7 +43,8 @@ public class SurveyController {
                 throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST);
             }
             var state = pmf.status(visitorId, sessionId);
-            return Map.of("surveyId", state.surveyId(), "enabled", state.enabled(), "eligible", state.eligible(), "state", state.state());
+            return Map.of("surveyId", state.surveyId(), "enabled", state.enabled(), "eligible", state.eligible(),
+                    "state", state.state(), "round", state.round());
         }
         return Map.of("eligible", survey.eligible(visitorId), "open", survey.isOpen());
     }
@@ -85,8 +86,8 @@ public class SurveyController {
         }
         String ipHash = fingerprint.hash(request);
         String result = followUp
-                ? pmf.followUp(body.visitorId(), body.sessionId(), body.surveyId(), body.choice(), body.answers(), ipHash)
-                : pmf.finish(body.visitorId(), body.sessionId(), body.surveyId(), dismiss, body.choice(), body.answers(), ipHash);
+                ? pmf.followUp(body.visitorId(), body.sessionId(), body.surveyId(), body.choice(), body.answers(), ipHash, body.round())
+                : pmf.finish(body.visitorId(), body.sessionId(), body.surveyId(), dismiss, body.choice(), body.answers(), ipHash, body.round());
         int status = "ok".equals(result) ? 200 : "invalid_answer".equals(result) || "unknown_survey".equals(result) ? 400 : 409;
         return ResponseEntity.status(status).body(Map.of("ok", "ok".equals(result), "state", result));
     }
@@ -98,6 +99,6 @@ public class SurveyController {
      * 늘어도 서버를 안 고치게 자유 맵으로 받는다 — 대신 값은 서버가 거른다.
      */
     public record Submission(String visitorId, String choice, String text,
-                             Map<String, String> answers, String surveyId, String sessionId) {
+                             Map<String, String> answers, String surveyId, String sessionId, Integer round) {
     }
 }

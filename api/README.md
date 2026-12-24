@@ -63,7 +63,7 @@
 | `comparison/` | 별칭으로 브랜드를 묶고 앱별 칸을 정리해 할인 큰 순으로 세운다 | `BrandComparisonService`, `BrandComparison` |
 | `history/` | 할인 이력(`history.json`). 신규 여부 판정과 이력 그래프 | `HistoryRepository`, `OfferHistory` |
 | `analytics/` | 방문 이벤트 받기와 원장 기록, 인기, 설문, PostHog 전달 | `EventController`, `EventLog`, `PopularityIndex`, `SurveyService` |
-| `push/` | 웹 푸시 구독과 발송(배너 알림, 새 오퍼 알림) | `BannerNotificationService`, `NewOfferNotificationService` |
+| `push/` | 웹 푸시 구독과 발송(새 오퍼 알림. 배너 상태는 적기만 함) | `BannerNotificationService`, `NewOfferNotificationService` |
 | `web/` | 컨트롤러, CORS 허용 주소(`WebConfig`), 요청 ID, 오류 응답 | `BrandController`, `BannerController` |
 
 `OfferComparison`의 판정은 웹 `filters.js`에도 있다. 둘이 같은 판정표
@@ -283,9 +283,10 @@ banners:
 
 Push는 기본 비활성화다. `DISCOUNT_PUSH_ENABLED=true`, VAPID 공개 키와 비공개 키,
 `DISCOUNT_PUSH_STATE_PATH`가 모두 설정돼야 구독과 발송 API가 활성화된다. 비공개 키와
-상태 파일은 저장소에 넣지 않는다. 오전 11시에는 지난 24시간의 미발송 대상 배너를
-한 건으로 요약한다. 즉시 발송에 성공한 배너는 요약에서 제외한다. 배너의 `notify: true`가 알림 대상이고,
-`notifyImmediately: true`는 07:00 이상 22:00 미만에만 즉시 발송을 요청한다.
+상태 파일은 저장소에 넣지 않는다. 새 오퍼를 하루 한 건 보낸다(`NewOfferNotificationService`).
+한국 시각 11:00~11:30 안의 무작위 초에 한 번 보내고, 예약과 발송 상태는 상태 파일에 남아 재시작 뒤에도 이어진다.
+그날 대상이 없거나 활성 구독이 없으면 보내지 않는다. 배너의 `notify`, `notifyImmediately`는 상태 파일에
+적기만 하고 보내지 않는다(`BannerNotificationService`, 사용자 결정 2026-12-24 #539).
 
 구독은 기존 분석의 `visitorId`와 연결한다. 표시와 클릭 이벤트는 발송 토큰을 통해
 같은 `distinct_id`로 기록된다. Push endpoint와 암호화 키는 분석 이벤트에 남기지 않는다.

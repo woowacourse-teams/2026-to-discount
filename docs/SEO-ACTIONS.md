@@ -716,6 +716,11 @@ ADR-014가 막으려던 바로 그 상황이 검색 유입 경로에서만 계�
 `qualifier === '최대'`인 오퍼를 제외한다. 제외하고 나서 남는 확정 오퍼가
 없으면 금액을 요약에 쓰지 않는다.
 
+**처리됨(#545, 2026-12-24).** `best`를 `displayBestAmount(offers)`(`web/src/filters.js`)로
+구한다. `최대`뿐 아니라 랜덤, 특정메뉴, 품절, 묶음 행사도 빠지고, 확정 금액이 없으면
+"최고 할인은 N원이고," 구를 뺀다. 묶음 행사는 본문에 원문(`1+1`)을 적고 자사 오퍼는 `자사앱`으로 적는다.
+시험은 `web/src/prerenderBestAmount.test.js`.
+
 이건 API가 이미 하고 있는 판정과 같은 규칙이다
 (`api/src/main/java/com/discounttracker/comparison/BrandComparisonService.java`의
 `confirmedSortingAmount()`는 `"최대"`면 `null`을 돌려 정렬에서 뺀다).
