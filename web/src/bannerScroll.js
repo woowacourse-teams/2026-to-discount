@@ -21,11 +21,6 @@ export function slotToIndex(slot, count) {
   return (slot - 1 + count) % count
 }
 
-/** 실제 장 번호 -> 트랙 칸. */
-export function indexToSlot(index, count) {
-  return count < 2 ? index : index + 1
-}
-
 /** 사본 칸에 멈췄을 때 옮겨 갈 실제 칸. 사본이 아니면 null. */
 export function settleSlot(slot, count) {
   if (count < 2) return null

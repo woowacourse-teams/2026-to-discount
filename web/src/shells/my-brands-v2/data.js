@@ -1,7 +1,7 @@
 // 시안 my-brands-v2(#291)의 얇은 어댑터. 기존 모듈 값을 껍데기용 모양으로 옮기기만 한다.
 // 정렬, 최고 판정, 금액 비교는 여기서 하지 않는다(filters.js, couponModel.js가 한다).
 import {
-  applyFilters, defaultFilters, includesFrom, isBundle, isUpdated,
+  applyFilters, includesFrom, isBundle, isUpdated,
 } from '../../filters.js'
 import { amountText, beforeOpen, chipsOf, conditionTable, headOrder, minLabel, onCard, shortBrandName, splitOffers } from '../../couponModel.js'
 import { offerLink } from '../../offerLink.js'
@@ -124,30 +124,3 @@ export function cardsFor(brands, filters) {
   return applyFilters(brands, filters).map((b) => cardOf(b, include)).filter(Boolean)
 }
 
-/** 기본 필터(+ 고른 분류)로 거른 카드. */
-export function buildCards(brands, selectedCategories = []) {
-  return cardsFor(brands, { ...defaultFilters(), categories: new Set(selectedCategories) })
-}
-
-/** 뾰족한 꺾은선 경로. 이웃한 점을 직선(L)으로 잇고, 값이 없는 날(y가 null)에서 끊는다. 곡선(C)은 쓰지 않는다. */
-export function polyPaths(xy, bottom) {
-  const solid = []
-  const area = []
-  let run = null
-  const close = () => {
-    if (!run) return
-    const line = run.d.join(' ')
-    solid.push(line)
-    area.push(`${line} V${bottom} H${run.x0} Z`)
-    run = null
-  }
-  for (let i = 1; i < xy.length; i++) {
-    const a = xy[i - 1]
-    const b = xy[i]
-    if (a.y == null || b.y == null) { close(); continue }
-    if (!run) run = { x0: a.x, d: [`M${a.x} ${a.y}`] }
-    run.d.push(`L${b.x} ${b.y}`)
-  }
-  close()
-  return { solid, area }
-}
