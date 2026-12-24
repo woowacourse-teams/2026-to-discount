@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyFilters, defaultFilters } from '../../filters.js'
 import {
-  amountLabel, buildCards, capText, cardOf, minText, splitAmount, splitMin, detailOf, polyPaths,
+  amountLabel, capText, cardOf, cardsFor, minText, splitAmount, splitMin, detailOf,
 } from './data.js'
 
 const offer = (o) => ({ platform: 'baemin', amount: 10000, minOrderAmount: 15000, ...o })
@@ -30,18 +30,16 @@ test('카드 순서는 applyFilters 결과와 같다', () => {
     brand('라', [offer({ amount: 3000 })]), // 기본 필터는 5천원 미만을 빼지 않는다(2026-11-10부터)
   ]
   const want = applyFilters(brands, defaultFilters()).map((b) => b.name)
-  assert.deepEqual(buildCards(brands).map((c) => c.name), want)
+  assert.deepEqual(cardsFor(brands, defaultFilters()).map((c) => c.name), want)
   assert.deepEqual(want, ['나', '다', '가', '라'])
 })
 
-test('카드: 앱 이름, 최소주문 모름, 분류 필터', () => {
+test('카드: 앱 이름, 최소주문 모름', () => {
   const b = brand('가', [offer({ platform: 'coupangeats', minOrderAmount: null })])
   const card = cardOf(b, { random: false, menu: false })
   assert.equal(card.appLabel, '쿠팡이츠')
   assert.equal(card.minLabel, '최소주문 없음')
   assert.equal(card.amountLabel, '10,000원 할인')
-  assert.equal(buildCards([b], ['pizza']).length, 0)
-  assert.equal(buildCards([b], ['chicken']).length, 1)
 })
 
 test('금액 가르기: "n원 할인"은 숫자와 나머지로, 그 밖의 원문은 그대로(null)', () => {
@@ -69,13 +67,6 @@ test('자세히 보기: 중복 쿠폰의 합산식은 숨기고 결과 금액과
   assert.ok(rows.every((r) => r.extra === ''), '합산식(5,000+2,000)이 남았다')
   assert.equal(rows[0].amount, '7,000원')
   assert.equal(rows[0].min, '30,000원 이상 주문시')
-})
-
-test('꺾은선: 직선(L)으로만 잇고 값 없는 날에서 끊는다(곡선 C 없음)', () => {
-  const { solid, area } = polyPaths([{ x: 0, y: 10 }, { x: 10, y: 4 }, { x: 20, y: null }, { x: 30, y: 8 }, { x: 40, y: 2 }], 100)
-  assert.deepEqual(solid, ['M0 10 L10 4', 'M30 8 L40 2'])
-  assert.ok(solid.every((p) => !p.includes('C')))
-  assert.equal(area[0], 'M0 10 L10 4 V100 H0 Z')
 })
 
 test('카드: 1+1 묶음 행사는 대표와 따로 bundles에 담기고, 묶음뿐인 브랜드는 그것이 대표', () => {

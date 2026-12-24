@@ -82,15 +82,11 @@ export async function currentSubscription({ navigatorValue = globalThis.navigato
   return worker.pushManager.getSubscription()
 }
 
-export async function refreshExistingSubscription({
-  visitorId,
-  analyticsEnabled,
-  navigatorValue = globalThis.navigator,
-  fetchValue = globalThis.fetch,
-} = {}) {
-  const subscription = await currentSubscription({ navigatorValue })
+// 앱 시작 때 브라우저에 이미 있는 구독을 서버에 다시 저장한다(브라우저가 주소를 바꿔도 다음 방문에 서버가 새 주소를 받는다).
+// 구독이 없으면 보내지 않는다. 재시도와 실패 표시는 retry(createPushSyncRetry)가 맡는다.
+export function startSubscriptionSync({ subscription, retry, visitorId, analyticsEnabled, fetchValue } = {}) {
   if (!subscription) return false
-  await saveSubscription(subscription, visitorId, analyticsEnabled, fetchValue)
+  retry?.start(() => syncPushSubscription({ subscription, visitorId, analyticsEnabled, fetchValue }))
   return true
 }
 
