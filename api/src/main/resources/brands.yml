@@ -304,6 +304,7 @@ brands:
     category: chicken
     aliases: [훌랄라참숯바베큐치킨, 훌랄라참숯치킨, 훌랄라치킨, 훌랄라, hoolala, hoolala chicken]
     links:
+      yogiyo: yogiyolink://push.page/franchise?fr_id=125
       ddangyo: https://fdofd.ddangyo.com/gateway4.html?hJ6Eu25
       baemin: https://s.baemin.com/BY000Lpq7nDLj
 
@@ -785,6 +786,8 @@ brands:
     category: korean
     aliases: [호세야, 호세야 오리바베큐, 호세야 오리바비큐, 호세아, hoseya, hoseya duck barbecue]
 
+    links:
+      yogiyo: yogiyolink://push.page/franchise?fr_id=139
   양은이네동태:
     searchAliases: [양은이네, 양은이네 동태, yangeunine dongtae, yangeuni]
     # 배민 브랜드관이 쓰는 정식 상호. 클립보드 수집이 이 이름으로 들어와
