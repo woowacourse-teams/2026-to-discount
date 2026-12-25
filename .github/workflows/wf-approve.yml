@@ -69,20 +69,26 @@ jobs:
           # gh api 실패(권한 403 등)를 삼키면 검사 없음으로 보이므로 파일로 받아 set -e 로 단계를 실패시킨다.
           sha=$(gh pr view "$pr" -R "$REPO" --json headRefOid -q .headRefOid)
           gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[]' > "$RUNNER_TEMP/runs.json"
-          verdict=$(jq -s '{checks: .}' "$RUNNER_TEMP/runs.json" | jq -c --arg run "$GITHUB_RUN_ID" "$VERDICT_JQ")
+          # jq 한 번으로 판정한다. 파이프로 나누면 기본 셸(bash -e, pipefail 없음)에서 앞쪽 실패가 빈 판정으로 바뀌어 '검사 없음' 안내로 떨어진다(PR #578 리뷰).
+          verdict=$(jq -c -s --arg run "$GITHUB_RUN_ID" "{checks: .} | $VERDICT_JQ" "$RUNNER_TEMP/runs.json")
           echo "판정: $verdict"
           v=$(printf '%s' "$verdict" | jq -r .verdict)
-          if [ "$v" = failure ]; then
-            names=$(printf '%s' "$verdict" | jq -r '.failed | join(", ")')
-            echo "실패한 검사: $names. 고친 뒤 /approve 를 다시 단다. 실패가 예상된 검사(예: 워크플로 파일을 바꾸는 PR의 자동 리뷰 Workflow validation failed)라면 사람이 직접 병합한다." > "$RUNNER_TEMP/m.txt"
-            gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
-            exit 0
-          fi
-          if [ "$v" != success ]; then
-            echo "검사가 끝나지 않았거나 없다. 검사가 끝난 뒤 /approve 를 다시 단다." > "$RUNNER_TEMP/m.txt"
-            gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
-            exit 0
-          fi
+          case "$v" in
+            success) ;;
+            failure)
+              names=$(printf '%s' "$verdict" | jq -r '.failed | join(", ")')
+              echo "실패한 검사: $names. 고친 뒤 /approve 를 다시 단다. 실패가 예상된 검사(예: 워크플로 파일을 바꾸는 PR의 자동 리뷰 Workflow validation failed)라면 사람이 직접 병합한다." > "$RUNNER_TEMP/m.txt"
+              gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+              exit 0 ;;
+            pending|none)
+              echo "검사가 끝나지 않았거나 없다. 검사가 끝난 뒤 /approve 를 다시 단다." > "$RUNNER_TEMP/m.txt"
+              gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+              exit 0 ;;
+            *)
+              # 판정값을 못 얻었다. 미관측을 '검사 없음'으로 내지 않는다.
+              echo "판정 실패: '$verdict'"
+              exit 1 ;;
+          esac
           if gh pr merge "$pr" -R "$REPO" --squash --delete-branch --match-head-commit "$sha"; then
             echo "병합: #$pr"
           else

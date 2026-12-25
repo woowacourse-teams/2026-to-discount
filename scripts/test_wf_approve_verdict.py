@@ -18,9 +18,10 @@ def verdict_jq():
 
 
 def run(checks, run_id='999'):
+    # 워크플로와 같은 호출: gh api --jq '.check_runs[]' 가 낸 객체 줄들을 jq 한 번으로 모아 판정한다.
     assert shutil.which('jq'), 'jq 가 없다(skip 하지 않고 실패시킨다)'
-    p = subprocess.run(['jq', '-c', '--arg', 'run', run_id, verdict_jq()],
-                       input=json.dumps({'checks': checks}), capture_output=True, text=True,
+    p = subprocess.run(['jq', '-c', '-s', '--arg', 'run', run_id, '{checks: .} | ' + verdict_jq()],
+                       input=''.join(json.dumps(c) + '\n' for c in checks), capture_output=True, text=True,
                        encoding='utf-8', check=True)
     return json.loads(p.stdout)
 
@@ -63,6 +64,14 @@ class VerdictTest(unittest.TestCase):
 
     def test_skipped_does_not_fail_when_one_succeeds(self):
         self.assertEqual(run([done('a', 'skipped'), done('b', 'success')])['verdict'], 'success')
+
+    def test_only_neutral_is_success(self):
+        self.assertEqual(run([done('a', 'neutral')]), {'verdict': 'success', 'failed': []})
+
+    def test_other_conclusions_fail_in_order(self):
+        # else 갈래를 failure 로 좁히면 timed_out 검사가 있는 PR이 병합된다(PR #578 리뷰).
+        self.assertEqual(run([done('a', 'timed_out'), done('b', 'action_required'), done('c', 'success')]),
+                         {'verdict': 'failure', 'failed': ['a', 'b']})
 
     def test_own_run_excluded(self):
         own = 'https://github.com/o/r/actions/runs/999/job/1'
