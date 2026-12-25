@@ -36,6 +36,24 @@ jobs:
           IS_PR: ${{ github.event.issue.pull_request != null }}
           WHO: ${{ github.event.comment.user.login }}
           BODY: ${{ github.event.comment.body }}
+          # 판정식(설계 577). 입력은 {checks:[check run…]}, 출력은 {verdict, failed}. scripts/test_wf_approve_verdict.py 가 이 블록을 꺼내 시험한다.
+          VERDICT_JQ: |
+            [.checks[] | select((.details_url // "") | contains("/actions/runs/" + $run + "/") | not)] as $all
+            | [$all[] | select(.status == "completed" and (.conclusion | IN("success", "neutral"))) | .name] as $okn
+            | $all
+            | map(
+                if .status != "completed" then {n: .name, s: "pending"}
+                elif (.conclusion | IN("success", "neutral")) then {n: .name, s: "ok"}
+                elif .conclusion == "skipped" then empty
+                elif .conclusion == "cancelled" then
+                  (if (.name | IN($okn[])) then empty else {n: .name, s: "pending"} end)
+                else {n: .name, s: "fail"} end
+              ) as $c
+            | [$c[] | select(.s == "fail") | .n] as $f
+            | if ($f | length) > 0 then {verdict: "failure", failed: $f}
+              elif any($c[]; .s == "pending") then {verdict: "pending", failed: []}
+              elif any($c[]; .s == "ok") then {verdict: "success", failed: []}
+              else {verdict: "none", failed: []} end
         run: |
           # 첫 줄만 보고 앞뒤 공백은 무시한다(2026-10-22 tracker #24 '/approve ' 무시됨).
           first=$(printf '%s\n' "$BODY" | head -n1 | tr -d '[:space:]')
@@ -47,7 +65,31 @@ jobs:
             pr=$(gh pr list -R "$REPO" --state open --json number,headRefName -q "[.[] | select(.headRefName | startswith(\"feat/$NUM-\"))][0].number")
           fi
           if [ -z "$pr" ]; then echo "연결된 열린 PR 없음"; exit 0; fi
-          if gh pr merge "$pr" -R "$REPO" --squash --delete-branch; then
+          # 검사 판정(설계 577). check run만 본다(App에 statuses 권한이 없다). 기다리지 않는다: 검사와 같은 실행기를 쓰는 저장소에서 검사가 시작하지 못한다.
+          # gh api 실패(권한 403 등)를 삼키면 검사 없음으로 보이므로 파일로 받아 set -e 로 단계를 실패시킨다.
+          sha=$(gh pr view "$pr" -R "$REPO" --json headRefOid -q .headRefOid)
+          gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[]' > "$RUNNER_TEMP/runs.json"
+          # jq 한 번으로 판정한다. 파이프로 나누면 기본 셸(bash -e, pipefail 없음)에서 앞쪽 실패가 빈 판정으로 바뀌어 '검사 없음' 안내로 떨어진다(PR #578 리뷰).
+          verdict=$(jq -c -s --arg run "$GITHUB_RUN_ID" "{checks: .} | $VERDICT_JQ" "$RUNNER_TEMP/runs.json")
+          echo "판정: $verdict"
+          v=$(printf '%s' "$verdict" | jq -r .verdict)
+          case "$v" in
+            success) ;;
+            failure)
+              names=$(printf '%s' "$verdict" | jq -r '.failed | join(", ")')
+              echo "실패한 검사: $names. 고친 뒤 /approve 를 다시 단다. 실패가 예상된 검사(예: 워크플로 파일을 바꾸는 PR의 자동 리뷰 Workflow validation failed)라면 사람이 직접 병합한다." > "$RUNNER_TEMP/m.txt"
+              gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+              exit 0 ;;
+            pending|none)
+              echo "검사가 끝나지 않았거나 없다. 검사가 끝난 뒤 /approve 를 다시 단다." > "$RUNNER_TEMP/m.txt"
+              gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+              exit 0 ;;
+            *)
+              # 판정값을 못 얻었다. 미관측을 '검사 없음'으로 내지 않는다.
+              echo "판정 실패: '$verdict'"
+              exit 1 ;;
+          esac
+          if gh pr merge "$pr" -R "$REPO" --squash --delete-branch --match-head-commit "$sha"; then
             echo "병합: #$pr"
           else
             echo "자동 병합이 막혔다. 필수 검사 실패, 리뷰 규칙, draft 상태 중 하나가 원인이다. 막힌 조건을 풀고 /approve 를 다시 달거나, 사람이 직접 병합한다." > "$RUNNER_TEMP/m.txt"
