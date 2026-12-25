@@ -18,8 +18,8 @@
    - `gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[]'`를 파일로 받아 `jq -s '{checks: .}'`로 하나로 합친다.
 3. **자기 실행 제외는 실행 번호로.** check run의 `details_url`에 `/actions/runs/${{ github.run_id }}/`가 들어 있으면 뺀다. 잡 이름(`merge`)은 호출 쪽 잡 이름이 앞에 붙어 저장소마다 달라서 쓰지 않는다. jq에 `--arg run "$GITHUB_RUN_ID"`로 넘긴다.
 4. **판정 규칙** (식의 출력은 `{verdict, failed:[이름]}`):
-   - check run: `status != "completed"` → 도는 중. `conclusion`이 `success`·`neutral` → 성공, `skipped`·`cancelled` → 셈에서 뺌, 그 밖(`failure`, `timed_out`, `action_required`, `stale`, `startup_failure`) → 실패.
-   - 순서: 실패가 하나라도 있으면 `failure`(도는 중이 있어도 실패를 먼저 알림) → 도는 중이 있으면 `pending` → 성공이 0개면 `none`(검사 없음, 건너뜀·취소만 있음 포함) → `success`.
+   - check run: `status != "completed"` → 도는 중. `conclusion`이 `success`·`neutral` → 성공, `skipped` → 셈에서 뺌, `cancelled` → 같은 이름의 성공한 check run이 있으면 셈에서 뺌(같은 커밋에서 다시 돌려 통과), 없으면 도는 중, 그 밖(`failure`, `timed_out`, `action_required`, `stale`, `startup_failure`) → 실패.
+   - 순서: 실패가 하나라도 있으면 `failure`(도는 중이 있어도 실패를 먼저 알림) → 도는 중이 있으면 `pending` → 성공이 0개면 `none`(검사 없음, 건너뜀만 있음 포함) → `success`.
 5. **판정별 동작**
    - `success`: `gh pr merge "$pr" -R "$REPO" --squash --delete-branch --match-head-commit "$sha"`. 병합 실패 시 지금 댓글 그대로(그 사이 새 커밋이 오면 여기서 막힘).
    - `failure`: 병합하지 않고 `실패한 검사: a, b. 고친 뒤 /approve 를 다시 단다. 실패가 예상된 검사라면 사람이 직접 병합한다.` 댓글(워크플로 파일을 바꾸는 PR은 자동 리뷰가 늘 실패로 남는다).
@@ -39,15 +39,18 @@
   2. 실패: 하나 `failure`, 하나 도는 중 → `failure`, `failed`에 실패 이름.
   3. 도는 중: 하나 `in_progress`, 하나 성공 → `pending`.
   4. 검사 없음: 빈 입력 → `none`.
-  5. 건너뜀만: `skipped`와 `cancelled`만 → `none`.
+  5. 건너뜀만: `skipped`만 → `none`.
   6. 자기 실행 제외: `details_url`에 `/actions/runs/999/`인 도는 중 항목 + 성공 하나 → `success`.
   7. (status 시험은 뺀다. 대신) 건너뜀과 성공이 섞이면 → `success`.
+  8. 취소 + 다른 검사 성공: `pytest` 취소 + `review` 성공 → `pending`.
+  9. 취소 뒤 다시 돌려 성공: `pytest` 취소 + `pytest` 성공 → `success`.
+  10. 취소만: `pytest` 취소 → `pending`.
 
 CI: 기존에 `scripts/test_*.py`를 돌리는 자리가 있으면 거기에 포함. 없으면 `python -m unittest scripts/test_wf_approve_verdict.py`를 PR 확인 절에 적는다.
 
 ## 끝 조건
 
-- 위 시험 일곱 경우 통과.
+- 위 시험 열 경우 통과.
 - 검사 모두 성공한 PR에 `/approve` 한 번으로 병합(병합 뒤 실제 PR 한 건으로 확인).
 - 도는 중인 PR에 `/approve` → 병합 안 되고 안내 댓글(실제 PR 한 건으로 확인).
 
@@ -59,3 +62,4 @@ CI: 기존에 `scripts/test_*.py`를 돌리는 자리가 있으면 거기에 포
 ## 변경 이력
 
 - 2026-12-25: 이슈 댓글 반영. 커밋 상태(status)는 읽지 않고 check run만 본다(App에 `statuses` 권한이 없어 403으로 모든 `/approve`가 멈춘다). 결정 2, 4, 7과 시험 7번에서 상태 부분을 뺐다. 실패 댓글에 "실패가 예상된 검사라면 사람이 직접 병합한다"를 덧붙였다. 시험 파일은 pytest가 아니라 unittest이며 jq CLI가 있어야 한다.
+- 2026-12-25: PR #578 리뷰 반영. `cancelled`를 셈에서 무조건 빼면 시험이 취소되고 자동 리뷰만 성공한 커밋이 병합된다. 같은 이름의 성공한 check run이 있을 때만 빼고, 없으면 도는 중으로 본다. 결정 4와 시험 5, 8~10을 고쳤다.

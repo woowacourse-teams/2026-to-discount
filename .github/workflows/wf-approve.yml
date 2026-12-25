@@ -38,11 +38,15 @@ jobs:
           BODY: ${{ github.event.comment.body }}
           # 판정식(설계 577). 입력은 {checks:[check run…]}, 출력은 {verdict, failed}. scripts/test_wf_approve_verdict.py 가 이 블록을 꺼내 시험한다.
           VERDICT_JQ: |
-            [.checks[] | select((.details_url // "") | contains("/actions/runs/" + $run + "/") | not)]
+            [.checks[] | select((.details_url // "") | contains("/actions/runs/" + $run + "/") | not)] as $all
+            | [$all[] | select(.status == "completed" and (.conclusion | IN("success", "neutral"))) | .name] as $okn
+            | $all
             | map(
                 if .status != "completed" then {n: .name, s: "pending"}
                 elif (.conclusion | IN("success", "neutral")) then {n: .name, s: "ok"}
-                elif (.conclusion | IN("skipped", "cancelled")) then empty
+                elif .conclusion == "skipped" then empty
+                elif .conclusion == "cancelled" then
+                  (if (.name | IN($okn[])) then empty else {n: .name, s: "pending"} end)
                 else {n: .name, s: "fail"} end
               ) as $c
             | [$c[] | select(.s == "fail") | .n] as $f

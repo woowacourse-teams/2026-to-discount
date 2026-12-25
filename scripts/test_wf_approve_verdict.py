@@ -48,8 +48,18 @@ class VerdictTest(unittest.TestCase):
     def test_no_checks(self):
         self.assertEqual(run([]), {'verdict': 'none', 'failed': []})
 
-    def test_only_skipped_and_cancelled(self):
-        self.assertEqual(run([done('a', 'skipped'), done('b', 'cancelled')])['verdict'], 'none')
+    def test_only_skipped(self):
+        self.assertEqual(run([done('a', 'skipped'), done('b', 'skipped')])['verdict'], 'none')
+
+    def test_cancelled_without_success_is_pending(self):
+        # 시험이 취소되고 자동 리뷰만 성공하면 시험을 통과하지 못한 커밋이 병합된다(PR #578 리뷰).
+        self.assertEqual(run([done('pytest', 'cancelled'), done('review', 'success')])['verdict'], 'pending')
+
+    def test_cancelled_then_rerun_success(self):
+        self.assertEqual(run([done('pytest', 'cancelled'), done('pytest', 'success')])['verdict'], 'success')
+
+    def test_only_cancelled_is_pending(self):
+        self.assertEqual(run([done('pytest', 'cancelled')])['verdict'], 'pending')
 
     def test_skipped_does_not_fail_when_one_succeeds(self):
         self.assertEqual(run([done('a', 'skipped'), done('b', 'success')])['verdict'], 'success')
