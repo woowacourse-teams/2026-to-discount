@@ -1149,6 +1149,10 @@ brands:
       baemin: https://baemin.com/bridge/brand-lounge/detail?brandHomeId=1329&brandName=%ED%9E%99%EB%91%A5%EC%9D%B4+%EA%B3%B1%EB%8F%84%EB%A6%AC%ED%83%95
 
   # --- 분식/기타 ---
+  청년분식:
+    searchAliases: [청년 분식, cheongnyeon bunsik]
+    aliases: [청년 분식, cheongnyeon bunsik]
+    category: snack
   삼첩분식:
     searchAliases: [삼첩 분식, 삼첩, samcheop bunsik, samcheop]
     menus: [감자폭탄, 로제샹궈, 바질크림]

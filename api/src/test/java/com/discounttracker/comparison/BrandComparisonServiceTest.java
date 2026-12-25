@@ -418,6 +418,28 @@ class BrandComparisonServiceTest {
     }
 
     @Test
+    void cheongnyeonBunsikWithoutLinkStillShowsOnDdangyo() throws Exception {
+        String yaml = new String(new org.springframework.core.io.ClassPathResource("brands.yml")
+                .getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        OfferRecord record = OfferRecord.builder("ddangyo", "청년분식")
+                .amount(5000)
+                .needsReview(false)
+                .offerType("discount")
+                .rawText("5,000원 할인")
+                .capturedAt("2026-07-27T14:20:00+09:00")
+                .screenshotPath("p.jpg")
+                .minOrderAmount(14000)
+                .soldOut(false)
+                .build();
+        var result = serviceWith(List.of(record), yaml).compare();
+        assertEquals(1, result.size());
+        Offer offer = result.get(0).offers().get(0);
+        assertEquals("청년분식", result.get(0).brand().name());
+        assertEquals(5000, offer.amount());
+        assertEquals(14000, offer.minOrderAmount());
+    }
+
+    @Test
     void carriesDetailFieldsThroughToOffer() {
         // 상세 패널이 읽는 값 — 서비스는 해석하지 않고 그대로 흘려보낸다.
         OfferRecord detailed = OfferRecord.builder("yogiyo", "굽네치킨")
