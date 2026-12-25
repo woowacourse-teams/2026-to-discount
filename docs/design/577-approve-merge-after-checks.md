@@ -13,22 +13,20 @@
 ## 결정
 
 1. **판정은 `jq` 식 하나, 워크플로 안에 둔다.** 재사용 워크플로는 호출 저장소(tracker)에서 돌아 mono의 `scripts/`를 읽을 수 없다(체크아웃 단계가 없음). 그래서 식을 `wf-approve.yml`의 한 단계 `env.VERDICT_JQ`에 문자열로 두고, 시험은 그 문자열을 YAML에서 꺼내 고정 입력에 돌린다.
-2. **입력은 head 커밋의 check run(검사 실행)과 commit status(상태) 둘 다.** 외부 검사(Vercel 프리뷰 등)는 status로 온다.
+2. **입력은 head 커밋의 check run(검사 실행)만.** 커밋 상태(status)는 읽지 않는다(변경 이력 2026-12-25).
    - `pr=$(…)` 다음에 `sha=$(gh pr view "$pr" --json headRefOid -q .headRefOid)`.
-   - `gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[]'`와 `gh api --paginate "repos/$REPO/commits/$sha/statuses?per_page=100" --jq '.[]'`를 각각 받아 `jq -s`로 `{checks:[…], statuses:[…]}` 하나로 합친다.
-   - status는 같은 `context`가 여러 번 올 수 있으므로 가장 최근(API가 최신순으로 줌, 첫 항목) 하나만 센다.
+   - `gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[]'`를 파일로 받아 `jq -s '{checks: .}'`로 하나로 합친다.
 3. **자기 실행 제외는 실행 번호로.** check run의 `details_url`에 `/actions/runs/${{ github.run_id }}/`가 들어 있으면 뺀다. 잡 이름(`merge`)은 호출 쪽 잡 이름이 앞에 붙어 저장소마다 달라서 쓰지 않는다. jq에 `--arg run "$GITHUB_RUN_ID"`로 넘긴다.
 4. **판정 규칙** (식의 출력은 `{verdict, failed:[이름]}`):
    - check run: `status != "completed"` → 도는 중. `conclusion`이 `success`·`neutral` → 성공, `skipped`·`cancelled` → 셈에서 뺌, 그 밖(`failure`, `timed_out`, `action_required`, `stale`, `startup_failure`) → 실패.
-   - status: `pending` → 도는 중, `success` → 성공, `failure`·`error` → 실패.
    - 순서: 실패가 하나라도 있으면 `failure`(도는 중이 있어도 실패를 먼저 알림) → 도는 중이 있으면 `pending` → 성공이 0개면 `none`(검사 없음, 건너뜀·취소만 있음 포함) → `success`.
 5. **판정별 동작**
    - `success`: `gh pr merge "$pr" -R "$REPO" --squash --delete-branch --match-head-commit "$sha"`. 병합 실패 시 지금 댓글 그대로(그 사이 새 커밋이 오면 여기서 막힘).
-   - `failure`: 병합하지 않고 `실패한 검사: a, b. 고친 뒤 /approve 를 다시 단다.` 댓글.
+   - `failure`: 병합하지 않고 `실패한 검사: a, b. 고친 뒤 /approve 를 다시 단다. 실패가 예상된 검사라면 사람이 직접 병합한다.` 댓글(워크플로 파일을 바꾸는 PR은 자동 리뷰가 늘 실패로 남는다).
    - `pending`, `none`: 병합하지 않고 `검사가 끝나지 않았거나 없다. 검사가 끝난 뒤 /approve 를 다시 단다.` 댓글.
    - 세 경우 모두 `exit 0`(승인 거부는 워크플로 실패가 아님).
 6. **기다리지 않는다.** 폴링, `gh pr checks --watch`, `sleep`을 넣지 않는다. 실행기 한 대를 검사와 같이 쓰는 저장소에서 검사가 시작하지 못하기 때문.
-7. 권한: App 토큰으로 check run과 status를 읽는다. App에 `checks: read`, `statuses: read`(또는 contents read로 status)가 없으면 API가 403 → `set -e`로 단계 실패. 조용히 `none`으로 떨어지지 않게 `gh api` 실패를 삼키지 않는다(AGENTS.md "미관측을 0으로 내지 않음").
+7. 권한: App 토큰으로 check run을 읽는다. App 권한에 `checks: read`가 있음은 확인됨(이슈 댓글 2026-12-25). 못 읽으면 API가 403 → `set -e`로 단계 실패. 조용히 `none`으로 떨어지지 않게 `gh api` 실패를 삼키지 않는다(AGENTS.md "미관측을 0으로 내지 않음").
 
 ## 시험
 
@@ -43,7 +41,7 @@
   4. 검사 없음: 빈 입력 → `none`.
   5. 건너뜀만: `skipped`와 `cancelled`만 → `none`.
   6. 자기 실행 제외: `details_url`에 `/actions/runs/999/`인 도는 중 항목 + 성공 하나 → `success`.
-  7. status: 같은 context의 최신 `success`, 옛 `pending` → `success`. `error` → `failure`.
+  7. (status 시험은 뺀다. 대신) 건너뜀과 성공이 섞이면 → `success`.
 
 CI: 기존에 `scripts/test_*.py`를 돌리는 자리가 있으면 거기에 포함. 없으면 `python -m unittest scripts/test_wf_approve_verdict.py`를 PR 확인 절에 적는다.
 
@@ -57,3 +55,7 @@ CI: 기존에 `scripts/test_*.py`를 돌리는 자리가 있으면 거기에 포
 
 - 브랜치 보호 설정 변경, 필수 검사 목록 도입.
 - 검사가 끝나면 자동으로 다시 병합하는 기능.
+
+## 변경 이력
+
+- 2026-12-25: 이슈 댓글 반영. 커밋 상태(status)는 읽지 않고 check run만 본다(App에 `statuses` 권한이 없어 403으로 모든 `/approve`가 멈춘다). 결정 2, 4, 7과 시험 7번에서 상태 부분을 뺐다. 실패 댓글에 "실패가 예상된 검사라면 사람이 직접 병합한다"를 덧붙였다. 시험 파일은 pytest가 아니라 unittest이며 jq CLI가 있어야 한다.
