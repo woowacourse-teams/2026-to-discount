@@ -6,6 +6,7 @@ import com.discounttracker.comparison.BrandComparison;
 import com.discounttracker.comparison.BrandComparisonService;
 import com.discounttracker.offer.OfferRepository;
 import com.discounttracker.push.BannerNotificationService;
+import com.discounttracker.history.HistoryBundles;
 import com.discounttracker.history.HistoryRepository;
 import com.discounttracker.history.HistoryResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,8 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -34,13 +33,13 @@ public class BrandController {
     private final PopularityIndex popularity;
     private final BannerNotificationService notifications;
     private final HistoryRepository history;
-    private final Clock clock;
+    private final HistoryBundles bundles;
 
     public BrandController(BrandComparisonService service, OfferRepository offers,
                            BannerCatalog banners, PopularityIndex popularity,
                            BannerNotificationService notifications,
-                           HistoryRepository history, Clock clock) {
-        this.clock = clock;
+                           HistoryRepository history, HistoryBundles bundles) {
+        this.bundles = bundles;
         this.history = history;
         this.service = service;
         this.offers = offers;
@@ -58,7 +57,7 @@ public class BrandController {
     public ResponseEntity<HistoryResponse> history(@PathVariable String brand,
                                                    @RequestParam(defaultValue = "1m") String range) {
         try {
-            return ResponseEntity.ok(HistoryResponse.of(history.current(), brand, range, LocalDate.now(clock)));
+            return ResponseEntity.ok(bundles.get(brand, range));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -72,12 +71,7 @@ public class BrandController {
     @GetMapping("/history")
     public ResponseEntity<Map<String, HistoryResponse>> allHistory(@RequestParam(defaultValue = "1m") String range) {
         try {
-            var h = history.current();
-            var today = LocalDate.now(clock);
-            HistoryResponse.from(range, today); // 이력이 비어도 모르는 range는 400
-            Map<String, HistoryResponse> out = new java.util.TreeMap<>();
-            for (String brand : h.brands()) out.put(brand, HistoryResponse.of(h, brand, range, today));
-            return ResponseEntity.ok(out);
+            return ResponseEntity.ok(bundles.get(range)); // 이력이 비어도 모르는 range는 400
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
