@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -63,9 +65,19 @@ public class HistoryBundles {
     private Map<String, HistoryResponse> bundle(Snapshot s, String range) {
         return s.byRange().computeIfAbsent(range, k -> {
             Map<String, HistoryResponse> out = new TreeMap<>();
-            for (String brand : s.history().brands()) out.put(brand, compute.apply(s.history(), brand, k, s.today()));
+            for (String brand : s.history().brands()) out.put(brand, freeze(compute.apply(s.history(), brand, k, s.today())));
             return Collections.unmodifiableMap(out);
         });
+    }
+
+    /**
+     * 저장한 응답은 모든 요청과 스레드가 나눠 쓴다. 안쪽 목록과 맵까지 얼려, 누가 고쳐도 이후 응답이 조용히 바뀌지 않게 한다.
+     * byPlatform은 순서가 본문에 드러나므로 Map.copyOf가 아니라 LinkedHashMap 사본을 감싼다.
+     */
+    static HistoryResponse freeze(HistoryResponse r) {
+        Map<String, List<OfferHistory.Point>> byPlatform = new LinkedHashMap<>();
+        r.byPlatform().forEach((p, series) -> byPlatform.put(p, List.copyOf(series)));
+        return new HistoryResponse(r.brand(), List.copyOf(r.best()), r.summary(), Collections.unmodifiableMap(byPlatform));
     }
 
     private Snapshot current() {

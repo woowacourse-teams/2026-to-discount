@@ -1,0 +1,21 @@
+{"generatedAt": "2026-10-09T03:00:00Z",
+ "days": [
+  {"date": "2026-06-01", "platform": "coupangeats", "brand": "청년피자", "state": "published", "max": 3000},
+  {"date": "2026-08-01", "platform": "coupangeats", "brand": "청년피자", "state": "published", "max": 5000},
+  {"date": "2026-08-01", "platform": "baemin", "brand": "청년분식", "state": "published", "max": 4000},
+  {"date": "2026-09-20", "platform": "coupangeats", "brand": "청년피자", "state": "published", "max": 7000},
+  {"date": "2026-09-20", "platform": "baemin", "brand": "청년피자", "state": "published", "max": 6000},
+  {"date": "2026-09-20", "platform": "baemin", "brand": "청년분식", "state": "published", "max": 4500},
+  {"date": "2026-10-01", "platform": "coupangeats", "brand": "청년피자", "state": "withheld", "reason": "held_human", "max": 9000},
+  {"date": "2026-10-08", "platform": "coupangeats", "brand": "청년피자", "state": "published", "max": 10000},
+  {"date": "2026-10-08", "platform": "yogiyo", "brand": "청년분식", "state": "published", "max": 3000}
+ ],
+ "coverage": [
+  {"date": "2026-06-01", "platforms": ["coupangeats"]},
+  {"date": "2026-08-01", "platforms": ["coupangeats", "baemin"]},
+  {"date": "2026-09-20", "platforms": ["coupangeats", "baemin"]},
+  {"date": "2026-10-01", "platforms": ["coupangeats", "baemin"]},
+  {"date": "2026-10-05", "platforms": ["coupangeats", "baemin"]},
+  {"date": "2026-10-08", "platforms": ["coupangeats", "baemin", "yogiyo"]}
+ ]
+}

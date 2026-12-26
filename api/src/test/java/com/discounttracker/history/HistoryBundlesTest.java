@@ -2,7 +2,6 @@ package com.discounttracker.history;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -16,7 +15,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -87,14 +85,46 @@ class HistoryBundlesTest {
         assertEquals(List.of("청년분식", "청년피자"), List.copyOf(bundles.get("1m").keySet()));
     }
 
+    /** 1m 시작일 바로 그날(09-09)에 점이 있다. 하루가 지나면 묶음에서 그 점이 빠져야 한다. */
+    private static final String EDGE = """
+            {"days":[{"date":"2026-09-09","platform":"coupangeats","brand":"청년피자","state":"published","max":7000},
+                     {"date":"2026-10-08","platform":"coupangeats","brand":"청년피자","state":"published","max":10000}],
+             "coverage":[{"date":"2026-09-09","platforms":["coupangeats"]},{"date":"2026-10-08","platforms":["coupangeats"]}]}
+            """;
+
     @Test
     void nextDayComputesAgainAndShiftsStart() {
-        var before = bundles.get("1m");
+        file.body = EDGE;
+        assertTrue(repo.reload());
+        var before = bundles.get("1m").get("청년피자");
+        assertEquals(LocalDate.parse("2026-09-09"), before.best().get(0).date());
         clock.now = clock.now.plusSeconds(86400);
-        var after = bundles.get("1m");
-        assertNotSame(before, after);
+        var after = bundles.get("1m").get("청년피자");
         assertEquals(2, calls.get());
-        assertEquals(LocalDate.parse("2026-09-10"), HistoryResponse.from("1m", LocalDate.now(clock))); // 시작일이 하루 밀렸다
+        // 묶음이 낸 값 자체로 본다: 시작일 09-09가 빠지고 새 today로 계산한 값과 같다
+        assertEquals(LocalDate.parse("2026-10-08"), after.best().get(0).date());
+        assertEquals(HistoryResponse.of(repo.current(), "청년피자", "1m", LocalDate.parse("2026-10-10")), after);
+    }
+
+    /** 저장한 응답은 요청끼리 나눠 쓴다. 안쪽 목록과 맵을 고칠 수 없어야 한다. */
+    @Test
+    void sharedResponseCannotBeModified() {
+        var r = bundles.get("1m").get("청년피자");
+        assertFalse(r.best().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> r.best().clear());
+        assertThrows(UnsupportedOperationException.class, () -> r.byPlatform().put("x", List.of()));
+        assertFalse(r.byPlatform().get("coupangeats").isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> r.byPlatform().get("coupangeats").clear());
+        assertThrows(UnsupportedOperationException.class, () -> bundles.get("1m").put("x", r));
+    }
+
+    /** 얼려도 byPlatform 순서(본문에 드러난다)와 값은 그대로다. */
+    @Test
+    void freezeKeepsPlatformOrderAndValue() {
+        var raw = HistoryResponse.of(repo.current(), "청년피자", "1m", LocalDate.now(clock));
+        var frozen = HistoryBundles.freeze(raw);
+        assertEquals(raw, frozen);
+        assertEquals(List.copyOf(raw.byPlatform().keySet()), List.copyOf(frozen.byPlatform().keySet()));
     }
 
     @Test
@@ -133,22 +163,5 @@ class HistoryBundlesTest {
     @Test
     void knownBrandComesFromBundle() {
         assertSame(bundles.get("1m").get("청년피자"), bundles.get("청년피자", "1m"));
-    }
-
-    /** 계약: 캐시 묶음과 고치기 전 방식의 본문이 글자까지 같다. */
-    @Test
-    void bodyEqualsUncachedComputation() {
-        file.body = TWO;
-        repo.reload();
-        var mapper = JsonMapper.builderWithJackson2Defaults().build();
-        var h = repo.current();
-        var today = LocalDate.now(clock);
-        for (String range : List.of("1m", "3m", "all")) {
-            Map<String, HistoryResponse> old = new TreeMap<>();
-            for (String b : h.brands()) old.put(b, HistoryResponse.of(h, b, range, today));
-            var real = new HistoryBundles(repo, clock);
-            assertEquals(mapper.writeValueAsString(old), mapper.writeValueAsString(real.get(range)));
-            assertEquals(mapper.writeValueAsString(old.get("청년피자")), mapper.writeValueAsString(real.get("청년피자", range)));
-        }
     }
 }
