@@ -1,5 +1,9 @@
 package com.discounttracker.web;
 
+import com.discounttracker.banner.BannerCatalog;
+import com.discounttracker.banner.BannerProbe;
+import com.discounttracker.comparison.BrandComparisonService;
+import com.discounttracker.comparison.ComparisonProbe;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,6 +23,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.function.IntSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,34 +54,51 @@ class BrandsResponseContractTest {
 
     @Autowired MockMvc mvc;
     @Autowired SettableClock clock;
+    @Autowired BrandComparisonService comparison;
+    @Autowired BannerCatalog banners;
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
     void brandsResponseMatchesFile() throws Exception {
-        JsonNode actual = collect("/api/brands");
+        JsonNode[] actual = collect("/api/brands", () -> ComparisonProbe.computations(comparison));
         // 빈 응답끼리 같아서 통과하지 않게 먼저 본다.
-        for (String t : TIMES) assertTrue(actual.get(t).size() > 0, t + " 브랜드 수");
-        // 같은 요청을 한 번 더 불러도(들고 있던 결과) 같다.
-        assertEquals(actual, collect("/api/brands"));
-        matches("brands-response.json", actual);
+        for (String t : TIMES) assertTrue(actual[0].get(t).size() > 0, t + " 브랜드 수");
+        matches("brands-response.json", actual[0]);
+        // 같은 시각에 연달아 부른 두 번째(들고 있던 결과)도 파일과 같다.
+        matches("brands-response.json", actual[1]);
     }
 
     @Test
     void bannersResponseMatchesFile() throws Exception {
-        JsonNode actual = collect("/api/banners");
-        assertTrue(actual.get(TIMES[0]).size() > 0, "배너 수");
-        assertEquals(actual, collect("/api/banners"));
-        matches("banners-response.json", actual);
+        JsonNode[] actual = collect("/api/banners", () -> BannerProbe.activeComputations(banners));
+        assertTrue(actual[0].get(TIMES[0]).size() > 0, "배너 수");
+        matches("banners-response.json", actual[0]);
+        matches("banners-response.json", actual[1]);
     }
 
-    private JsonNode collect(String path) throws Exception {
-        var out = mapper.createObjectNode();
+    /**
+     * 시각마다 같은 요청을 연달아 두 번 부른다. [0]은 첫 번째(새로 계산), [1]은 두 번째(들고 있던 결과) 응답이다.
+     * 시각을 옮긴 뒤 첫 요청은 앞 시각의 유효 구간 밖이라 반드시 계산하고, 두 번째는 계산하지 않음을 센다.
+     */
+    private JsonNode[] collect(String path, IntSupplier computations) throws Exception {
+        var first = mapper.createObjectNode();
+        var second = mapper.createObjectNode();
         for (String t : TIMES) {
             clock.set(LocalDateTime.parse(t).atZone(SEOUL).toInstant());
-            String body = mvc.perform(get(path)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            out.set(t, mapper.readTree(body));
+            int before = computations.getAsInt();
+            first.set(t, request(path));
+            int afterFirst = computations.getAsInt();
+            // 세는 값이 실제로 움직인다는 양성 신호. 이게 없으면 아래 "늘지 않았다"가 빈 단언이 된다.
+            assertTrue(afterFirst > before, t + " 첫 요청은 계산한다");
+            second.set(t, request(path));
+            assertEquals(afterFirst, computations.getAsInt(), t + " 두 번째 요청은 들고 있던 결과를 쓴다");
         }
-        return out;
+        return new JsonNode[] {first, second};
+    }
+
+    private JsonNode request(String path) throws Exception {
+        String body = mvc.perform(get(path)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return mapper.readTree(body);
     }
 
     private void matches(String file, JsonNode actual) throws Exception {

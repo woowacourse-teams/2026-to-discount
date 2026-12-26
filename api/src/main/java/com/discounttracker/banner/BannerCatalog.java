@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * banners.yml을 읽어 오늘 띄울 배너를 제공한다. {@code BrandCatalog}를 본뜬다.
@@ -173,6 +174,7 @@ public class BannerCatalog {
             m = activeMemo;
             if (m != null && m.matches(snapshot, at)) return m.body();
             List<Banner> body = computeActive(snapshot, LocalDateTime.ofInstant(at, clock.getZone()));
+            activeComputations.incrementAndGet();
             activeMemo = new ActiveMemo(snapshot, at, validUntil(snapshot, at, clock.getZone()), body);
             return body;
         }
@@ -187,6 +189,12 @@ public class BannerCatalog {
 
     /** {@link #active()}가 들고 있는 결과. 묶기 설정이 바뀌면 비운다. */
     private volatile ActiveMemo activeMemo;
+    /** {@link #active()}가 계산한 횟수. 시험이 "들고 있던 결과를 썼다"를 센다. */
+    private final AtomicInteger activeComputations = new AtomicInteger();
+
+    int activeComputations() {
+        return activeComputations.get();
+    }
 
     /**
      * 이 배너 목록으로 낸 결과가 바뀌지 않는 마지막 순간(그 순간은 포함하지 않는다). 아래 중 가장 이른 것이다.
