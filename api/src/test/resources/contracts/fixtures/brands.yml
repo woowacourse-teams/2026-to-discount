@@ -1,0 +1,16 @@
+brands:
+  굽네치킨:
+    searchAliases: [굽네, goobne]
+    aliases: [goobne]
+    category: chicken
+    links:
+      baemin: https://s.baemin.com/contract-goobne
+  교촌치킨:
+    searchAliases: [교촌, kyochon]
+    category: chicken
+  도미노피자:
+    searchAliases: [도미노, dominos]
+    category: pizza
+  뚜레쥬르:
+    searchAliases: [뚜레쥬르]
+    category: cafe
