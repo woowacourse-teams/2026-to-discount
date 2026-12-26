@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 
 const json = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 404, json: () => Promise.resolve(body) })
 let n = 0
@@ -46,4 +47,28 @@ test('브랜드별 요청이 !ok이거나 네트워크로 실패하면 예외다
   await assert.rejects(bad.fetchHistory('BBQ', 'all'), /API 404/)
   const net = await load(() => Promise.reject(new Error('net')))
   await assert.rejects(net.fetchHistory('BBQ', 'all'), /net/)
+})
+
+test('응답이 없으면 브랜드, 배너, 기록 요청이 모두 정한 시간 뒤 실패로 끝난다', async (t) => {
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort(new DOMException('시간 초과', 'TimeoutError')))
+  const api = await load(() => json([]))
+  globalThis.fetch = async (url, options) => options.signal.throwIfAborted()
+  await assert.rejects(api.fetchBrands(), { name: 'TimeoutError' })
+  await assert.rejects(api.fetchBanners(), { name: 'TimeoutError' })
+  await assert.rejects(api.fetchHistory('BBQ', 'all'), { name: 'TimeoutError' })
+  assert.deepEqual(timeout.mock.calls.map((call) => call.arguments[0]), Array(3).fill(api.REQUEST_TIMEOUT_MILLISECONDS))
+})
+
+test('먼저 보낸 배너 요청도 같은 시간 제한을 쓴다', async () => {
+  const { REQUEST_TIMEOUT_MILLISECONDS } = await load(() => json([]))
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+  assert.ok(html.includes(`/api/banners', window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(${REQUEST_TIMEOUT_MILLISECONDS}) }`))
+})
+
+test('시간 제한을 모르는 옛 브라우저에서는 제한 없이 받는다', async (t) => {
+  const original = AbortSignal.timeout
+  t.after(() => { AbortSignal.timeout = original })
+  AbortSignal.timeout = undefined
+  const { fetchBrands } = await load(() => json([]))
+  assert.deepEqual(await fetchBrands(), [])
 })

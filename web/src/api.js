@@ -4,10 +4,22 @@ import { settleYogiyoCaps } from './filters.js'
 // 브라우저와 SSR은 같은 빌드 설정을 사용한다. 상대경로나 /api 프록시로 대체하지 않는다.
 export const API_BASE = resolveApiBase(import.meta.env?.VITE_API_BASE_URL, import.meta.env?.VITE_APP_ENV)
 
+// 응답이 없는 요청을 끊는 시간. 제한이 없으면 화면이 불러오는 중에서 멈추고 다시 시도 버튼도 안 나온다(#588).
+// 느린 통신을 끊지 않게 넉넉히 뒀다. 본문을 다 받을 때까지의 시간이다. index.html의 먼저 보낸 배너 요청도 같은 값이다.
+export const REQUEST_TIMEOUT_MILLISECONDS = 10_000
+
+// AbortSignal.timeout이 없는 옛 브라우저(Safari 15 이하)는 지금처럼 제한 없이 받는다.
+const timeoutOptions = () =>
+  typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS) } : {}
+
+async function requestJson(path) {
+  const res = await fetch(`${API_BASE}${path}`, timeoutOptions())
+  if (!res.ok) throw new Error(`API ${res.status}`, { cause: res.status })
+  return res.json()
+}
+
 export async function fetchBrands() {
-  const res = await fetch(`${API_BASE}/api/brands`)
-  if (!res.ok) throw new Error(`API ${res.status}`)
-  return settleYogiyoCaps(await res.json())
+  return settleYogiyoCaps(await requestJson('/api/brands'))
 }
 
 // 오늘 띄울 배너만 내려온다 — 기간 판정은 서버(Asia/Seoul)가 하고 정렬도
@@ -20,9 +32,7 @@ export async function fetchBanners() {
     const got = await early
     if (Array.isArray(got)) return got
   }
-  const res = await fetch(`${API_BASE}/api/banners`)
-  if (!res.ok) throw new Error(`API ${res.status}`)
-  return res.json()
+  return requestJson('/api/banners')
 }
 
 // 1달 기록은 전 브랜드 묶음(/api/history)을 처음 한 번만 받아 나눠 쓴다. 브랜드마다 받았더니
@@ -30,8 +40,7 @@ export async function fetchBanners() {
 // 실패하면 다음 호출에서 다시 받는다. 404(묶음 경로가 없는 서버)는 기억해 두고 다시 묻지 않는다.
 let bundle = null
 function historyBundle() {
-  bundle ??= fetch(`${API_BASE}/api/history?range=1m`)
-    .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`API ${res.status}`, { cause: res.status }))))
+  bundle ??= requestJson('/api/history?range=1m')
     .catch((e) => { if (e.cause !== 404) bundle = null; throw e })
   return bundle
 }
@@ -46,7 +55,5 @@ export async function fetchHistory(brand, range = '1m') {
       // 묶음 경로가 아직 없는 서버(배포 순서)면 브랜드별로 받는다.
     }
   }
-  const res = await fetch(`${API_BASE}/api/brands/${encodeURIComponent(brand)}/history?range=${encodeURIComponent(range)}`)
-  if (!res.ok) throw new Error(`API ${res.status}`)
-  return res.json()
+  return requestJson(`/api/brands/${encodeURIComponent(brand)}/history?range=${encodeURIComponent(range)}`)
 }
