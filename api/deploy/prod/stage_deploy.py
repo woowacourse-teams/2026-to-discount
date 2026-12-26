@@ -2,7 +2,8 @@
 """운영 API 무중단 배포. 임시 인스턴스(stage)를 먼저 띄운 뒤, 그 사이 본 인스턴스를 교체한다.
 
 순서(자세한 이유는 README.md):
-  1. 임시 인스턴스(8089)를 새 jar로 띄워 준비될 때까지 기다린다. 실패하면 본 인스턴스는 건드리지 않는다.
+  1. 임시 인스턴스(8089)를 새 jar로 띄워 준비될 때까지 기다리고, 할인 브랜드 수를 본 인스턴스와 비교한다.
+     뜨지 않거나 브랜드가 크게 줄면 본 인스턴스는 건드리지 않는다.
   2. 본 인스턴스(8088)를 새 jar로 재시작한다. 이 약 5~8초 동안 nginx가 upstream의 `backup`인 임시 인스턴스로 넘긴다.
   3. 본 인스턴스가 준비되면, nginx가 본 인스턴스로 돌아올 시간을 주고 임시 인스턴스를 내린다.
   4. 본 인스턴스가 준비되지 않으면 이전 jar로 되돌려 재시작한다(임시 인스턴스가 그동안 받는다).
@@ -14,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import statistics
 import subprocess
 import sys
 import time
@@ -30,6 +32,18 @@ NEEDS_HUMAN = 3        # 되돌리기도 실패했다(임시 인스턴스를 켜
 
 
 @dataclass
+class Measurement:
+    """`/api/brands`를 몇 번 불러 본 결과. 응답이 없으면 brand_count가 None이다."""
+    brand_count: int | None
+    milliseconds: float | None
+
+    def __str__(self) -> str:
+        if self.brand_count is None:
+            return "응답 없음"
+        return f"브랜드 {self.brand_count}개, 응답 {self.milliseconds:.0f}ms"
+
+
+@dataclass
 class Config:
     deploy_dir: Path
     primary_unit: str = "delivery-discount-api.service"
@@ -43,6 +57,8 @@ class Config:
     window_start: dtime = dtime(11, 0)   # 푸시 요약이 나가는 시간대(KST)
     window_end: dtime = dtime(11, 35)    # 11:30까지 나가고 5분 여유
     guard_window: bool = True
+    minimum_brand_ratio: float = 0.8     # 두 인스턴스는 같은 데이터 파일을 읽어 거의 같아야 한다. 측정으로 정한 값은 아니다
+    accept_fewer_brands: bool = False
 
     @property
     def current_link(self) -> Path:
@@ -90,6 +106,21 @@ class Ops:
         except Exception:  # noqa: BLE001 - 어떤 실패든 "아직 아니다"다
             return False
 
+    def fetch_brand_count(self, port: int) -> int:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/brands", timeout=5) as response:
+            return len(json.load(response))
+
+    def measure(self, port: int, samples: int = 5) -> Measurement:
+        durations = []
+        try:
+            for _ in range(samples):
+                started = time.monotonic()
+                brand_count = self.fetch_brand_count(port)
+                durations.append((time.monotonic() - started) * 1000)
+        except Exception:  # noqa: BLE001 - 재지 못한 것도 결과다. 판정은 호출부가 한다
+            return Measurement(None, None)
+        return Measurement(brand_count, statistics.median(durations))
+
     def link(self, link: Path, target: Path) -> None:
         tmp = link.with_name(link.name + ".next")
         tmp.unlink(missing_ok=True)
@@ -110,6 +141,22 @@ def wait_healthy(ops: Ops, port: int, seconds: int) -> int | None:
             return i
         ops.sleep(1)
     return None
+
+
+def minimum_brand_count(cfg: Config, before: Measurement) -> int:
+    if before.brand_count is None:
+        return 1
+    return round(before.brand_count * cfg.minimum_brand_ratio)
+
+
+def serves_enough_brands(cfg: Config, before: Measurement, candidate: Measurement, log) -> bool:
+    """새 버전이 200을 주면서 할인을 잃는 배포를 막는다. 준비 확인은 빈 목록도 통과시킨다."""
+    log(f"배포 전: {before} / 새 버전: {candidate}")
+    minimum = minimum_brand_count(cfg, before)
+    if candidate.brand_count is not None and candidate.brand_count >= minimum:
+        return True
+    log(f"새 버전의 할인 브랜드가 기준({minimum}개)보다 적다")
+    return cfg.accept_fewer_brands
 
 
 def wait_out_push_window(cfg: Config, ops: Ops, log) -> None:
@@ -167,6 +214,8 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
     if not ops.healthy(cfg.primary_port):
         log("경고: 배포 시작 시점에 본 인스턴스가 이미 준비 상태가 아니다. 이 배포는 무중단이 아닐 수 있다")
 
+    before = ops.measure(cfg.primary_port)
+
     # 1. 임시 인스턴스
     ops.link(cfg.stage_link, jar)
     log(f"임시 인스턴스를 새 jar로 시작: {jar.name}")
@@ -181,6 +230,10 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
         stop_stage(cfg, ops, log)
         return STAGE_FAILED
     log(f"임시 인스턴스 준비됨({took}초)")
+    if not serves_enough_brands(cfg, before, ops.measure(cfg.stage_port), log):
+        log("내리고 끝낸다. 본 인스턴스는 그대로다. 의도한 변화면 --accept-fewer-brands로 다시 배포한다")
+        stop_stage(cfg, ops, log)
+        return STAGE_FAILED
 
     # 2. 본 인스턴스 교체. 이전 jar를 기록해 둔다(되돌릴 대상).
     prev = ops.readlink(cfg.current_link)
@@ -205,6 +258,7 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
     stopped = stop_stage(cfg, ops, log)
     if stopped:
         log("임시 인스턴스를 내렸다. 배포 끝")
+    log(f"배포 뒤 본 인스턴스: {ops.measure(cfg.primary_port)}")
     prune(cfg, log)  # 본 인스턴스는 이미 새 jar다. 링크가 가리키는 jar는 지우지 않는다
     return OK if stopped else NEEDS_HUMAN
 
@@ -237,9 +291,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--deploy-dir", default=os.environ.get("DEPLOY_DIR"), required=not os.environ.get("DEPLOY_DIR"),
                    help="jar와 링크(current.jar, stage.jar)가 있는 폴더. 환경변수 DEPLOY_DIR로도 준다")
     p.add_argument("--no-window-guard", action="store_true", help="푸시 시간대 대기를 건너뛴다(긴급 배포)")
+    p.add_argument("--accept-fewer-brands", action="store_true", help="할인 브랜드가 크게 줄어도 배포한다(의도한 변화일 때)")
     args = p.parse_args(argv)
 
-    cfg = Config(deploy_dir=Path(args.deploy_dir), guard_window=not args.no_window_guard)
+    cfg = Config(deploy_dir=Path(args.deploy_dir), guard_window=not args.no_window_guard,
+                 accept_fewer_brands=args.accept_fewer_brands)
     import fcntl  # 리눅스 서버에서만 돈다. 시험은 deploy()를 직접 부른다
 
     cfg.deploy_dir.mkdir(parents=True, exist_ok=True)
