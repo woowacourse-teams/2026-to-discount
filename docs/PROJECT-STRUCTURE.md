@@ -170,6 +170,7 @@ api/src/test/java/com/discounttracker/banner/BannerContractTest.java
 api/src/test/java/com/discounttracker/banner/BannerFieldsTest.java
 api/src/test/java/com/discounttracker/banner/BannerGroupTest.java
 api/src/test/java/com/discounttracker/banner/BannerOffersViaTest.java
+api/src/test/java/com/discounttracker/banner/BannerProbe.java
 api/src/test/java/com/discounttracker/banner/BannerTextTest.java
 api/src/test/java/com/discounttracker/banner/PlatformContractTest.java
 api/src/test/java/com/discounttracker/brand/BrandAliasContractTest.java
@@ -177,6 +178,7 @@ api/src/test/java/com/discounttracker/brand/BrandCatalogTest.java
 api/src/test/java/com/discounttracker/comparison/BannerOfferCertaintyTest.java
 api/src/test/java/com/discounttracker/comparison/BrandComparisonMemoTest.java
 api/src/test/java/com/discounttracker/comparison/BrandComparisonServiceTest.java
+api/src/test/java/com/discounttracker/comparison/ComparisonProbe.java
 api/src/test/java/com/discounttracker/comparison/TargetedBannerTest.java
 api/src/test/java/com/discounttracker/history/HistoryRepositoryAuditTest.java
 api/src/test/java/com/discounttracker/history/HistoryRepositoryTest.java
@@ -517,7 +519,7 @@ flowchart TB
 
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
-| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 234 |
+| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 236 |
 | `web/` | 브랜드 비교 UI와 행동 이벤트 | 235 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
