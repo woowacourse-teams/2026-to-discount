@@ -1,6 +1,7 @@
 package com.discounttracker.comparison;
 
 import com.discounttracker.analytics.PopularityIndex;
+import com.discounttracker.banner.Banner;
 import com.discounttracker.banner.BannerCatalog;
 import com.discounttracker.banner.BannerOffers;
 import com.discounttracker.brand.BrandCatalog;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -81,7 +83,61 @@ public class BrandComparisonService {
                 .map(String::trim).filter(x -> !x.isEmpty()).collect(Collectors.toSet());
     }
 
+    /**
+     * 결과를 정하는 입력 묶음. 앞 넷은 참조 동일성으로 같은지 본다(각 저장소가 reload 때 새 목록으로 갈아끼운다).
+     * 목록 내용을 equals로 견주면 비용이 계산과 같아진다.
+     *
+     * @param popularity {@link PopularityIndex#snapshot()}. 인기 집계가 없으면(테스트) null.
+     * @param at         계산에 쓴 시각. 계산 안의 시각은 전부 이 하나에서 낸다.
+     */
+    private record Inputs(List<OfferRecord> ledger, List<Banner> banners, OfferHistory history,
+                          Object popularity, Instant at) {
+    }
+
+    /** 들고 있는 결과. 열쇠가 같고 시각이 [start, until) 안이면 그대로 쓴다. 시계가 뒤로 가면 다시 계산한다. */
+    private record Memo(Inputs key, Instant start, Instant until, List<BrandComparison> body) {
+        boolean matches(Inputs in) {
+            return key.ledger() == in.ledger() && key.banners() == in.banners()
+                    && key.history() == in.history() && key.popularity() == in.popularity()
+                    && !in.at().isBefore(start) && in.at().isBefore(until);
+        }
+    }
+
+    private volatile Memo memo;
+    /** 계산한 횟수. 시험이 "들고 있던 결과를 썼다"를 센다. */
+    private final AtomicInteger computations = new AtomicInteger();
+
+    int computations() {
+        return computations.get();
+    }
+
+    /**
+     * 입력이 직전 계산 때와 같으면 계산하지 않고 들고 있던 불변 목록을 돌려준다(#583, 설계 583-brands-banners-memoize).
+     *
+     * <p>입력은 맨 앞에서 한 번에 집고 계산은 집은 값만 쓴다. 계산 도중 reload가 끼어도 옛 입력으로 만든 결과는 옛
+     * 열쇠로만 저장되어, reload 뒤 첫 요청은 반드시 새 입력으로 다시 계산한다. 같은 때 들어온 요청은 잠금에서
+     * 기다렸다가 결과를 받는다.
+     */
     public List<BrandComparison> compare() {
+        Inputs in = capture();
+        Memo m = memo;
+        if (m != null && m.matches(in)) return m.body();
+        synchronized (this) {
+            m = memo;
+            if (m != null && m.matches(in)) return m.body();
+            // 잠근 안에서 다시 집지 않는다: in으로 계산해야 in의 열쇠로 저장된다.
+            List<BrandComparison> body = List.copyOf(computeFor(in));
+            memo = new Memo(in, in.at(), BannerCatalog.validUntil(in.banners(), in.at(), clock.getZone()), body);
+            return body;
+        }
+    }
+
+    private Inputs capture() {
+        return new Inputs(offers.findAll(), banners.snapshot(), history.current(),
+                popularity == null ? null : popularity.snapshot(), clock.instant());
+    }
+
+    private List<BrandComparison> computeFor(Inputs in) {
         // 배너는 사람이 그날 손으로 적는 행사다. 원장(캡처)에는 안 잡히지만
         // 실제로 받을 수 있는 할인이라, 배너에 올린 순간 그 브랜드 카드에도
         // 뜨고 기간이 지나면 알아서 빠져야 한다.
@@ -89,9 +145,11 @@ public class BrandComparisonService {
         // 레코드로 바꿔 원장 앞에 붙이면 그 뒤 처리(별칭 묶기, 같은 앱 중복
         // 정리, 만료 판정, 정렬)를 전부 그대로 탄다 — 배너용 경로를 따로
         // 내면 그쪽이 먼저 낡는다.
-        List<OfferRecord> withBanners = new ArrayList<>(BannerOffers.of(banners.activeMembers(), clock));
-        withBanners.addAll(offers.findAll());
-        return compare(withBanners);
+        Clock fixed = Clock.fixed(in.at(), clock.getZone());
+        List<OfferRecord> withBanners = new ArrayList<>(BannerOffers.of(
+                banners.activeMembers(in.banners(), LocalDateTime.ofInstant(in.at(), clock.getZone())), fixed));
+        withBanners.addAll(in.ledger());
+        return compute(withBanners, fixed, in.history(), in.popularity());
     }
 
     /** 같은 앱의 선착순 칸과 상시 칸을(확실성이 같다) 한 칸으로 합친다. */
@@ -180,8 +238,14 @@ public class BrandComparisonService {
         }
     }
 
-    /** 넘겨받은 레코드로 비교한다. 운영 경로는 원장 레코드로 {@link #compare()}가 부른다. */
+    /** 넘겨받은 레코드로 비교한다. 들고 있지 않고 매번 계산한다(시험용). 운영 경로는 {@link #compare()}. */
     List<BrandComparison> compare(List<OfferRecord> records) {
+        Clock fixed = Clock.fixed(clock.instant(), clock.getZone());
+        return compute(records, fixed, history.current(), popularity == null ? null : popularity.snapshot());
+    }
+
+    private List<BrandComparison> compute(List<OfferRecord> records, Clock clock, OfferHistory h, Object popularitySnapshot) {
+        computations.incrementAndGet();
         // 원장은 tracker가 push할 때만 바뀌지만 오늘 날짜는 계속 바뀐다.
         // 그래서 만료 판정은 적재 시점이 아니라 요청을 처리하는 지금 한다.
         LocalDate today = LocalDate.now(clock);
@@ -290,13 +354,12 @@ public class BrandComparisonService {
         byBrand.values().forEach(slots -> slots.replaceAll((slot, o) -> FirstComeLinkFilter.apply(o, now)));
 
         // 신규 여부는 이력이 판정한다(설계 2026-10-09). 금액 없는 오퍼는 모름(null).
-        OfferHistory h = history.current();
         List<BrandComparison> result = new ArrayList<>();
         byBrand.forEach((name, offersByPlatform) -> {
             // 인기는 지금 걸린 오퍼를 누른 사람만 센다. 내려간 금액을 보고 누른 사람이 순위를 받치지 않게(2026-11-29).
             Set<String> live = new HashSet<>();
             offersByPlatform.values().forEach(o -> live.add(PopularityIndex.offerKey(o.platform(), o.amount())));
-            int[] pop = popularity == null ? new int[4] : popularity.liveCounts(name, live);
+            int[] pop = popularity == null ? new int[4] : popularity.liveCounts(popularitySnapshot, name, live);
             result.add(new BrandComparison(
                 brands.find(name),
                 maxConfirmed.get(name),

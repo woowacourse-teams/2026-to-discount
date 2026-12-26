@@ -80,8 +80,23 @@ public class PopularityIndex {
      * 한 사람이 여러 키로 들 수 있다. 오늘 값도 자정이나 배포를 걸치면 마찬가지다(#539).
      */
     public int[] liveCounts(String brand, Set<String> live) {
+        return liveCounts(snapshot(), brand, live);
+    }
+
+    /**
+     * 지금 쓸 인기 표. 10분이 지났으면 먼저 다시 센 뒤의 표다. 비교 결과를 들고 있는 쪽이 이 참조를 열쇠로 쓴다(#583):
+     * 다시 셀 때마다 참조가 바뀌므로, 갱신이 {@link #liveCounts}가 불릴 때만 일어나는 것을 호출자가 잊어도 열쇠가 바뀐다.
+     * 내용은 밖에서 읽거나 고치지 않는다. {@link #liveCounts(Object, String, Set)}에만 넘긴다.
+     */
+    public Object snapshot() {
         refreshIfStale();
-        Map<String, Map<String, Set<String>>>[] maps = byOffer;
+        return byOffer;
+    }
+
+    /** 넘겨받은 표({@link #snapshot()})로 센다. 계산 도중 표가 바뀌어도 한 계산이 한 표만 본다. */
+    @SuppressWarnings("unchecked")
+    public int[] liveCounts(Object snapshot, String brand, Set<String> live) {
+        Map<String, Map<String, Set<String>>>[] maps = (Map<String, Map<String, Set<String>>>[]) snapshot;
         int[] out = new int[maps.length];
         for (int i = 0; i < maps.length; i++) {
             Set<String> who = new HashSet<>();
