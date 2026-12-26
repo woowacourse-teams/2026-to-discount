@@ -164,17 +164,21 @@ api/src/test/java/com/discounttracker/analytics/VisitEventTest.java
 api/src/test/java/com/discounttracker/banner/BannerAmountTest.java
 api/src/test/java/com/discounttracker/banner/BannerBuilderTest.java
 api/src/test/java/com/discounttracker/banner/BannerCatalogAuditTest.java
+api/src/test/java/com/discounttracker/banner/BannerCatalogMemoTest.java
 api/src/test/java/com/discounttracker/banner/BannerCatalogTest.java
 api/src/test/java/com/discounttracker/banner/BannerContractTest.java
 api/src/test/java/com/discounttracker/banner/BannerFieldsTest.java
 api/src/test/java/com/discounttracker/banner/BannerGroupTest.java
 api/src/test/java/com/discounttracker/banner/BannerOffersViaTest.java
+api/src/test/java/com/discounttracker/banner/BannerProbe.java
 api/src/test/java/com/discounttracker/banner/BannerTextTest.java
 api/src/test/java/com/discounttracker/banner/PlatformContractTest.java
 api/src/test/java/com/discounttracker/brand/BrandAliasContractTest.java
 api/src/test/java/com/discounttracker/brand/BrandCatalogTest.java
 api/src/test/java/com/discounttracker/comparison/BannerOfferCertaintyTest.java
+api/src/test/java/com/discounttracker/comparison/BrandComparisonMemoTest.java
 api/src/test/java/com/discounttracker/comparison/BrandComparisonServiceTest.java
+api/src/test/java/com/discounttracker/comparison/ComparisonProbe.java
 api/src/test/java/com/discounttracker/comparison/TargetedBannerTest.java
 api/src/test/java/com/discounttracker/history/HistoryRepositoryAuditTest.java
 api/src/test/java/com/discounttracker/history/HistoryRepositoryTest.java
@@ -205,6 +209,7 @@ api/src/test/java/com/discounttracker/storage/PushStateStoreMultiProcessTest.jav
 api/src/test/java/com/discounttracker/storage/StoreWorker.java
 api/src/test/java/com/discounttracker/web/BrandControllerTest.java
 api/src/test/java/com/discounttracker/web/BrandHistoryEndpointTest.java
+api/src/test/java/com/discounttracker/web/BrandsResponseContractTest.java
 api/src/test/java/com/discounttracker/web/DevelopmentCorsTest.java
 api/src/test/java/com/discounttracker/web/GlobalExceptionHandlerTest.java
 api/src/test/java/com/discounttracker/web/InsightAdminControllerTest.java
@@ -220,8 +225,14 @@ api/src/test/java/com/discounttracker/web/RequestIdFilterTest.java
 api/src/test/java/com/discounttracker/web/RequestIdIntegrationTest.java
 api/src/test/java/com/discounttracker/web/SurveyAdminCorsTest.java
 api/src/test/resources/contracts/banner-cases.json
+api/src/test/resources/contracts/banners-response.json
 api/src/test/resources/contracts/brand-alias-cases.json
+api/src/test/resources/contracts/brands-response.json
 api/src/test/resources/contracts/certainty-cases.json
+api/src/test/resources/contracts/fixtures/banners.yml
+api/src/test/resources/contracts/fixtures/brands.yml
+api/src/test/resources/contracts/fixtures/export.json
+api/src/test/resources/contracts/fixtures/history.json
 api/src/test/resources/contracts/offer-cases.json
 api/src/test/resources/contracts/platforms.json
 api/src/test/resources/contracts/survey-settings-response.json
@@ -508,7 +519,7 @@ flowchart TB
 
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
-| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 225 |
+| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 236 |
 | `web/` | 브랜드 비교 UI와 행동 이벤트 | 235 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이

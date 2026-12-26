@@ -12,13 +12,16 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * banners.yml을 읽어 오늘 띄울 배너를 제공한다. {@code BrandCatalog}를 본뜬다.
@@ -90,6 +93,7 @@ public class BannerCatalog {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setGroupFold(@Value("${discount.banner-group-fold:false}") boolean groupFold) {
         this.groupFold = groupFold;
+        this.activeMemo = null;
         log.info("배너 묶기(group 접기): {}", groupFold ? "켬" : "끔");
     }
 
@@ -161,8 +165,60 @@ public class BannerCatalog {
      * 순서에 기대지 않는다.
      */
     public List<Banner> active() {
+        // 배너 목록 참조와 시각을 한 번에 집는다. 계산 도중 reload가 끼어도 옛 목록으로 만든 결과는 옛 목록의 열쇠로만 저장된다(#583).
+        List<Banner> snapshot = all;
+        Instant at = clock.instant();
+        ActiveMemo m = activeMemo;
+        if (m != null && m.matches(snapshot, at)) return m.body();
+        synchronized (this) {
+            m = activeMemo;
+            if (m != null && m.matches(snapshot, at)) return m.body();
+            List<Banner> body = computeActive(snapshot, LocalDateTime.ofInstant(at, clock.getZone()));
+            activeComputations.incrementAndGet();
+            activeMemo = new ActiveMemo(snapshot, at, validUntil(snapshot, at, clock.getZone()), body);
+            return body;
+        }
+    }
+
+    /** 열쇠(배너 목록 참조)와 시각이 유효 구간 안이면 들고 있던 결과를 쓴다. 시계가 뒤로 가면 다시 계산한다. */
+    private record ActiveMemo(List<Banner> all, Instant start, Instant until, List<Banner> body) {
+        boolean matches(List<Banner> candidate, Instant now) {
+            return all == candidate && !now.isBefore(start) && now.isBefore(until);
+        }
+    }
+
+    /** {@link #active()}가 들고 있는 결과. 묶기 설정이 바뀌면 비운다. */
+    private volatile ActiveMemo activeMemo;
+    /** {@link #active()}가 계산한 횟수. 시험이 "들고 있던 결과를 썼다"를 센다. */
+    private final AtomicInteger activeComputations = new AtomicInteger();
+
+    int activeComputations() {
+        return activeComputations.get();
+    }
+
+    /**
+     * 이 배너 목록으로 낸 결과가 바뀌지 않는 마지막 순간(그 순간은 포함하지 않는다). 아래 중 가장 이른 것이다.
+     * <ul>
+     * <li>at의 다음 분 시작: 선착순 오픈 시각(분 단위)과 자정(날짜 변경)이 분 경계이기 때문이다.</li>
+     * <li>at보다 뒤인 배너 startsAt: 그 순간 켜진다.</li>
+     * <li>at보다 뒤인 배너 endsAt 바로 다음 순간: {@link Banner#activeAt}이 endsAt을 포함하므로 그 뒤에 꺼진다.</li>
+     * </ul>
+     * 배너 기간은 초까지 적히므로(endsAt 23:59:59) 분 경계만으로는 부족하다. 오퍼 쪽 캐시도 이 값을 쓴다.
+     */
+    public static Instant validUntil(List<Banner> all, Instant at, java.time.ZoneId zone) {
+        LocalDateTime now = LocalDateTime.ofInstant(at, zone);
+        LocalDateTime until = now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES).plusMinutes(1);
+        for (Banner b : all) {
+            if (b.startsAt().isAfter(now) && b.startsAt().isBefore(until)) until = b.startsAt();
+            LocalDateTime off = b.endsAt().plusNanos(1);
+            if (off.isAfter(now) && off.isBefore(until)) until = off;
+        }
+        return until.atZone(zone).toInstant();
+    }
+
+    private List<Banner> computeActive(List<Banner> all, LocalDateTime now) {
         // offerOnly 배너는 오퍼(activeMembers -> BannerOffers)로만 선다. 배너 줄에서는 뺀다(2026-11-30 실험).
-        List<Banner> members = activeMembers().stream().filter(b -> !Boolean.TRUE.equals(b.offerOnly())).toList();
+        List<Banner> members = activeMembers(all, now).stream().filter(b -> !Boolean.TRUE.equals(b.offerOnly())).toList();
         if (!groupFold) return members;
         java.util.Map<String, Integer> originalPriority = all.stream()
                 .collect(java.util.stream.Collectors.toMap(Banner::id, Banner::priority, (a, b) -> a));
@@ -288,7 +344,11 @@ public class BannerCatalog {
     }
     /** 묶음을 안 접은 구성원 전부. 오퍼는 브랜드마다 하나씩 서므로 이쪽을 쓴다. */
     public List<Banner> activeMembers() {
-        java.time.LocalDateTime now = java.time.LocalDateTime.now(clock);
+        return activeMembers(all, LocalDateTime.now(clock));
+    }
+
+    /** 배너 목록 참조와 시각을 받는 판. 한 계산이 한 목록, 한 시각만 보게 한다(#583). */
+    public List<Banner> activeMembers(List<Banner> all, LocalDateTime now) {
         java.util.Map<String, Integer> groupPriority = new java.util.HashMap<>();
         List<Banner> live = all.stream().filter(b -> b.activeAt(now)).toList();
         if (groupFold) {
@@ -305,6 +365,11 @@ public class BannerCatalog {
                         .thenComparing(BannerCatalog::opensAtKey).thenComparing(Banner::id))
                 .map(b -> b.resolvedFor(now.toLocalDate()))
                 .toList();
+    }
+
+    /** 기간 필터 전 전체 배너의 참조. 복사하지 않는다. 비교 결과를 들고 있는 쪽이 이 참조를 열쇠로 쓴다(#583). 고치지 않는다. */
+    public List<Banner> snapshot() {
+        return all;
     }
 
     /** 기간 필터 전 전체 배너. reload 전후 알림 대상 판정에 사용한다. */

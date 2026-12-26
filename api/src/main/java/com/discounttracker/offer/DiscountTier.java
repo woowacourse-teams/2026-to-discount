@@ -54,6 +54,12 @@ public record DiscountTier(Integer minOrder, Integer amount, Integer percent, In
                            // 구간 조건의 구조값. note 문장의 짝이고 없으면 null(모름).
                            java.util.List<String> qualifiers) {
 
+    /** 비교 결과를 요청 사이에 들고 있으므로 조건 목록은 못 고치는 사본으로 둔다(#583). null(모름)은 그대로. */
+    public DiscountTier {
+        qualifiers = qualifiers == null ? null
+                : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(qualifiers));
+    }
+
     /** qualifiers 없는 구간. 허브·배너·선착순 붙이기에서 만들던 호출이 이쪽이다. */
     public DiscountTier(Integer minOrder, Integer amount, Integer percent, Integer cap,
                         String channel, Boolean soldOut, String expiresAt, String note,
