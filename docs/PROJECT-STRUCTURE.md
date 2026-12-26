@@ -83,6 +83,7 @@ api/src/main/java/com/discounttracker/comparison/BrandComparison.java
 api/src/main/java/com/discounttracker/comparison/BrandComparisonService.java
 api/src/main/java/com/discounttracker/history/BrandDay.java
 api/src/main/java/com/discounttracker/history/DayState.java
+api/src/main/java/com/discounttracker/history/HistoryBundles.java
 api/src/main/java/com/discounttracker/history/HistoryRepository.java
 api/src/main/java/com/discounttracker/history/HistoryResponse.java
 api/src/main/java/com/discounttracker/history/OfferHistory.java
@@ -176,6 +177,7 @@ api/src/test/java/com/discounttracker/brand/BrandCatalogTest.java
 api/src/test/java/com/discounttracker/comparison/BannerOfferCertaintyTest.java
 api/src/test/java/com/discounttracker/comparison/BrandComparisonServiceTest.java
 api/src/test/java/com/discounttracker/comparison/TargetedBannerTest.java
+api/src/test/java/com/discounttracker/history/HistoryBundlesTest.java
 api/src/test/java/com/discounttracker/history/HistoryRepositoryAuditTest.java
 api/src/test/java/com/discounttracker/history/HistoryRepositoryTest.java
 api/src/test/java/com/discounttracker/history/OfferHistoryTest.java
@@ -207,6 +209,7 @@ api/src/test/java/com/discounttracker/web/BrandControllerTest.java
 api/src/test/java/com/discounttracker/web/BrandHistoryEndpointTest.java
 api/src/test/java/com/discounttracker/web/DevelopmentCorsTest.java
 api/src/test/java/com/discounttracker/web/GlobalExceptionHandlerTest.java
+api/src/test/java/com/discounttracker/web/HistoryBodyContractTest.java
 api/src/test/java/com/discounttracker/web/InsightAdminControllerTest.java
 api/src/test/java/com/discounttracker/web/InsightControllerTest.java
 api/src/test/java/com/discounttracker/web/JsonCompressionIntegrationTest.java
@@ -225,6 +228,7 @@ api/src/test/resources/contracts/certainty-cases.json
 api/src/test/resources/contracts/offer-cases.json
 api/src/test/resources/contracts/platforms.json
 api/src/test/resources/contracts/survey-settings-response.json
+api/src/test/resources/history-contract.json
 api/src/test/resources/reports/legacy-reports.jsonl
 web/.env.example
 web/.env.production
@@ -508,7 +512,7 @@ flowchart TB
 
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
-| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 225 |
+| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 229 |
 | `web/` | 브랜드 비교 UI와 행동 이벤트 | 235 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
@@ -525,7 +529,7 @@ flowchart TB
 | `banner/` | 당일 행사 로드와 날짜 판정 | 6 |
 | `brand/` | 대표명, 별칭, 카테고리, 플랫폼 링크 | 3 |
 | `comparison/` | 브랜드 단위 결합과 정렬 | 2 |
-| `history/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 6 |
+| `history/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 7 |
 | `insight/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 1 |
 | `offer/` | 원장 스냅샷 적재, 만료 판정, 오퍼 선택 | 13 |
 | `push/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 12 |
