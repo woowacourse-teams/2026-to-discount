@@ -145,7 +145,7 @@ React 18 + Vite 5, 정적 `dist/`. 라우터는 안 쓴다. **홈(`/`)만 Vercel
 | 부하 시험 | 개발 조회 API에 k6로 단계별 부하를 걸고 서버 자원을 감시한다. 운영 URL은 막는다. [api/load-tests/README.md](../api/load-tests/README.md) |
 | 검증 | `check-web.yml`, `check-project-structure.yml`. GitHub 호스팅 러너에서만(배포 권한 있는 러너엔 PR 트리거 안 붙임) |
 | 주간 모니터링 | tracker 저장소 `weekly.yml` 월요일 09:00 KST. 어느 플랫폼을 다시 훑어야 하는지 |
-| 백업 | 코드와 수집 원장은 **git 커밋 자체가 백업**(DB가 없다). 서버에만 있는 운영 파일은 하루 한 번 따로 백업 |
+| 백업 | 코드와 수집 원장은 **git 커밋 자체가 백업**(DB가 없다). 비공개 운영 저장소가 정한 파일은 하루 한 번 따로 백업하고, 대상의 정본은 그 저장소 문서다 |
 | 로그 | Logback → systemd journal |
 
 ## 7. 결정 기록 (ADR)
