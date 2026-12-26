@@ -4,8 +4,16 @@ import { settleYogiyoCaps } from './filters.js'
 // 브라우저와 SSR은 같은 빌드 설정을 사용한다. 상대경로나 /api 프록시로 대체하지 않는다.
 export const API_BASE = resolveApiBase(import.meta.env?.VITE_API_BASE_URL, import.meta.env?.VITE_APP_ENV)
 
+// 응답 없는 서버에서 "불러오는 중"에 멈추지 않게 조회를 10초 뒤 끊는다(#588). 본문 읽기까지 덮는다.
+// AbortSignal.timeout이 없는 옛 브라우저는 undefined라 제한 없이 보낸다. 제보, 설문 전송에는 쓰지 않는다(중복 저장 위험).
+const TIMEOUT_MS = 10_000
+function timeoutSignal() {
+  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(TIMEOUT_MS) : undefined
+}
+
 export async function fetchBrands() {
-  const res = await fetch(`${API_BASE}/api/brands`)
+  const res = await fetch(`${API_BASE}/api/brands`, { signal: timeoutSignal() })
   if (!res.ok) throw new Error(`API ${res.status}`)
   return settleYogiyoCaps(await res.json())
 }
@@ -20,7 +28,7 @@ export async function fetchBanners() {
     const got = await early
     if (Array.isArray(got)) return got
   }
-  const res = await fetch(`${API_BASE}/api/banners`)
+  const res = await fetch(`${API_BASE}/api/banners`, { signal: timeoutSignal() })
   if (!res.ok) throw new Error(`API ${res.status}`)
   return res.json()
 }
@@ -30,7 +38,7 @@ export async function fetchBanners() {
 // 실패하면 다음 호출에서 다시 받는다. 404(묶음 경로가 없는 서버)는 기억해 두고 다시 묻지 않는다.
 let bundle = null
 function historyBundle() {
-  bundle ??= fetch(`${API_BASE}/api/history?range=1m`)
+  bundle ??= fetch(`${API_BASE}/api/history?range=1m`, { signal: timeoutSignal() })
     .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`API ${res.status}`, { cause: res.status }))))
     .catch((e) => { if (e.cause !== 404) bundle = null; throw e })
   return bundle
@@ -46,7 +54,7 @@ export async function fetchHistory(brand, range = '1m') {
       // 묶음 경로가 아직 없는 서버(배포 순서)면 브랜드별로 받는다.
     }
   }
-  const res = await fetch(`${API_BASE}/api/brands/${encodeURIComponent(brand)}/history?range=${encodeURIComponent(range)}`)
+  const res = await fetch(`${API_BASE}/api/brands/${encodeURIComponent(brand)}/history?range=${encodeURIComponent(range)}`, { signal: timeoutSignal() })
   if (!res.ok) throw new Error(`API ${res.status}`)
   return res.json()
 }
