@@ -13,6 +13,7 @@ import stage_deploy as sd
 
 KST = timezone(timedelta(hours=9))
 STAGE = "delivery-discount-api-stage.service"
+UNCOUNTABLE = object()  # 응답은 왔지만 offers를 셀 수 없는 경우
 
 
 class FakeOps(sd.Ops):
@@ -53,8 +54,14 @@ class FakeOps(sd.Ops):
     def is_active(self, unit):
         return unit in self.active
 
-    def healthy(self, port):
-        return self._health(self, port)
+    def probe(self, port):
+        """health는 bool, 할인 브랜드 수(int, None=셀 수 없음은 UNCOUNTABLE), 또는 None(응답 없음)을 돌려준다."""
+        h = self._health(self, port)
+        if h is True:
+            h = 10
+        if h is False or h is None:
+            return None
+        return sd.Probe(None if h is UNCOUNTABLE else h, 10, 5)
 
     def link(self, link, target):
         which = "stage" if link.name == "stage.jar" else "current"
@@ -215,6 +222,94 @@ class DeployTest(unittest.TestCase):
         ops = FakeOps(health=lambda o, p: True)
         self.assertEqual(sd.deploy(self.cfg, ops, Path(self.tmp.name) / "nope.jar", log=self.logs.append), sd.STAGE_FAILED)
         self.assertEqual(ops.events, [])
+
+
+class OfferGateTest(unittest.TestCase):
+    """health(o, port) -> 8088/8089가 각각 센 할인 브랜드 수. 0도 응답이다(None/False만 응답 없음)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        d = Path(self.tmp.name)
+        self.jar = d / "delivery-discount-api-abc1234.jar"
+        self.jar.write_bytes(b"jar")
+        self.cfg = sd.Config(deploy_dir=d, stage_ready_s=3, primary_ready_s=3, failback_wait_s=15)
+        self.logs = []
+
+    def run_deploy(self, ops):
+        return sd.deploy(self.cfg, ops, self.jar, log=self.logs.append)
+
+    def deploy_counts(self, before, new, *, allow=False, after=None):
+        self.cfg.allow_offer_drop = allow
+        after = new if after is None else after
+        ops = FakeOps(health=lambda o, p: (new if p == 8089 else (before if o.restarts == 0 else after)),
+                      prev="/d/old.jar")
+        return self.run_deploy(ops), ops
+
+    def assert_blocked(self, ops, code):
+        self.assertEqual(code, sd.STAGE_FAILED)
+        self.assertNotIn("restart:primary", acts(ops))
+        self.assertIn("stop:stage", acts(ops))
+        self.assertEqual(ops.links["current"], Path("/d/old.jar"))
+
+    def test_empty_new_version_is_blocked(self):
+        code, ops = self.deploy_counts(50, 0)
+        self.assert_blocked(ops, code)
+        self.assertTrue(any("--allow-offer-drop" in m for m in self.logs))
+
+    def test_sharply_smaller_is_blocked(self):
+        code, ops = self.deploy_counts(50, 30)
+        self.assert_blocked(ops, code)
+
+    def test_slightly_smaller_goes_through(self):
+        code, ops = self.deploy_counts(50, 45)
+        self.assertEqual(code, sd.OK)
+        self.assertEqual(acts(ops).count("restart:primary"), 1)
+
+    def test_boundary_80_percent(self):
+        self.assertEqual(self.deploy_counts(100, 80)[0], sd.OK)
+        self.logs.clear()
+        code, ops = self.deploy_counts(100, 79)
+        self.assert_blocked(ops, code)
+
+    def test_primary_already_down_before(self):
+        self.assertEqual(self.deploy_counts(None, 40, after=40)[0], sd.OK)
+        self.assertTrue(any("비교하지 않음" in m for m in self.logs))
+        code, ops = self.deploy_counts(None, 0)
+        self.assert_blocked(ops, code)
+
+    def test_zero_before_and_zero_new_is_not_a_drop(self):
+        self.assertEqual(self.deploy_counts(0, 0)[0], sd.OK)
+        self.assertTrue(any("배포 전에도 0개" in m for m in self.logs))
+
+    def test_intended_drop_with_flag(self):
+        code, ops = self.deploy_counts(50, 0, allow=True, after=0)
+        self.assertEqual(code, sd.OK)
+        self.assertEqual(acts(ops).count("restart:primary"), 1)
+        self.assertTrue(any(m.startswith("의도한 변화로 진행: --allow-offer-drop") for m in self.logs))
+
+    def test_uncountable_new_version_is_blocked(self):
+        code, ops = self.deploy_counts(50, UNCOUNTABLE)
+        self.assert_blocked(ops, code)
+
+    def test_success_logs_one_line_per_moment(self):
+        self.assertEqual(self.deploy_counts(50, 45)[0], sd.OK)
+        for prefix in ("배포 전:", "새 버전:", "배포 뒤:"):
+            self.assertEqual(len([m for m in self.logs if m.startswith(prefix)]), 1, prefix)
+
+
+class CountOfferBrandsTest(unittest.TestCase):
+    def test_skips_brands_without_offers(self):
+        body = [{"offers": [1]}, {"offers": []}, {"offers": [1, 2]}]
+        self.assertEqual(sd.count_offer_brands(body), 2)
+
+    def test_missing_or_non_list_offers_is_uncountable_not_zero(self):
+        self.assertIsNone(sd.count_offer_brands([{"name": "x"}]))
+        self.assertIsNone(sd.count_offer_brands([{"offers": None}]))
+        self.assertIsNone(sd.count_offer_brands(["x"]))
+
+    def test_empty_list_is_zero(self):
+        self.assertEqual(sd.count_offer_brands([]), 0)
 
 
 class RecordingStream:

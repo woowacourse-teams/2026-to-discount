@@ -43,6 +43,8 @@ class Config:
     window_start: dtime = dtime(11, 0)   # 푸시 요약이 나가는 시간대(KST)
     window_end: dtime = dtime(11, 35)    # 11:30까지 나가고 5분 여유
     guard_window: bool = True
+    min_offer_ratio_pct: int = 80   # 새 버전 할인 브랜드 수가 배포 전의 이 비율보다 적으면 본 인스턴스를 바꾸지 않는다
+    allow_offer_drop: bool = False  # 의도한 감소일 때만(--allow-offer-drop)
 
     @property
     def current_link(self) -> Path:
@@ -51,6 +53,48 @@ class Config:
     @property
     def stage_link(self) -> Path:
         return self.deploy_dir / "stage.jar"
+
+
+@dataclass(frozen=True)
+class Probe:
+    offer_brands: int | None   # 할인 브랜드 수. 셀 수 없으면 None
+    total: int                 # 목록 원소 수
+    ms: int                    # 응답 시간(요청 시작~본문 파싱 끝)
+
+
+def count_offer_brands(body) -> int | None:
+    """`offers`가 비어 있지 않은 원소 수. 원소에 offers 배열이 없으면 셀 수 없음(None). 0으로 읽지 않는다."""
+    count = 0
+    for item in body:
+        if not isinstance(item, dict) or not isinstance(item.get("offers"), list):
+            return None
+        count += bool(item["offers"])
+    return count
+
+
+def describe(label: str, probe: Probe | None) -> str:
+    if probe is None:
+        return f"{label}: 측정 못 함(응답 없음)"
+    if probe.offer_brands is None:
+        return f"{label}: 할인 브랜드 셀 수 없음(응답 모양이 다름), 전체 {probe.total}개, 응답 {probe.ms}ms"
+    return f"{label}: 할인 브랜드 {probe.offer_brands}개(전체 {probe.total}개), 응답 {probe.ms}ms"
+
+
+def offer_gate(before: Probe | None, new: Probe | None, cfg: Config) -> tuple[bool, str]:
+    """(진행 여부, 사유). 새 버전의 할인 브랜드가 비었거나 배포 전의 문턱보다 적으면 막는다."""
+    b = before.offer_brands if before else None
+    n = new.offer_brands if new else None
+    if b is None:  # 비교 대상이 없다. 빈 새 버전만 막는다
+        if not n:
+            return False, "배포 전 수치가 없는데 새 버전 할인 브랜드가 0개이거나 셀 수 없다"
+        return True, "배포 전 수치가 없어 비교하지 않음"
+    if n is None:
+        return False, f"새 버전 할인 브랜드를 셀 수 없다(배포 전 {b}개)"
+    if b == 0:
+        return (True, "배포 전에도 0개") if n == 0 else (True, "")
+    if n * 100 < b * cfg.min_offer_ratio_pct:
+        return False, f"새 버전 할인 브랜드가 배포 전의 {cfg.min_offer_ratio_pct}%보다 적다({b} → {n})"
+    return True, ""
 
 
 def emit(message) -> None:
@@ -83,12 +127,20 @@ class Ops:
             return False  # 모르면 켜져 있지 않다고 본다. 켜져 있었다면 다음 start가 실패해 STAGE_FAILED로 끝난다
         return r.returncode == 0
 
-    def healthy(self, port: int) -> bool:
+    def probe(self, port: int) -> Probe | None:
+        """200이고 목록이면 측정값, 아니면 None. 어떤 실패든 "아직 아니다"다."""
+        started = time.monotonic()
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/brands", timeout=5) as r:
-                return r.status == 200 and isinstance(json.load(r), list)
-        except Exception:  # noqa: BLE001 - 어떤 실패든 "아직 아니다"다
-            return False
+                body = json.load(r)
+                if r.status != 200 or not isinstance(body, list):
+                    return None
+        except Exception:  # noqa: BLE001
+            return None
+        return Probe(count_offer_brands(body), len(body), int((time.monotonic() - started) * 1000))
+
+    def healthy(self, port: int) -> bool:
+        return self.probe(port) is not None
 
     def link(self, link: Path, target: Path) -> None:
         tmp = link.with_name(link.name + ".next")
@@ -164,8 +216,12 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
         if not stop_stage(cfg, ops, log):
             return STAGE_FAILED  # 포트가 겹쳐 새로 못 띄운다. 본 인스턴스는 그대로다
 
-    if not ops.healthy(cfg.primary_port):
+    before = ops.probe(cfg.primary_port)
+    if before is None:
         log("경고: 배포 시작 시점에 본 인스턴스가 이미 준비 상태가 아니다. 이 배포는 무중단이 아닐 수 있다")
+        log("배포 전: 측정 못 함(본 인스턴스 응답 없음)")
+    else:
+        log(describe("배포 전", before))
 
     # 1. 임시 인스턴스
     ops.link(cfg.stage_link, jar)
@@ -181,6 +237,19 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
         stop_stage(cfg, ops, log)
         return STAGE_FAILED
     log(f"임시 인스턴스 준비됨({took}초)")
+
+    # 준비된 뒤 따로 한 번 잰다(기동 중 첫 응답은 느려 응답 시간이 왜곡된다). 본 인스턴스를 건드리기 전에 판정한다.
+    new = ops.probe(cfg.stage_port)
+    log(describe("새 버전", new))
+    go, reason = offer_gate(before, new, cfg)
+    if reason and go:
+        log(reason)
+    if not go:
+        if not cfg.allow_offer_drop:
+            log(f"{reason}. 임시 인스턴스를 내리고 끝낸다. 본 인스턴스는 그대로다. 의도한 변화면 --allow-offer-drop")
+            stop_stage(cfg, ops, log)
+            return STAGE_FAILED
+        log(f"의도한 변화로 진행: --allow-offer-drop({reason})")
 
     # 2. 본 인스턴스 교체. 이전 jar를 기록해 둔다(되돌릴 대상).
     prev = ops.readlink(cfg.current_link)
@@ -199,9 +268,11 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
 
     # 3. 본 인스턴스로 돌아올 시간을 준 뒤 임시 인스턴스를 내린다.
     ops.sleep(cfg.failback_wait_s)
-    if not ops.healthy(cfg.primary_port):
+    after = ops.probe(cfg.primary_port)
+    if after is None:
         log("본 인스턴스가 다시 준비 상태가 아니다. 임시 인스턴스를 남겨 둔다")
         return NEEDS_HUMAN
+    log(describe("배포 뒤", after))
     stopped = stop_stage(cfg, ops, log)
     if stopped:
         log("임시 인스턴스를 내렸다. 배포 끝")
@@ -237,9 +308,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--deploy-dir", default=os.environ.get("DEPLOY_DIR"), required=not os.environ.get("DEPLOY_DIR"),
                    help="jar와 링크(current.jar, stage.jar)가 있는 폴더. 환경변수 DEPLOY_DIR로도 준다")
     p.add_argument("--no-window-guard", action="store_true", help="푸시 시간대 대기를 건너뛴다(긴급 배포)")
+    p.add_argument("--allow-offer-drop", action="store_true",
+                   help="새 버전의 할인 브랜드가 배포 전의 80%보다 적어도 올린다(의도한 변화일 때만)")
     args = p.parse_args(argv)
 
-    cfg = Config(deploy_dir=Path(args.deploy_dir), guard_window=not args.no_window_guard)
+    cfg = Config(deploy_dir=Path(args.deploy_dir), guard_window=not args.no_window_guard,
+                 allow_offer_drop=args.allow_offer_drop)
     import fcntl  # 리눅스 서버에서만 돈다. 시험은 deploy()를 직접 부른다
 
     cfg.deploy_dir.mkdir(parents=True, exist_ok=True)
