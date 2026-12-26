@@ -1,4 +1,5 @@
 import contextlib
+import http.server
 import os
 import subprocess
 import sys
@@ -18,7 +19,7 @@ STAGE = "delivery-discount-api-stage.service"
 class FakeOps(sd.Ops):
     """서버 없이 순서만 본다. 이벤트는 문자열(동작)과 ('sleep', 초) 튜플로 쌓인다."""
 
-    def __init__(self, *, health, now=None, active=(), fail=(), fail_times=None, prev=None):
+    def __init__(self, *, health, now=None, active=(), fail=(), fail_times=None, prev=None, brand_counts=None):
         self.events = []
         self._health = health
         self.clock = now or datetime(2026, 10, 27, 3, 0, tzinfo=KST)
@@ -27,6 +28,7 @@ class FakeOps(sd.Ops):
         self.fail_times = dict(fail_times or {})  # 앞의 N번만 실패하는 명령
         self.links = {"current": Path(prev)} if prev else {}
         self.restarts = 0
+        self.brand_counts = {8088: 200, 8089: 200, **(brand_counts or {})}
 
     def now(self):
         return self.clock
@@ -55,6 +57,10 @@ class FakeOps(sd.Ops):
 
     def healthy(self, port):
         return self._health(self, port)
+
+    def measure(self, port, samples=5):
+        brand_count = self.brand_counts[port]
+        return sd.Measurement(brand_count, None if brand_count is None else 12.0)
 
     def link(self, link, target):
         which = "stage" if link.name == "stage.jar" else "current"
@@ -215,6 +221,82 @@ class DeployTest(unittest.TestCase):
         ops = FakeOps(health=lambda o, p: True)
         self.assertEqual(sd.deploy(self.cfg, ops, Path(self.tmp.name) / "nope.jar", log=self.logs.append), sd.STAGE_FAILED)
         self.assertEqual(ops.events, [])
+
+
+class BrandCountTest(unittest.TestCase):
+    """200을 주면서 할인을 잃는 새 버전을 본 인스턴스에 올리지 않는다."""
+
+    setUp = DeployTest.setUp
+    run_deploy = DeployTest.run_deploy
+
+    def deploy_with(self, **brand_counts):
+        ports = {"primary": 8088, "stage": 8089}
+        ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar",
+                      brand_counts={ports[name]: count for name, count in brand_counts.items()})
+        return self.run_deploy(ops), acts(ops)
+
+    def assert_primary_untouched(self, **brand_counts):
+        code, events = self.deploy_with(**brand_counts)
+        self.assertEqual(code, sd.STAGE_FAILED)
+        self.assertNotIn("restart:primary", events)
+        self.assertEqual(events[-1], "stop:stage")
+
+    def test_empty_list_stops_the_deploy(self):
+        self.assert_primary_untouched(primary=232, stage=0)
+
+    def test_large_drop_stops_the_deploy(self):
+        self.assert_primary_untouched(primary=200, stage=159)
+
+    def test_small_drop_is_allowed(self):
+        self.assertEqual(self.deploy_with(primary=200, stage=160)[0], sd.OK)
+
+    def test_stage_that_stops_answering_stops_the_deploy(self):
+        self.assert_primary_untouched(primary=200, stage=None)
+
+    def test_primary_already_down_only_needs_a_non_empty_list(self):
+        self.assertEqual(self.deploy_with(primary=None, stage=3)[0], sd.OK)
+        self.assert_primary_untouched(primary=None, stage=0)
+
+    def test_already_empty_primary_does_not_block_a_fix(self):
+        self.assertEqual(self.deploy_with(primary=0, stage=0)[0], sd.OK)
+
+    def test_intended_drop_can_be_accepted(self):
+        self.cfg.accept_fewer_brands = True
+        self.assertEqual(self.deploy_with(primary=200, stage=10)[0], sd.OK)
+
+    def test_counts_before_and_after_are_logged(self):
+        self.deploy_with(primary=200, stage=198)
+        self.assertIn("배포 전: 브랜드 200개, 응답 12ms / 새 버전: 브랜드 198개, 응답 12ms", self.logs)
+        self.assertTrue(any(line.startswith("배포 뒤 본 인스턴스") for line in self.logs))
+
+
+class MeasureTest(unittest.TestCase):
+    """실제 HTTP로 센다."""
+
+    def serve(self, body, status=200):
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *arguments):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server.server_port
+
+    def test_counts_brands_and_times_the_response(self):
+        measured = sd.Ops().measure(self.serve(b'[{"brand": "a"}, {"brand": "b"}]'))
+        self.assertEqual(measured.brand_count, 2)
+        self.assertGreater(measured.milliseconds, 0)
+
+    def test_error_or_broken_body_is_not_measured(self):
+        self.assertIsNone(sd.Ops().measure(self.serve(b"[]", status=500)).brand_count)
+        self.assertIsNone(sd.Ops().measure(self.serve(b"<html>")).brand_count)
 
 
 class RecordingStream:
