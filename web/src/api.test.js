@@ -16,6 +16,14 @@ async function load(fetch) {
 // 응답 없는 서버: 넘어온 signal이 끊길 때만 거부한다.
 const hang = (url, init) => new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal.reason)))
 
+// AbortSignal.timeout 대역. Node의 진짜 타이머는 unref라 응답 없는 가짜 fetch만 남으면
+// 신호가 끊기기 전에 이벤트 루프가 끝난다. 일반 setTimeout(ref)으로 루프를 붙잡는다.
+function quickSignal(ms = 10) {
+  const c = new AbortController()
+  setTimeout(() => c.abort(new DOMException('timeout', 'TimeoutError')), ms)
+  return c.signal
+}
+
 test('1달 기록은 묶음을 한 번만 받아 브랜드별로 나눠 준다', async () => {
   const { fetchHistory, calls } = await load(() => json({ BBQ: { brand: 'BBQ' }, bhc: { brand: 'bhc' } }))
   assert.equal((await fetchHistory('BBQ')).brand, 'BBQ')
@@ -66,7 +74,7 @@ test('조회 네 요청은 모두 AbortSignal을 넘긴다', async () => {
 test('응답 없는 서버면 네 요청이 10초 제한으로 실패로 끝난다', async () => {
   const real = AbortSignal.timeout
   const asked = []
-  AbortSignal.timeout = (ms) => { asked.push(ms); return real.call(AbortSignal, 10) }
+  AbortSignal.timeout = (ms) => { asked.push(ms); return quickSignal() }
   try {
     const { fetchBrands, fetchBanners, fetchHistory } = await load(hang)
     await assert.rejects(fetchBrands())
@@ -80,7 +88,7 @@ test('응답 없는 서버면 네 요청이 10초 제한으로 실패로 끝난�
 
 test('끊긴 묶음은 다음 호출에서 다시 받는다', async () => {
   const real = AbortSignal.timeout
-  AbortSignal.timeout = () => real.call(AbortSignal, 10)
+  AbortSignal.timeout = () => quickSignal()
   try {
     let hung = true
     const { fetchHistory, calls } = await load((url, init) => (hung && url.includes('/api/history?') ? hang(url, init) : json(null, false)))
