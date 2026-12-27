@@ -508,6 +508,11 @@ brands:
       ddangyo: https://fdofd.ddangyo.com/gateway4.html?2XcYVm5
       baemin: https://baemin.com/bridge/brand-lounge/detail?brandHomeId=21&brandName=%EB%B2%84%EA%B1%B0%ED%82%B9
       yogiyo: yogiyolink://push.page/franchise?fr_id=75
+  버거킹포장:
+    searchAliases: [버거킹 포장, 버킹포장]
+    category: fastfood
+    links:
+      yogiyo: yogiyolink://push.page/franchise?fr_id=20121
   써브웨이:
     searchAliases: [서브웨이, 섭웨, 써브 웨이, subway, subway korea]
     menus: [이탈리안 비엠티, 써브웨이 클럽, 로티세리, 썹픽]

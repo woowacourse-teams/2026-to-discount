@@ -129,8 +129,10 @@ class BrandCatalogTest {
         assertEquals("청년분식", catalog.canonical("청년분식"));
         assertEquals("청년분식", catalog.canonical("청년 분식"));
         assertEquals(Category.SNACK, catalog.find("청년분식").category());
-        // 버거킹포장은 배달 2,000원 칸을 덮을 수 있어 별칭으로 넣지 않는다(설계 579). 별칭이 들어오면 깨진다.
+        // 버거킹포장은 배달 2,000원 칸을 덮을 수 있어 별칭이 아니라 따로 선 브랜드다(설계 581). 별칭이 들어오면 깨진다.
         assertEquals("버거킹포장", catalog.canonical("버거킹포장"));
+        assertEquals(Category.FASTFOOD, catalog.find("버거킹포장").category());
+        assertEquals("yogiyolink://push.page/franchise?fr_id=20121", catalog.find("버거킹포장").links().get("yogiyo"));
     }
 
     @SuppressWarnings("unchecked")
