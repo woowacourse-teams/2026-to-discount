@@ -144,6 +144,38 @@ class BrandComparisonServiceTest {
     }
 
     @Test
+    void burgerKingPickupStaysSeparateFromDeliveryOnYogiyo() {
+        // 실제 brands.yml. 포장이 늦게 캡처돼 별칭이었다면 배달 2,000원 칸을 덮었을 순서다(설계 581).
+        var brands = new BrandCatalog(new org.springframework.core.io.ClassPathResource("brands.yml"));
+        var banners = new BannerCatalog(
+                new ByteArrayResource("banners: []".getBytes(StandardCharsets.UTF_8)), FIXED_TODAY, brands);
+        var svc = new BrandComparisonService(repositoryWith(List.of(
+                yogiyoRec("버거킹", 2000, 18000, "2026-08-05T09:00:00+09:00"),
+                yogiyoRec("버거킹포장", 1000, 10000, "2026-08-05T11:00:00+09:00"))),
+                brands, banners, FIXED_TODAY, null, "yogiyo", HistoryRepository.of(OfferHistory.empty()));
+        List<BrandComparison> result = svc.compare();
+        assertEquals(2, result.size(), "두 기록이 모두 읽혀야 한다");
+        BrandComparison delivery = result.stream().filter(b -> b.name().equals("버거킹")).findFirst().orElseThrow();
+        BrandComparison pickup = result.stream().filter(b -> b.name().equals("버거킹포장")).findFirst().orElseThrow();
+        assertEquals(2000, delivery.offers().get(0).amount());
+        assertEquals(1000, pickup.offers().get(0).amount());
+        assertNotNull(delivery.links().get("yogiyo"));
+        assertNotNull(pickup.links().get("yogiyo"));
+    }
+
+    private OfferRecord yogiyoRec(String brand, int amount, int minOrder, String capturedAt) {
+        return OfferRecord.builder("yogiyo", brand)
+                .amount(amount)
+                .offerType("discount")
+                .rawText(amount + "원")
+                .capturedAt(capturedAt)
+                .screenshotPath("path.jpg")
+                .minOrderAmount(minOrder)
+                .soldOut(false)
+                .build();
+    }
+
+    @Test
     void statusConfirmedWhenAmountPresentAndNotReview() {
         var result = serviceWith(
                 List.of(rec("baemin", "피자헛", 10000, null, false),
