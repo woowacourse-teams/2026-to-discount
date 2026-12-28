@@ -19,6 +19,7 @@ import statistics
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, time as dtime, timedelta
@@ -28,19 +29,22 @@ from pathlib import Path
 OK = 0
 STAGE_FAILED = 1       # 임시 인스턴스가 안 떴다. 본 인스턴스는 그대로다.
 ROLLED_BACK = 2        # 본 인스턴스가 안 떠서 이전 jar로 되돌렸다. 옛 버전이 돈다.
-NEEDS_HUMAN = 3        # 되돌리기도 실패했다(임시 인스턴스를 켜 둔 채 끝낸다. 받아 줄 곳이 그것뿐이다). 또는 임시 인스턴스를 못 내렸다.
+NEEDS_HUMAN = 3        # 되돌리기도 실패했다(임시 인스턴스를 켜 둔 채 끝낸다. 받아 줄 곳이 그것뿐이다). 또는 임시 인스턴스를 못 내렸다. 또는 배포 뒤 할인이 0개이거나 응답이 없다.
+OFFERS_DROPPED = 4     # 임시 인스턴스는 떴지만 할인 브랜드가 기준보다 적어 막았다. 본 인스턴스는 그대로다.
 
 
 @dataclass
 class Measurement:
-    """`/api/brands`를 몇 번 불러 본 결과. 응답이 없으면 brand_count가 None이다."""
+    """`/api/brands`를 몇 번 불러 본 결과. 응답이 없으면 brand_count가 None이다. samples_ok는 성공한 회차 수."""
     brand_count: int | None
     milliseconds: float | None
+    samples_ok: int = 0
+    samples: int = 5
 
     def __str__(self) -> str:
         if self.brand_count is None:
             return "응답 없음"
-        return f"브랜드 {self.brand_count}개, 응답 {self.milliseconds:.0f}ms"
+        return f"브랜드 {self.brand_count}개, 응답 {self.milliseconds:.0f}ms({self.samples}회 중 {self.samples_ok}회)"
 
 
 @dataclass
@@ -50,6 +54,8 @@ class Config:
     stage_unit: str = "delivery-discount-api-stage.service"
     primary_port: int = 8088
     stage_port: int = 8089
+    primary_metrics_port: int | None = 9090   # application.yml 기본값(DISCOUNT_METRICS_PORT)
+    stage_metrics_port: int | None = None     # 임시 인스턴스 환경 파일(비공개)의 값. 모르면 None이고 readiness 없이 목록 응답만 본다
     stage_ready_s: int = 60      # 새 jar가 뜨고 원장 첫 읽기(3~7초)까지 마치는 시간
     primary_ready_s: int = 30    # 기존 헬스체크와 같다. 2026-09-14 4.3초에 뜬 jar를 5초 헬스체크가 롤백한 일이 있었다
     failback_wait_s: int = 15    # nginx가 본 인스턴스를 다시 쓰기까지(fail_timeout 5초)와 여유
@@ -106,20 +112,38 @@ class Ops:
         except Exception:  # noqa: BLE001 - 어떤 실패든 "아직 아니다"다
             return False
 
+    def readiness(self, metrics_port: int) -> str:
+        """관리 포트 readiness. 'up'(러너까지 끝남), 'absent'(404, 프로브 없는 옛 jar), 'not_yet'(그 밖의 모든 실패)."""
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{metrics_port}/actuator/health/readiness", timeout=5) as r:
+                return "up" if r.status == 200 else "not_yet"
+        except urllib.error.HTTPError as error:
+            return "absent" if error.code == 404 else "not_yet"
+        except Exception:  # noqa: BLE001 - 연결 거부 등은 아직 아니다
+            return "not_yet"
+
     def fetch_brand_count(self, port: int) -> int:
+        """할인이 있는 브랜드 수. 칸 이름 offers는 BrandComparison 레코드 칸이다. 모양이 다르면 예외(측정 실패)."""
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/brands", timeout=5) as response:
-            return len(json.load(response))
+            brands = json.load(response)
+        if not isinstance(brands, list):
+            raise ValueError("목록이 아니다")
+        return sum(1 for brand in brands if brand["offers"])  # 항목이 객체가 아니거나 offers가 없으면 예외
 
     def measure(self, port: int, samples: int = 5) -> Measurement:
+        """실패한 회차는 건너뛰고 성공한 값으로 낸다. 브랜드 수는 마지막 성공 값, 시간은 성공 회차의 중앙값."""
         durations = []
-        try:
-            for _ in range(samples):
+        brand_count = None
+        for _ in range(samples):
+            try:
                 started = time.monotonic()
                 brand_count = self.fetch_brand_count(port)
                 durations.append((time.monotonic() - started) * 1000)
-        except Exception:  # noqa: BLE001 - 재지 못한 것도 결과다. 판정은 호출부가 한다
-            return Measurement(None, None)
-        return Measurement(brand_count, statistics.median(durations))
+            except Exception:  # noqa: BLE001 - 재지 못한 것도 결과다. 판정은 호출부가 한다
+                continue
+        if not durations:
+            return Measurement(None, None, 0, samples)
+        return Measurement(brand_count, statistics.median(durations), len(durations), samples)
 
     def link(self, link: Path, target: Path) -> None:
         tmp = link.with_name(link.name + ".next")
@@ -134,29 +158,48 @@ class Ops:
             return None
 
 
-def wait_healthy(ops: Ops, port: int, seconds: int) -> int | None:
-    """1초마다 본다. 준비되면 걸린 초, 끝내 안 되면 None."""
+def wait_healthy(ops: Ops, port: int, seconds: int, metrics_port: int | None = None, log=None) -> int | None:
+    """1초마다 본다. 준비되면 걸린 초, 끝내 안 되면 None.
+
+    metrics_port가 있으면 readiness UP(ApplicationRunner인 OfferStartupLoader가 끝났다는 뜻)과 목록 200을 둘 다 본다.
+    프로브가 404(옛 jar)면 목록 응답만으로 판정하고, 404 아닌 실패는 아직 아님이다.
+    """
+    noted = False
     for i in range(1, seconds + 1):
-        if ops.healthy(port):
+        state = "up" if metrics_port is None else ops.readiness(metrics_port)
+        if state == "absent" and log is not None and not noted:
+            log("readiness 없음, 목록 응답으로 판정")
+            noted = True
+        if state in ("up", "absent") and ops.healthy(port):
             return i
         ops.sleep(1)
     return None
 
 
 def minimum_brand_count(cfg: Config, before: Measurement) -> int:
-    if before.brand_count is None:
+    if before.brand_count is None or before.brand_count == 0:
         return 1
     return round(before.brand_count * cfg.minimum_brand_ratio)
 
 
-def serves_enough_brands(cfg: Config, before: Measurement, candidate: Measurement, log) -> bool:
-    """새 버전이 200을 주면서 할인을 잃는 배포를 막는다. 준비 확인은 빈 목록도 통과시킨다."""
+def offers_verdict(cfg: Config, before: Measurement, candidate: Measurement, log) -> int:
+    """새 버전이 200을 주면서 할인을 잃는 배포를 막는다. 통과면 OK, 아니면 종료 코드."""
     log(f"배포 전: {before} / 새 버전: {candidate}")
+    if candidate.brand_count is None:
+        log("새 버전이 할인 브랜드 수에 응답하지 않는다(--accept-fewer-brands로도 통과시키지 않는다)")
+        return STAGE_FAILED
     minimum = minimum_brand_count(cfg, before)
-    if candidate.brand_count is not None and candidate.brand_count >= minimum:
-        return True
+    if candidate.brand_count >= minimum:
+        return OK
     log(f"새 버전의 할인 브랜드가 기준({minimum}개)보다 적다")
-    return cfg.accept_fewer_brands
+    if candidate.brand_count > 0 and cfg.accept_fewer_brands:
+        log("기준 미달이지만 --accept-fewer-brands로 배포한다")
+        return OK
+    return OFFERS_DROPPED
+
+
+def _count(measurement: Measurement) -> str:
+    return "응답 없음" if measurement.brand_count is None else str(measurement.brand_count)
 
 
 def wait_out_push_window(cfg: Config, ops: Ops, log) -> None:
@@ -224,16 +267,17 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
     except subprocess.CalledProcessError:
         log("임시 인스턴스 시작 명령이 실패했다. 본 인스턴스는 그대로다")
         return STAGE_FAILED
-    took = wait_healthy(ops, cfg.stage_port, cfg.stage_ready_s)
+    took = wait_healthy(ops, cfg.stage_port, cfg.stage_ready_s, cfg.stage_metrics_port, log)
     if took is None:
         log(f"임시 인스턴스가 {cfg.stage_ready_s}초 안에 준비되지 않았다. 내리고 끝낸다. 본 인스턴스는 그대로다")
         stop_stage(cfg, ops, log)
         return STAGE_FAILED
     log(f"임시 인스턴스 준비됨({took}초)")
-    if not serves_enough_brands(cfg, before, ops.measure(cfg.stage_port), log):
-        log("내리고 끝낸다. 본 인스턴스는 그대로다. 의도한 변화면 --accept-fewer-brands로 다시 배포한다")
-        stop_stage(cfg, ops, log)
-        return STAGE_FAILED
+    candidate = ops.measure(cfg.stage_port)
+    verdict = offers_verdict(cfg, before, candidate, log)
+    if verdict != OK:
+        log('내리고 끝낸다. 본 인스턴스는 그대로다. 의도한 변화면 수동 실행에서 "할인 브랜드가 줄어도 배포"를 켜고 다시 실행한다')
+        return verdict if stop_stage(cfg, ops, log) else NEEDS_HUMAN
 
     # 2. 본 인스턴스 교체. 이전 jar를 기록해 둔다(되돌릴 대상).
     prev = ops.readlink(cfg.current_link)
@@ -244,7 +288,7 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
         ops.systemctl("restart", cfg.primary_unit)
     except subprocess.CalledProcessError:
         restarted = False
-    took = wait_healthy(ops, cfg.primary_port, cfg.primary_ready_s) if restarted else None
+    took = wait_healthy(ops, cfg.primary_port, cfg.primary_ready_s, cfg.primary_metrics_port, log) if restarted else None
 
     if took is None:
         return _rollback(cfg, ops, prev, log)
@@ -258,8 +302,13 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
     stopped = stop_stage(cfg, ops, log)
     if stopped:
         log("임시 인스턴스를 내렸다. 배포 끝")
-    log(f"배포 뒤 본 인스턴스: {ops.measure(cfg.primary_port)}")
+    after = ops.measure(cfg.primary_port)
+    log(f"배포 뒤 본 인스턴스: {after}")
+    log(f"할인 브랜드 배포 전 {_count(before)} / 새 버전 {_count(candidate)} / 배포 뒤 {_count(after)}")
     prune(cfg, log)  # 본 인스턴스는 이미 새 jar다. 링크가 가리키는 jar는 지우지 않는다
+    if not after.brand_count:  # 응답 없음(None)과 0개. 되돌리지 않는다: 새 jar가 섰고 임시 인스턴스도 내려 받을 곳이 없다
+        log("배포 뒤 본 인스턴스의 할인이 0개이거나 응답이 없다. 수동 확인이 필요하다")
+        return NEEDS_HUMAN
     return OK if stopped else NEEDS_HUMAN
 
 
@@ -275,7 +324,7 @@ def _rollback(cfg: Config, ops: Ops, prev: Path | None, log) -> int:
     except subprocess.CalledProcessError:
         log("되돌리는 재시작 명령도 실패했다. 임시 인스턴스를 남겨 둔다. 수동 확인이 필요하다")
         return NEEDS_HUMAN
-    if wait_healthy(ops, cfg.primary_port, cfg.primary_ready_s) is None:
+    if wait_healthy(ops, cfg.primary_port, cfg.primary_ready_s, cfg.primary_metrics_port, log) is None:
         log("이전 jar도 준비되지 않았다. 임시 인스턴스를 남겨 둔다. 수동 확인이 필요하다")
         return NEEDS_HUMAN
     ops.sleep(cfg.failback_wait_s)
@@ -285,6 +334,11 @@ def _rollback(cfg: Config, ops: Ops, prev: Path | None, log) -> int:
     return ROLLED_BACK
 
 
+def _env_port(name: str) -> int | None:
+    value = os.environ.get(name)
+    return int(value) if value else None
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="운영 API 무중단 배포(임시 인스턴스 교대)")
     p.add_argument("jar", help="새 jar의 경로(버전이 붙은 파일)")
@@ -292,10 +346,15 @@ def main(argv: list[str] | None = None) -> int:
                    help="jar와 링크(current.jar, stage.jar)가 있는 폴더. 환경변수 DEPLOY_DIR로도 준다")
     p.add_argument("--no-window-guard", action="store_true", help="푸시 시간대 대기를 건너뛴다(긴급 배포)")
     p.add_argument("--accept-fewer-brands", action="store_true", help="할인 브랜드가 크게 줄어도 배포한다(의도한 변화일 때)")
+    p.add_argument("--stage-metrics-port", type=int, default=_env_port("STAGE_METRICS_PORT"),
+                   help="임시 인스턴스 관리 포트(readiness 확인용). 환경변수 STAGE_METRICS_PORT로도 준다. 없으면 목록 응답만 본다")
+    p.add_argument("--primary-metrics-port", type=int, default=_env_port("PRIMARY_METRICS_PORT") or 9090,
+                   help="본 인스턴스 관리 포트(기본 9090)")
     args = p.parse_args(argv)
 
     cfg = Config(deploy_dir=Path(args.deploy_dir), guard_window=not args.no_window_guard,
-                 accept_fewer_brands=args.accept_fewer_brands)
+                 accept_fewer_brands=args.accept_fewer_brands,
+                 stage_metrics_port=args.stage_metrics_port, primary_metrics_port=args.primary_metrics_port)
     import fcntl  # 리눅스 서버에서만 돈다. 시험은 deploy()를 직접 부른다
 
     cfg.deploy_dir.mkdir(parents=True, exist_ok=True)

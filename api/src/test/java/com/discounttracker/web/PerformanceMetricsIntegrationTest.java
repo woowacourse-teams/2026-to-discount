@@ -44,9 +44,15 @@ class PerformanceMetricsIntegrationTest {
         assertNotEquals(apiPort, metricsPort);
         assertEquals(HttpStatus.NOT_FOUND.value(), status(api("/actuator/prometheus")));
         assertEquals(HttpStatus.NOT_FOUND.value(), status(metrics("/actuator/env")));
-        assertEquals(HttpStatus.NOT_FOUND.value(), status(metrics("/actuator/health")));
         assertEquals(HttpStatus.NOT_FOUND.value(), status(metrics("/api/brands")));
         assertEquals(HttpStatus.OK.value(), status(metrics("/actuator/prometheus")));
+    }
+
+    @Test
+    void exposesReadinessProbeOnlyOnManagementPort() {
+        // 배포 가드(#598)가 오퍼 파일을 다 읽었는지 본다. 외부 포트에는 열리지 않는다.
+        assertEquals(HttpStatus.OK.value(), status(metrics("/actuator/health/readiness")));
+        assertEquals(HttpStatus.NOT_FOUND.value(), status(api("/actuator/health/readiness")));
     }
 
     @Test

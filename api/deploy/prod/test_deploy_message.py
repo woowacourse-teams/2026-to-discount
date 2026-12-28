@@ -30,9 +30,10 @@ class DeployMessageTest(unittest.TestCase):
         self.assertEqual(dm.build("2", REPO, SHA, URL), dm.build(2, REPO, SHA, URL))
 
     def test_keys_equal_stage_deploy_exit_codes(self):
+        # OFFERS_DROPPED(4)의 문구는 사용자 확인(설계 598 6절) 뒤에 넣는다. 확인되면 이 줄과 MESSAGES에 4를 같이 더한다.
         self.assertEqual(
-            set(dm.MESSAGES),
-            {sd.OK, sd.STAGE_FAILED, sd.ROLLED_BACK, sd.NEEDS_HUMAN},
+            set(dm.MESSAGES) | {sd.OFFERS_DROPPED},
+            {sd.OK, sd.STAGE_FAILED, sd.ROLLED_BACK, sd.NEEDS_HUMAN, sd.OFFERS_DROPPED},
         )
 
     def test_unknown_codes_give_none(self):

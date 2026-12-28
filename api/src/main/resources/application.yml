@@ -111,10 +111,16 @@ management:
       default: none
     web:
       exposure:
-        include: prometheus
+        include: prometheus,health
   endpoint:
     prometheus:
       access: read-only
+    # 배포 가드가 임시 인스턴스의 오퍼 파일 읽기(OfferStartupLoader)가 끝났는지 본다. 러너가 끝난 뒤에야 readiness가 UP이다(#598). 관리 포트에만 열린다.
+    health:
+      access: read-only
+      probes:
+        enabled: true
+      show-details: never
   metrics:
     distribution:
       # 고정 버킷으로 환경 간 합산 가능한 p95/p99를 계산한다.
