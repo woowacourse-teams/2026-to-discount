@@ -55,7 +55,7 @@ class Config:
     primary_port: int = 8088
     stage_port: int = 8089
     primary_metrics_port: int | None = 9090   # application.yml 기본값(DISCOUNT_METRICS_PORT)
-    stage_metrics_port: int | None = None     # 임시 인스턴스 환경 파일(비공개)의 값. 모르면 None이고 readiness 없이 목록 응답만 본다
+    stage_metrics_port: int | None = 9091     # 임시 인스턴스 환경 파일의 DISCOUNT_METRICS_PORT. None이면 readiness 없이 목록 응답만 본다
     stage_ready_s: int = 60      # 새 jar가 뜨고 원장 첫 읽기(3~7초)까지 마치는 시간
     primary_ready_s: int = 30    # 기존 헬스체크와 같다. 2026-09-14 4.3초에 뜬 jar를 5초 헬스체크가 롤백한 일이 있었다
     failback_wait_s: int = 15    # nginx가 본 인스턴스를 다시 쓰기까지(fail_timeout 5초)와 여유
@@ -346,8 +346,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="jar와 링크(current.jar, stage.jar)가 있는 폴더. 환경변수 DEPLOY_DIR로도 준다")
     p.add_argument("--no-window-guard", action="store_true", help="푸시 시간대 대기를 건너뛴다(긴급 배포)")
     p.add_argument("--accept-fewer-brands", action="store_true", help="할인 브랜드가 크게 줄어도 배포한다(의도한 변화일 때)")
-    p.add_argument("--stage-metrics-port", type=int, default=_env_port("STAGE_METRICS_PORT"),
-                   help="임시 인스턴스 관리 포트(readiness 확인용). 환경변수 STAGE_METRICS_PORT로도 준다. 없으면 목록 응답만 본다")
+    p.add_argument("--stage-metrics-port", type=int, default=_env_port("STAGE_METRICS_PORT") or 9091,
+                   help="임시 인스턴스 관리 포트(readiness 확인용, 기본 9091). 환경변수 STAGE_METRICS_PORT로도 준다")
     p.add_argument("--primary-metrics-port", type=int, default=_env_port("PRIMARY_METRICS_PORT") or 9090,
                    help="본 인스턴스 관리 포트(기본 9090)")
     args = p.parse_args(argv)

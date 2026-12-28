@@ -351,9 +351,16 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(self.run_deploy(ops), sd.STAGE_FAILED)
 
     def test_without_a_metrics_port_only_the_list_is_checked(self):
-        self.cfg.primary_metrics_port = None
+        self.cfg.primary_metrics_port = self.cfg.stage_metrics_port = None
         ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", readiness=lambda o, port: self.fail("부르면 안 된다"))
         self.assertEqual(self.run_deploy(ops), sd.OK)
+
+    def test_default_ports_check_readiness_of_both_instances(self):
+        """기본값만으로 임시 인스턴스(9091)와 본 인스턴스(9090)를 둘 다 본다. 빠지면 파일을 덜 읽은 새 버전을 재게 된다."""
+        asked = []
+        ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", readiness=lambda o, port: asked.append(port) or "up")
+        self.assertEqual(self.run_deploy(ops), sd.OK)
+        self.assertEqual(asked, [9091, 9090])
 
 
 class OpsReadinessTest(unittest.TestCase):
