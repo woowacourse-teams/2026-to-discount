@@ -93,7 +93,7 @@
 | 자리 | 파일 |
 | --- | --- |
 | 만드는 쪽 | tracker `scripts/banner_routine.py` |
-| 올리는 문 | beggars-ops `ops_apply.py` (`BANNER_SCHEMA`, `shape_problem`, `legacy_spec_field_problem`, `check_amount_field`) |
+| 올리는 문 | beggars-ops `ops_apply.py` (`BANNER_SCHEMA`, `shape_problem`, `legacy_spec_field_problem`, `check_amount_field`). 제안 응답의 `auto.applied` 키 모양 `set:<배너 id>:<해시>`는 tracker `scripts/first_come_banner.py`가 소진일이 반영됐는지 판정할 때 읽는다. 키 모양을 바꾸면 수집기도 같이 고친다 |
 | 읽는 쪽 | `api/.../banner/BannerCatalog.java`, `Banner.java`, `BannerAmount.java` |
 | 문구 만드는 쪽 | `api/.../banner/BannerText.java` |
 | 그리는 쪽 | `web/src/EventBanner.jsx`, `web/src/bannerTag.js` |
@@ -338,6 +338,21 @@
 
 - **묶인 이유**: 세 단계 중 하나라도 `!cancelled()`가 빠지면 뒤가 건너뛰어져 커밋이 artifact로만 남는다.
 - **막는 것**: 없다. 확인은 `grep -n 'cancelled()' .github/workflows/wf-design.yml`에서 keep, 두 번째 checkout, push가 `!cancelled()`이고 "초안 PR 만들기"에는 없어야 한다.
+
+## 19. 배포 로그 문구 (deploy log lines)
+
+수집기의 회차 로그에 찍힌 문구를 판정과 집계가 다시 읽는다. 모두 tracker 안에 있는 묶음이라 여기에는 자리만 적는다.
+
+| 자리 | 파일 |
+| --- | --- |
+| 8단계 머리줄 `-- 8)`을 찍는 쪽 | tracker `scripts/run_routine.py` |
+| `올리지 않는다 — 배포 가드가 막았다`를 찍는 쪽 | tracker `scripts/deploy_export.py` |
+| `서버가 읽은 오퍼 N건, 올린 오퍼 N건. 맞지 않는다`를 찍는 쪽 | tracker `scripts/banner_server.py` |
+| 읽는 쪽 | tracker `scripts/check_routine.py`(8단계 판정), `scripts/safeguard_measure.py`(걸린 횟수 집계) |
+
+- **묶인 이유**: 찍는 문구와 찾는 문구를 파일마다 따로 적는다.
+- **끊기면**: 배포가 막힌 날도 집계에는 0번으로 나온다. 8단계 머리줄이 바뀌면 돈 날도 "8단계 흔적 없음"이 된다.
+- **막는 것**: tracker `tests/test_safeguard_measure.py`. 시험이 적어 둔 문구로 읽는 쪽을 보므로, 찍는 쪽만 바뀌면 못 잡는다.
 
 ## 묶음을 줄이는 법
 
