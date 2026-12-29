@@ -276,7 +276,9 @@ def deploy(cfg: Config, ops: Ops, jar: Path, log=emit) -> int:
     candidate = ops.measure(cfg.stage_port)
     verdict = offers_verdict(cfg, before, candidate, log)
     if verdict != OK:
-        log('내리고 끝낸다. 본 인스턴스는 그대로다. 의도한 변화면 수동 실행에서 "할인 브랜드가 줄어도 배포"를 켜고 다시 실행한다')
+        log("내리고 끝낸다. 본 인스턴스는 그대로다")
+        if verdict == OFFERS_DROPPED and candidate.brand_count > 0:  # 0개와 응답 없음은 옵션을 켜도 막힌다
+            log('의도한 변화면 수동 실행에서 "할인 브랜드가 줄어도 배포"를 켜고 다시 실행한다')
         return verdict if stop_stage(cfg, ops, log) else NEEDS_HUMAN
 
     # 2. 본 인스턴스 교체. 이전 jar를 기록해 둔다(되돌릴 대상).

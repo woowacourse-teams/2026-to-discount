@@ -285,6 +285,13 @@ class BrandCountTest(unittest.TestCase):
         self.assert_primary_untouched(primary=200, stage=0)
         self.assert_primary_untouched(expected=sd.STAGE_FAILED, primary=200, stage=None)
 
+    def test_rerun_hint_is_logged_only_when_the_option_would_help(self):
+        hint = '의도한 변화면 수동 실행에서 "할인 브랜드가 줄어도 배포"를 켜고 다시 실행한다'
+        for stage, expected, hinted in ((100, sd.OFFERS_DROPPED, True), (0, sd.OFFERS_DROPPED, False), (None, sd.STAGE_FAILED, False)):
+            self.logs.clear()
+            self.assert_primary_untouched(expected=expected, primary=200, stage=stage)
+            self.assertEqual(hint in self.logs, hinted, stage)
+
     def test_failure_to_stop_the_stage_after_blocking_needs_a_human(self):
         ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", fail={"stop:stage"}, brand_counts={8089: 0})
         self.assertEqual(self.run_deploy(ops), sd.NEEDS_HUMAN)

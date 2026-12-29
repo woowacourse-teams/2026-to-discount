@@ -40,7 +40,7 @@ python3 deploy/prod/stage_deploy.py <새 jar> --deploy-dir <jar와 링크가 있
 
 ## 배포 결과 알림
 
-`deploy_message.py`가 종료 코드(0~3)를 슬랙 문구로 바꾼다. 문구 아래에 저장소, 커밋 7자리, 실행 주소가 붙는다. 4의 문구는 사용자 확인을 기다리는 중이라 아직 없다(설계 598). 0~3 밖이면 아무것도 찍지 않고 종료 코드 10으로 끝나며, 호출한 쪽이 기존 실패 문구로 간다. 문구는 사용자가 정했으니 확인 없이 바꾸지 않는다. 호출은 미러 저장소 `.github/workflows/deploy.yml`이 한다(mono 시험이 닿지 않는다). 설계는 `docs/design/214-deploy-exit-code-slack.md`.
+`deploy_message.py`가 종료 코드(0~4)를 슬랙 문구로 바꾼다. 문구 아래에 저장소, 커밋 7자리, 실행 주소가 붙는다. 0~4 밖이면 아무것도 찍지 않고 종료 코드 10으로 끝나며, 호출한 쪽이 기존 실패 문구로 간다. 문구는 사용자가 정했으니 확인 없이 바꾸지 않는다. 호출은 미러 저장소 `.github/workflows/deploy.yml`이 한다(mono 시험이 닿지 않는다). 설계는 `docs/design/214-deploy-exit-code-slack.md`.
 
 ## 서버 쪽 준비
 

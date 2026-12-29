@@ -123,3 +123,4 @@ OfferRepository가 파일이 없어 빈 목록으로 뜬 경우도 러너는 끝
 - 2026-12-28: 이슈 댓글에 설계를 바꾸는 내용은 없었다(`/approve-design`만). 구현 중 정한 두 가지를 적는다.
   - 임시 인스턴스 관리 포트 값은 beggars-ops 환경 파일을 볼 수 없어 확인하지 못했다. `--stage-metrics-port`(또는 `STAGE_METRICS_PORT`)를 안 주면 임시 인스턴스는 readiness 없이 목록 응답만 본다. 본 인스턴스는 기본 9090.
   - 사용자 확인 전이라 `deploy_message.MESSAGES`에 4를 넣지 않았다. 확인되면 4를 더하고 `test_deploy_message.py` 키 집합 대조에서 `| {sd.OFFERS_DROPPED}` 보정을 뺀다.
+- 2026-12-29: 6절 문구 안을 사용자가 확정해 4를 넣었다. 다시 실행하라는 안내는 옵션으로 풀리는 경우(1개 이상, 기준 미만)에만 남긴다.
