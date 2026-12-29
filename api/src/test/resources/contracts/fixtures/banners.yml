@@ -1,0 +1,23 @@
+banners:
+  - id: goobne-all-day
+    brand: goobne
+    platform: baemin
+    url: https://example.test/goobne
+    amount: {won: 8000}
+    firstCome: issue
+    startsAt: '2026-12-26T00:00:00'
+    endsAt: '2026-12-26T23:59:59'
+  - id: kyochon-morning
+    brand: 교촌치킨
+    platform: yogiyo
+    url: https://example.test/kyochon
+    amount: {percent: 30}
+    startsAt: '2026-12-26T09:00:00'
+    endsAt: '2026-12-26T12:00:00'
+  - id: dominos-expired
+    brand: 도미노피자
+    platform: coupangeats
+    url: https://example.test/dominos
+    amount: {won: 7000}
+    startsAt: '2026-12-01T00:00:00'
+    endsAt: '2026-12-10T23:59:59'

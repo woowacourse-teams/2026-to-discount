@@ -50,6 +50,16 @@ public record Offer(String platform, Integer amount, String qualifier,
                     // 배너의 via(예: naverpay)와 spec.channel(배달, 포장). 원장 오퍼는 null. 표시와 거르기 전용이다.
                     String via, String channel) {
 
+    /**
+     * 구간과 조건 목록은 원장 레코드의 목록을 그대로 들고 있지 않고 못 고치는 사본으로 둔다(#583).
+     * 비교 결과를 요청 사이에 들고 있어서, 부르는 쪽이 고치면 다음 요청이 오염된다. null(모름)은 그대로 둔다.
+     */
+    public Offer {
+        tiers = tiers == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tiers));
+        qualifiers = qualifiers == null ? null
+                : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(qualifiers));
+    }
+
     /** 배너에서 세운 오퍼의 offerType. BrandComparisonService가 적는 값과 같다. */
     public static final String BANNER_OFFER_TYPE = "banner";
     /** 선착순 배너에서 세운 오퍼의 offerType. 배너이기도 하다. */

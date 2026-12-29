@@ -34,6 +34,11 @@ public record BrandComparison(
         // 직전 갱신 때의 오늘 사람 수. 웹이 순위 등락을 센다(집계는 24시간, 등락은 갱신 주기, 2026-10-20).
         int popularityPrevious) {
 
+    /** 비교 결과를 요청 사이에 들고 있으므로 오퍼 목록은 못 고치는 사본으로 둔다(#583). */
+    public BrandComparison {
+        offers = List.copyOf(offers);
+    }
+
     public BrandComparison(Brand brand, Integer maxConfirmedAmount, Integer maxHeldAmount, List<Offer> offers) {
         this(brand, maxConfirmedAmount, maxHeldAmount, offers, 0, 0, 0, 0);
     }
