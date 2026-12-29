@@ -17,6 +17,7 @@ class DeployMessageTest(unittest.TestCase):
             1: "임시 인스턴스가 구동 실패했습니다",
             2: "배포 중 예외가 발생해 이전 버전으로 복구됐습니다",
             3: "오류가 발생했습니다. 직접 확인이 필요합니다",
+            4: "할인 브랜드 수가 줄어 배포를 멈췄습니다. 본 서버는 그대로입니다",
         })
 
     def test_body_has_repo_short_sha_and_run_url(self):
@@ -32,11 +33,11 @@ class DeployMessageTest(unittest.TestCase):
     def test_keys_equal_stage_deploy_exit_codes(self):
         self.assertEqual(
             set(dm.MESSAGES),
-            {sd.OK, sd.STAGE_FAILED, sd.ROLLED_BACK, sd.NEEDS_HUMAN},
+            {sd.OK, sd.STAGE_FAILED, sd.ROLLED_BACK, sd.NEEDS_HUMAN, sd.OFFERS_DROPPED},
         )
 
     def test_unknown_codes_give_none(self):
-        for code in (4, 255, -1, "", "abc", None):
+        for code in (5, 255, -1, "", "abc", None):
             self.assertIsNone(dm.build(code, REPO, SHA, URL), code)
 
     def test_cli_prints_message(self):

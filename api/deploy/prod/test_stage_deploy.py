@@ -14,13 +14,18 @@ import stage_deploy as sd
 
 KST = timezone(timedelta(hours=9))
 STAGE = "delivery-discount-api-stage.service"
+SAME = object()
 
 
 class FakeOps(sd.Ops):
     """서버 없이 순서만 본다. 이벤트는 문자열(동작)과 ('sleep', 초) 튜플로 쌓인다."""
 
-    def __init__(self, *, health, now=None, active=(), fail=(), fail_times=None, prev=None, brand_counts=None):
+    def __init__(self, *, health, now=None, active=(), fail=(), fail_times=None, prev=None, brand_counts=None,
+                 readiness=None, after_counts=SAME):
         self.events = []
+        self._readiness = readiness or (lambda o, port: "up")
+        self.after_counts = after_counts  # 임시 인스턴스를 내린 뒤 본 인스턴스 측정값(없으면 brand_counts 그대로)
+        self.measured = []
         self._health = health
         self.clock = now or datetime(2026, 10, 27, 3, 0, tzinfo=KST)
         self.active = set(active)
@@ -58,9 +63,16 @@ class FakeOps(sd.Ops):
     def healthy(self, port):
         return self._health(self, port)
 
+    def readiness(self, metrics_port):
+        return self._readiness(self, metrics_port)
+
     def measure(self, port, samples=5):
+        self.measured.append(port)
         brand_count = self.brand_counts[port]
-        return sd.Measurement(brand_count, None if brand_count is None else 12.0)
+        if port == 8088 and self.after_counts is not SAME and "stop:stage" in self.events:
+            brand_count = self.after_counts
+        return sd.Measurement(brand_count, None if brand_count is None else 12.0,
+                              0 if brand_count is None else samples, samples)
 
     def link(self, link, target):
         which = "stage" if link.name == "stage.jar" else "current"
@@ -232,42 +244,174 @@ class BrandCountTest(unittest.TestCase):
     def deploy_with(self, **brand_counts):
         ports = {"primary": 8088, "stage": 8089}
         ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar",
-                      brand_counts={ports[name]: count for name, count in brand_counts.items()})
+                      brand_counts={ports[name]: count for name, count in brand_counts.items()},
+                      after_counts=brand_counts["stage"])  # 배포 뒤 본 인스턴스는 새 버전과 같은 값을 준다
         return self.run_deploy(ops), acts(ops)
 
-    def assert_primary_untouched(self, **brand_counts):
+    def assert_primary_untouched(self, expected=sd.OFFERS_DROPPED, **brand_counts):
         code, events = self.deploy_with(**brand_counts)
-        self.assertEqual(code, sd.STAGE_FAILED)
+        self.assertEqual(code, expected)
         self.assertNotIn("restart:primary", events)
         self.assertEqual(events[-1], "stop:stage")
 
-    def test_empty_list_stops_the_deploy(self):
+    def test_empty_list_stops_the_deploy_with_the_offers_dropped_code(self):
         self.assert_primary_untouched(primary=232, stage=0)
 
-    def test_large_drop_stops_the_deploy(self):
+    def test_large_drop_stops_the_deploy_with_the_offers_dropped_code(self):
         self.assert_primary_untouched(primary=200, stage=159)
 
     def test_small_drop_is_allowed(self):
         self.assertEqual(self.deploy_with(primary=200, stage=160)[0], sd.OK)
 
-    def test_stage_that_stops_answering_stops_the_deploy(self):
-        self.assert_primary_untouched(primary=200, stage=None)
+    def test_stage_that_stops_answering_stops_the_deploy_as_a_start_failure(self):
+        self.assert_primary_untouched(expected=sd.STAGE_FAILED, primary=200, stage=None)
 
     def test_primary_already_down_only_needs_a_non_empty_list(self):
+        # 본 인스턴스가 멈춘 채의 복구 배포는 막히지 않는다(설계 598)
         self.assertEqual(self.deploy_with(primary=None, stage=3)[0], sd.OK)
         self.assert_primary_untouched(primary=None, stage=0)
 
-    def test_already_empty_primary_does_not_block_a_fix(self):
-        self.assertEqual(self.deploy_with(primary=0, stage=0)[0], sd.OK)
+    def test_already_empty_primary_does_not_block_a_fix_that_serves_offers(self):
+        self.assertEqual(self.deploy_with(primary=0, stage=1)[0], sd.OK)
+        self.assert_primary_untouched(primary=0, stage=0)
 
-    def test_intended_drop_can_be_accepted(self):
+    def test_intended_drop_can_be_accepted_and_says_so(self):
         self.cfg.accept_fewer_brands = True
         self.assertEqual(self.deploy_with(primary=200, stage=10)[0], sd.OK)
+        self.assertIn("기준 미달이지만 --accept-fewer-brands로 배포한다", self.logs)
 
-    def test_counts_before_and_after_are_logged(self):
+    def test_accepting_fewer_brands_still_blocks_zero_and_no_answer(self):
+        self.cfg.accept_fewer_brands = True
+        self.assert_primary_untouched(primary=200, stage=0)
+        self.assert_primary_untouched(expected=sd.STAGE_FAILED, primary=200, stage=None)
+
+    def test_rerun_hint_is_logged_only_when_the_option_would_help(self):
+        hint = '의도한 변화면 수동 실행에서 "할인 브랜드가 줄어도 배포"를 켜고 다시 실행한다'
+        for stage, expected, hinted in ((100, sd.OFFERS_DROPPED, True), (0, sd.OFFERS_DROPPED, False), (None, sd.STAGE_FAILED, False)):
+            self.logs.clear()
+            self.assert_primary_untouched(expected=expected, primary=200, stage=stage)
+            self.assertEqual(hint in self.logs, hinted, stage)
+
+    def test_failure_to_stop_the_stage_after_blocking_needs_a_human(self):
+        ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", fail={"stop:stage"}, brand_counts={8089: 0})
+        self.assertEqual(self.run_deploy(ops), sd.NEEDS_HUMAN)
+        self.assertNotIn("restart:primary", acts(ops))
+
+    def test_counts_before_and_after_are_logged_on_one_line(self):
         self.deploy_with(primary=200, stage=198)
-        self.assertIn("배포 전: 브랜드 200개, 응답 12ms / 새 버전: 브랜드 198개, 응답 12ms", self.logs)
+        self.assertIn("배포 전: 브랜드 200개, 응답 12ms(5회 중 5회) / 새 버전: 브랜드 198개, 응답 12ms(5회 중 5회)", self.logs)
         self.assertTrue(any(line.startswith("배포 뒤 본 인스턴스") for line in self.logs))
+        self.assertIn("할인 브랜드 배포 전 200 / 새 버전 198 / 배포 뒤 198", self.logs)
+
+    def test_zero_or_no_answer_after_the_deploy_needs_a_human_but_still_prunes(self):
+        for after in (0, None):
+            self.logs.clear()
+            ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", after_counts=after)
+            self.assertEqual(self.run_deploy(ops), sd.NEEDS_HUMAN, after)
+            self.assertIn("stop:stage", acts(ops))
+            self.assertIn(f"할인 브랜드 배포 전 200 / 새 버전 200 / 배포 뒤 {'응답 없음' if after is None else after}", self.logs)
+
+    def test_primary_is_measured_after_the_stage_is_stopped(self):
+        ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar")
+        self.run_deploy(ops)
+        self.assertEqual(ops.measured, [8088, 8089, 8088])
+
+
+class ReadinessTest(unittest.TestCase):
+    """오퍼 파일을 다 읽기 전(readiness가 UP 아님)에는 재지 않는다."""
+
+    setUp = DeployTest.setUp
+    run_deploy = DeployTest.run_deploy
+
+    def test_stage_is_not_measured_before_readiness_is_up(self):
+        self.cfg.stage_metrics_port = 9091
+        self.cfg.stage_ready_s = 10
+        # 러너가 끝나기 전에는 목록이 200으로 []를 준다. 측정은 readiness UP 뒤에만 일어나야 한다
+        ups_at = {"n": 0}
+
+        def readiness(o, port):
+            ups_at["n"] += 1
+            return "up" if ups_at["n"] > 3 else "not_yet"
+
+        ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", readiness=readiness)
+        self.assertEqual(self.run_deploy(ops), sd.OK)
+        first_measure_of_stage = ops.measured.index(8089)
+        self.assertGreaterEqual(ups_at["n"], 4)
+        self.assertEqual(first_measure_of_stage, 1)  # [본 인스턴스 배포 전, 임시 인스턴스, ...]
+        self.assertGreaterEqual(ops.events.count(("sleep", 1)), 3)  # UP 전 세 번은 기다렸다
+
+    def test_never_ready_stage_is_not_measured_and_fails_to_start(self):
+        self.cfg.stage_metrics_port = 9091
+        ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", readiness=lambda o, port: "not_yet")
+        self.assertEqual(self.run_deploy(ops), sd.STAGE_FAILED)
+        self.assertNotIn(8089, ops.measured)
+
+    def test_missing_probe_falls_back_to_the_list_and_says_so(self):
+        self.cfg.stage_metrics_port = 9091
+        ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", readiness=lambda o, port: "absent")
+        self.assertEqual(self.run_deploy(ops), sd.OK)
+        self.assertIn("readiness 없음, 목록 응답으로 판정", self.logs)
+
+    def test_probe_up_but_list_not_ok_is_not_ready(self):
+        self.cfg.stage_metrics_port = 9091
+        ops = FakeOps(health=lambda o, p: p != 8089, prev="/d/old.jar", readiness=lambda o, port: "up")
+        self.assertEqual(self.run_deploy(ops), sd.STAGE_FAILED)
+
+    def test_without_a_metrics_port_only_the_list_is_checked(self):
+        self.cfg.primary_metrics_port = self.cfg.stage_metrics_port = None
+        ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", readiness=lambda o, port: self.fail("부르면 안 된다"))
+        self.assertEqual(self.run_deploy(ops), sd.OK)
+
+    def test_default_ports_check_readiness_of_both_instances(self):
+        """기본값만으로 임시 인스턴스(9091)와 본 인스턴스(9090)를 둘 다 본다. 빠지면 파일을 덜 읽은 새 버전을 재게 된다."""
+        asked = []
+        ops = FakeOps(health=lambda o, p: True, prev="/d/old.jar", readiness=lambda o, port: asked.append(port) or "up")
+        self.assertEqual(self.run_deploy(ops), sd.OK)
+        self.assertEqual(asked, [9091, 9090])
+
+
+class OpsReadinessTest(unittest.TestCase):
+    """실제 HTTP로 readiness 응답을 읽는다. 404만 '프로브 없음'이고 연결 거부 등은 아직 아니다."""
+
+    serve = None
+
+    def serve_status(self, status):
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(status)
+                self.end_headers()
+
+            def log_message(self, *arguments):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server.server_port
+
+    def test_statuses(self):
+        self.assertEqual(sd.Ops().readiness(self.serve_status(200)), "up")
+        self.assertEqual(sd.Ops().readiness(self.serve_status(404)), "absent")
+        self.assertEqual(sd.Ops().readiness(self.serve_status(503)), "not_yet")
+
+    def test_connection_refused_is_not_yet(self):
+        server = http.server.HTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+        port = server.server_port
+        server.server_close()
+        self.assertEqual(sd.Ops().readiness(port), "not_yet")
+
+
+class MainArgumentsTest(unittest.TestCase):
+    def test_accept_fewer_brands_reaches_the_config(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(sd, "deploy", return_value=sd.OK) as deploy:
+            fake_fcntl = mock.Mock(LOCK_EX=1, LOCK_NB=2)
+            with mock.patch.dict(sys.modules, {"fcntl": fake_fcntl}):
+                self.assertEqual(sd.main(["x.jar", "--deploy-dir", t, "--accept-fewer-brands",
+                                          "--stage-metrics-port", "9091"]), sd.OK)
+        cfg = deploy.call_args.args[0]
+        self.assertTrue(cfg.accept_fewer_brands)
+        self.assertEqual((cfg.stage_metrics_port, cfg.primary_metrics_port), (9091, 9090))
 
 
 class MeasureTest(unittest.TestCase):
@@ -290,13 +434,41 @@ class MeasureTest(unittest.TestCase):
         return server.server_port
 
     def test_counts_brands_and_times_the_response(self):
-        measured = sd.Ops().measure(self.serve(b'[{"brand": "a"}, {"brand": "b"}]'))
+        measured = sd.Ops().measure(self.serve(b'[{"brand": "a", "offers": [{}]}, {"brand": "b", "offers": [{}]}]'))
         self.assertEqual(measured.brand_count, 2)
+        self.assertEqual((measured.samples_ok, measured.samples), (5, 5))
         self.assertGreater(measured.milliseconds, 0)
+
+    def test_brands_without_offers_are_not_counted(self):
+        measured = sd.Ops().measure(self.serve(b'[{"brand": "a", "offers": [{}]}, {"brand": "b", "offers": []}]'))
+        self.assertEqual(measured.brand_count, 1)
+
+    def test_item_without_the_offers_field_is_a_failed_measurement(self):
+        for body in (b'[{"brand": "a"}]', b'["a"]', b'{"brand": "a", "offers": [{}]}'):
+            self.assertIsNone(sd.Ops().measure(self.serve(body)).brand_count, body)
 
     def test_error_or_broken_body_is_not_measured(self):
         self.assertIsNone(sd.Ops().measure(self.serve(b"[]", status=500)).brand_count)
         self.assertIsNone(sd.Ops().measure(self.serve(b"<html>")).brand_count)
+
+    def test_all_samples_failing_is_no_answer(self):
+        measured = sd.Ops().measure(self.serve(b"<html>"))
+        self.assertEqual((measured.brand_count, measured.milliseconds, measured.samples_ok), (None, None, 0))
+
+    def test_one_failed_sample_does_not_hide_the_good_ones(self):
+        counts = iter([ValueError("x"), 7, 7, 7, 7])
+
+        def fetch(port):
+            value = next(counts)
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+        ops = sd.Ops()
+        with mock.patch.object(ops, "fetch_brand_count", side_effect=fetch):
+            measured = ops.measure(1)
+        self.assertEqual((measured.brand_count, measured.samples_ok, measured.samples), (7, 4, 5))
+        self.assertIn("5회 중 4회", str(measured))
 
 
 class RecordingStream:
