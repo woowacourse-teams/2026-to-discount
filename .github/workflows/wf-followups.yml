@@ -142,7 +142,7 @@ jobs:
             결과는 Write로 ${{ runner.temp }}/followups.json 하나에 쓴다. 형식:
             [{"repo": "<owner/name>", "title": "<제목>", "labels": ["export"], "items": [1, 2], "body": "<본문 마크다운>"}]
             만들 것이 없으면 [] 를 쓴다. 이슈를 만들거나 댓글을 달지 않는다. 이슈는 사람이 버퍼를 플러시할 때 올라간다.
-          claude_args: --max-turns 15 --allowedTools "Read,Grep,Glob,Write"
+          claude_args: --max-turns 25 --allowedTools "Read,Grep,Glob,Write"
       # 계획을 이슈로 만들지 않고 PR에 마커 댓글로 쌓는다. 항목 표식으로 다시 돌아도 같은 항목을 또 쌓지 않는다(입력 준비 단계가 표식을 뺀다).
       # 저장소는 이 저장소와 짝 저장소만 받는다. 플러시는 tracker scripts/issue_buffer.py가 한다.
       - name: 버퍼 댓글 쓰기
