@@ -163,7 +163,8 @@ class BrandCatalogTest {
     private static final Map<String, LinkRule> LINK_RULES = Map.of(
             // baemin.com은 브랜드관 브리지 링크(10-24부터 데이터에 있다)
             "baemin", new LinkRule("https", Map.of("s.baemin.com", "", "baemin.com", "/bridge/brand-lounge/")),
-            "ddangyo", new LinkRule("https", Map.of("fdofd.ddangyo.com", "")),
+            // 땡겨요 앱 3.0.1부터 공유 링크 주소가 nfdofd로 바뀌었다(2026-12). 옛 주소가 다 바뀔 때까지 둘 다 받는다.
+            "ddangyo", new LinkRule("https", Map.of("fdofd.ddangyo.com", "", "nfdofd.ddangyo.com", "")),
             "yogiyo", new LinkRule("yogiyolink", Map.of("push.page", "")));
 
     /** 어긋난 곳마다 "<브랜드>의 links.<키>: <사유> (값: <값>)" 한 줄을 돌려준다. 비면 통과. */
@@ -265,6 +266,9 @@ class BrandCatalogTest {
                       baemin: https://s.baemin.com/abc
                       ddangyo: https://fdofd.ddangyo.com/x?k
                       yogiyo: yogiyolink://push.page/franchise?fr_id=31
+                  B:
+                    links:
+                      ddangyo: https://nfdofd.ddangyo.com/x?k
                 """)).isEmpty());
     }
 
