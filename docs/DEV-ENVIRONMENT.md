@@ -141,7 +141,7 @@
 
 체크리스트 표준 항목에는 없지만 이 제품 특유의 문제라서 별도로 다룬 것들이다.
 
-**하루 3회 배치 수집, 실시간 아님.** 배달앱 UI를 실기 ADB로 00:01, 08:30, 15:55에 훑어 `export.json`을 만든다([TECH-CHOICES.md](TECH-CHOICES.md#tracker) 참고). "오늘 데이터가 최신인가"를 보장하는 장치(tracker `weekly.yml`, 수집 루틴의 최신성 가드)가 이 프로젝트에서만 필요한 인프라다.
+**하루 3회 배치 수집, 실시간 아님.** 배달앱 UI를 실기 ADB로 정해진 시각(tracker `docs/setup/ROUTINE-SPEC.md`)에 훑어 `export.json`을 만든다([TECH-CHOICES.md](TECH-CHOICES.md#tracker) 참고). "오늘 데이터가 최신인가"를 보장하는 장치(tracker `weekly.yml`, 수집 루틴의 최신성 가드)가 이 프로젝트에서만 필요한 인프라다.
 
 **방문 원장(events.jsonl)이 SSOT, PostHog은 보조.** 3rd-party SDK 유실 가능성 때문에 자체 서버가 이벤트를 직접 기록한다. 자세한 내용은 [ANALYTICS-CAPABILITY.md](ANALYTICS-CAPABILITY.md)와 [api/docs/traffic-analytics.md](../api/docs/traffic-analytics.md).
 
