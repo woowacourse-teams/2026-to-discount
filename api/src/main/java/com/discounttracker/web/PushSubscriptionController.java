@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.UncheckedIOException;
 import java.util.Map;
 
 @RestController
@@ -53,7 +54,14 @@ public class PushSubscriptionController {
             return ResponseEntity.ok(Map.of("subscriptionId", saved.id()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", "invalid_subscription"));
+        } catch (UncheckedIOException e) {
+            return unavailable();
         }
+    }
+
+    /** 상태 파일을 못 읽거나 못 쓴다. 원인은 저장소가 로그로 남긴다. */
+    private static ResponseEntity<?> unavailable() {
+        return ResponseEntity.status(503).body(Map.of("error", "push_unavailable"));
     }
 
     @DeleteMapping("/subscriptions")
@@ -61,7 +69,11 @@ public class PushSubscriptionController {
         if (request == null || request.endpoint() == null || request.endpoint().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "invalid_subscription"));
         }
-        store.remove(request.endpoint());
+        try {
+            store.remove(request.endpoint());
+        } catch (UncheckedIOException e) {
+            return unavailable();
+        }
         return ResponseEntity.noContent().build();
     }
 

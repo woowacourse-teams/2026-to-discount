@@ -82,3 +82,7 @@ switch (store.readActiveSubscriptions()) {
 - `track`, `pending`, `wasDelivered` 등 다른 읽기 전용 경로의 실패 알림.
 - 파일이 없을 때의 판정 변경.
 - 구간 밖 보충 발송.
+
+## 바뀐 결정 (2026-12-30)
+
+시작할 때 깨진 파일을 만나면 옮기고 빈 상태로 시작하던 것을 바꿨다. 파일을 그대로 두고 푸시만 멈춘다. 이유와 동작은 `api/docs/decisions/ADR-013-inter-process-file-lock.md`의 "변경" 절에 있다.

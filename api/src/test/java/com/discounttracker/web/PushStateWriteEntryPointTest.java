@@ -66,6 +66,24 @@ class PushStateWriteEntryPointTest {
         assertThat(file).exists();
     }
 
+    /** 켜질 때부터 상태 파일이 깨져 있으면 푸시만 멈춘다. 할인과 배너 반영은 이 때문에 실패하지 않는다. */
+    @Test
+    void damagedStateAtStartupStopsOnlyPush() throws Exception {
+        Files.writeString(file, "{ 깨진 json");
+        var enabled = new PushProperties(true, "public", "private", "mailto:t@example.com", file,
+                "https://front.example/", "https://api.example");
+        store = new PushStateStore(enabled, new ObjectMapper(), clock);
+        var controller = new PushSubscriptionController(enabled, store, new ClientFingerprint());
+        var request = new PushSubscriptionController.SubscriptionRequest(
+                "https://fcm.googleapis.com/x", new PushSubscriptionController.Keys("k", "a"), "v", true);
+
+        assertThat(new BannerNotificationService(store).onReload(List.of()).activated()).isZero();
+        assertThat(controller.subscribe(request, new MockHttpServletRequest()).getStatusCode().value()).isEqualTo(503);
+        assertThat(controller.unsubscribe(new PushSubscriptionController.UnsubscribeRequest("https://fcm.googleapis.com/x"))
+                .getStatusCode().value()).isEqualTo(503);
+        assertThat(Files.readString(file)).isEqualTo("{ 깨진 json");
+    }
+
     @Test
     void subscribeAndSchedulerDoNotWriteWhenDisabled() {
         var request = new PushSubscriptionController.SubscriptionRequest(

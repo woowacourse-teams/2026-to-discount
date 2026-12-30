@@ -1,8 +1,11 @@
 package com.discounttracker.push;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.discounttracker.banner.Banner;
 import org.springframework.stereotype.Service;
 
+import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +20,7 @@ import java.util.Map;
  */
 @Service
 public class BannerNotificationService {
+    private static final Logger log = LoggerFactory.getLogger(BannerNotificationService.class);
     private final PushStateStore store;
 
     public BannerNotificationService(PushStateStore store) {
@@ -30,7 +34,14 @@ public class BannerNotificationService {
             notify.put(banner.id(), banner.notificationEnabled());
             immediate.put(banner.id(), banner.immediateNotificationRequested());
         });
-        List<BannerNotificationState> activated = store.observe(notify, immediate);
+        List<BannerNotificationState> activated;
+        try {
+            activated = store.observe(notify, immediate);
+        } catch (UncheckedIOException e) {
+            // 푸시 상태를 못 쓴다고 할인과 배너 반영까지 실패로 만들지 않는다.
+            log.error("Push 상태를 쓰지 못해 배너 알림 상태를 적지 못했다", e);
+            return new ReloadResult(0, 0, false, 0);
+        }
         long requested = activated.stream().filter(BannerNotificationState::immediateRequested).count();
         return new ReloadResult(activated.size(), (int) requested, false, 0);
     }

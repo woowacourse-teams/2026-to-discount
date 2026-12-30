@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -83,7 +84,14 @@ public class NewOfferNotificationService {
         if (windowOver || clock.instant().isBefore(nextRetryAt)) return null;
         // 재시작 시 기존 예약을 사용한다. 11시 이후 처음 켜진 서버는 남은 구간에서 예약한다.
         String date = day.toString();
-        DailyOfferNotification state = plan(day);
+        DailyOfferNotification state;
+        try {
+            state = plan(day);
+        } catch (UncheckedIOException e) {
+            // 켜질 때부터 상태를 못 읽으면 예약도 적지 못한다. 아래의 "못 읽음"과 같게 미룬다.
+            postpone(day);
+            return null;
+        }
         if (state.complete() || state.excluded() || now.toEpochSecond() < state.scheduledEpochSecond()) return null;
         List<BrandComparison> current = comparisons.compare();
         if (state.target() == null) {
@@ -105,10 +113,7 @@ public class NewOfferNotificationService {
         }
         // 못 읽은 것과 구독 0건을 구조로 가른다. 못 읽었으면 완료도 시작도 적지 않고 다음 주기에 다시 판정한다(#572).
         if (!(store.readActiveSubscriptions() instanceof SubscriptionsRead.Read read)) {
-            if (!day.equals(unreadableDate)) {
-                unreadableDate = day;
-                log.warn("신규 오퍼 Push 판정 보류: 상태를 읽지 못함 date={}", date);
-            }
+            postpone(day);
             return null;
         }
         unreadableDate = null;
@@ -120,6 +125,13 @@ public class NewOfferNotificationService {
         state = state.begin();
         store.saveDailyOffer(date, state);
         return new Batch(date, state, subscriptions);
+    }
+
+    /** 못 읽은 날을 기억한다. 1초마다 부르므로 경고는 하루에 한 번만 남긴다. */
+    private void postpone(LocalDate day) {
+        if (day.equals(unreadableDate)) return;
+        unreadableDate = day;
+        log.warn("신규 오퍼 Push 판정 보류: 상태를 읽지 못함 date={}", day);
     }
 
     private void deliver(Batch batch) {
