@@ -107,6 +107,9 @@ jobs:
           else
             echo "구현을 시작하지 않았다. 영역 라벨($(jq -r 'keys | join(", ")' <<< "$AREAS"), collect)이 없어 구현자를 고를 수 없다. 라벨을 단 뒤 /approve-design 을 다시 단다." > "$RUNNER_TEMP/c.txt"
             gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/c.txt"
+            # 구현이 안 돈 것이 실행 목록에서 보이도록 실패로 끝낸다(#605). 뒤 단계는 agent 조건이라 blocked는 붙지 않는다.
+            echo "::error::영역 라벨 없음, 구현을 시작하지 않았다"
+            exit 1
           fi
       - name: 설계 브랜치 찾기
         id: branch
@@ -231,6 +234,8 @@ jobs:
         uses: anthropics/claude-code-action@a5a423f75c251dcbff8a74e99f83b2cb03c72bfa # v1
         env:
           PYTHONIOENCODING: utf-8
+          # Bash 배경 실행을 끈다(#605). 공식 문서 https://code.claude.com/docs/en/env-vars 의 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS, 2026-12-30 확인.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
         with:
           path_to_claude_code_executable: ${{ steps.cc.outputs.path }}
           claude_code_oauth_token: ${{ env.LOCAL_CLAUDE_TOKEN || (steps.tok.outputs.which == '2' && secrets.CLAUDE_CODE_OAUTH_TOKEN_2 || secrets.CLAUDE_CODE_OAUTH_TOKEN) }}
@@ -263,6 +268,9 @@ jobs:
           # push 단계가 돌면 워킹 트리가 두 번째 checkout으로 바뀌어 커밋 안 된 변경이 사라진다. 먼저 떠 둔다.
           mkdir -p "$RUNNER_TEMP/patches"
           git diff HEAD > "$RUNNER_TEMP/patches/uncommitted.diff" || true
+          # 커밋 안 된 파일 수(실패 댓글용, #605). 두 번째 checkout 전이라 세션의 워킹 트리 그대로다. mono/, beggars-ops/는 exclude라 세지 않는다.
+          d=$(git status --porcelain | wc -l | tr -d ' ')
+          echo "dirty=$d" >> "$GITHUB_OUTPUT"
           echo "n=$(git rev-list --count "$START..HEAD")" >> "$GITHUB_OUTPUT"
           if [ "$(git rev-parse HEAD)" = "$START" ]; then echo "새 커밋 없음, push 건너뜀"; exit 0; fi
           git format-patch "$START..HEAD" -o "$RUNNER_TEMP/patches"
@@ -349,6 +357,14 @@ jobs:
           # 턴 한도 판정은 문구가 아니라 결과의 subtype(error_max_turns)으로 한다. 못 읽으면 비워 둔다.
           s=$(jq -r '[.[] | select(.type == "result") | .subtype // empty] | last // ""' "$EXEC_FILE" 2>/dev/null || true)
           echo "subtype=$s" >> "$GITHUB_OUTPUT"
+          # 실패 댓글용 거절 요약(#605). 도구 이름과 대상 파일의 basename만 한 줄로. 명령 전문, 전체 경로는 넣지 않는다(공개 저장소).
+          # 거절 목록을 관측한 경우에만 read=1을 낸다. 못 읽은 것(모름)과 거절 0건(없음)을 구분하기 위해서다.
+          # jq 종료 코드만으로는 부족하다. result 항목이 없으면(결과를 남기기 전에 죽거나 끊김) 빈 문자열로 0을 낸다.
+          # 그래서 permission_denials 배열을 가진 result 항목이 하나 이상 있을 때만 읽은 것으로 친다.
+          if jq -e 'any(.[]; .type == "result" and ((.permission_denials // null) | type) == "array")' "$EXEC_FILE" >/dev/null 2>&1 && d=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | .tool_name + (if (.tool_input.file_path // "") != "" then "(" + (.tool_input.file_path | split("/") | last) + ")" else "" end)] | unique | if length > 10 then (.[0:10] | join(", ")) + " 외 \(length - 10)건" else join(", ") end' "$EXEC_FILE" 2>/dev/null); then
+            echo "denied=$(printf '%s' "$d" | tr -d '\r\n')" >> "$GITHUB_OUTPUT"
+            echo "read=1" >> "$GITHUB_OUTPUT"
+          fi
       - name: 실패하면 blocked 라벨과 원인 댓글
         if: (failure() || cancelled()) && steps.role.outputs.agent != ''
         env:
@@ -359,15 +375,25 @@ jobs:
           PUSH_OK: ${{ steps.push.outcome }}
           SUBTYPE: ${{ steps.turns.outputs.subtype }}
           SESSION: ${{ steps.claude.outcome }}
+          DIRTY: ${{ steps.keep.outputs.dirty }}
+          DENIED: ${{ steps.turns.outputs.denied }}
+          DENIED_READ: ${{ steps.turns.outputs.read }}
         run: |
           gh issue edit "$ISSUE" --add-label blocked
+          # 까닭 줄(#605). 비어 있으면 0이나 없음이 아니라 모름이다.
+          if [ -n "$DIRTY" ]; then dirty_line="커밋 안 된 파일: ${DIRTY}개"; else dirty_line="커밋 안 된 파일: 모름"; fi
+          if [ -n "$DENIED" ]; then denied_line="거절된 도구: $DENIED"; elif [ "$DENIED_READ" = 1 ]; then denied_line="거절된 도구: 없음"; else denied_line="거절된 도구: 모름"; fi
+          tail_md="$dirty_line"$'\n'"$denied_line"
+          if [ -n "$SUBTYPE" ]; then tail_md="$tail_md"$'\n'"세션 결과: $SUBTYPE"; fi
           # "멈췄다"는 세션이 실패해 커밋을 올린 경우만 쓴다. 세션은 성공했는데 뒤 확인이 실패하면(인계 댓글 없음 등) 아래 기존 문구로 로그를 보게 한다.
           if [ "$SESSION" = failure ] && [ "$PUSH_OK" = success ] && [ "${PUSHED:-0}" -gt 0 ]; then
             why="턴 한도 또는 오류"; [ "$SUBTYPE" = error_max_turns ] && why="턴 한도"
-            gh issue comment "$ISSUE" --body "구현 세션이 멈췄다($why). 브랜치 $BRANCH 에 커밋 ${PUSHED}개를 올렸다. PR은 draft 그대로다. 커밋 안 된 변경은 실행 페이지 Artifacts의 uncommitted.diff에 있다: $RUN_URL . 이어가려면 blocked 라벨을 떼고 /approve-design 을 다시 단다."
+            printf '%s\n\n%s\n' "구현 세션이 멈췄다($why). 브랜치 $BRANCH 에 커밋 ${PUSHED}개를 올렸다. PR은 draft 그대로다. 커밋 안 된 변경은 실행 페이지 Artifacts의 uncommitted.diff에 있다: $RUN_URL . 이어가려면 blocked 라벨을 떼고 /approve-design 을 다시 단다." "$tail_md" > "$RUNNER_TEMP/fail.md"
+            gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/fail.md"
             exit 0
           fi
-          gh issue comment "$ISSUE" --body "구현 세션이 실패했다. 로그와 보관된 패치는 실행 페이지의 Artifacts에 있다: $RUN_URL . 원인을 확인한 뒤 blocked 라벨을 떼고 /approve-design 을 다시 달면 다시 돈다."
+          printf '%s\n\n%s\n' "구현 세션이 실패했다. 로그와 보관된 패치는 실행 페이지의 Artifacts에 있다: $RUN_URL . 원인을 확인한 뒤 blocked 라벨을 떼고 /approve-design 을 다시 달면 다시 돈다." "$tail_md" > "$RUNNER_TEMP/fail.md"
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/fail.md"
       # 세션 커밋이 없거나 앞 단계가 실패, 취소돼도 다음 작업이 저장소를 다시 받지 않게 한다(#567).
       - name: origin 주소 되돌리기
         if: always()
