@@ -238,6 +238,18 @@ class NewOfferNotificationServiceTest {
         assertThat(store().dailyOffer(DATE, 0).complete()).isTrue();
     }
 
+    /** 켜질 때부터 파일이 깨져 있으면 예약도 못 적는다. 1초마다 예외를 던지지 말고 경고 한 번으로 미룬다. */
+    @Test
+    void postponesInsteadOfThrowingWhenStateIsDamagedAtStartup() throws Exception {
+        java.nio.file.Files.writeString(properties().statePath(), "{ 깨진 json");
+        var sender = mock(WebPushSender.class);
+
+        service(store(), sender, mock(BrandComparisonService.class)).sendDueOffer();
+
+        verifyNoInteractions(sender);
+        assertThat(java.nio.file.Files.readString(properties().statePath())).isEqualTo("{ 깨진 json");
+    }
+
     @Test
     void completesDayWhenReadSucceedsAndThereAreReallyNoSubscriptions() {
         var comparisons = mock(BrandComparisonService.class);

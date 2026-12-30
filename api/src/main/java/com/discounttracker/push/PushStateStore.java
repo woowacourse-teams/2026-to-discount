@@ -51,6 +51,8 @@ public class PushStateStore {
     private FileSignature signature;
     /** 읽기 오류가 이어지는 중인지. 로그를 연속 실패의 첫 건만 error로 남기는 데 쓴다. */
     private volatile boolean readFailing;
+    /** 디스크의 상태를 한 번이라도 제대로 읽었거나 파일이 없는 채 시작했나. 아니면 메모리가 비어 있어 손상된 파일을 대신할 수 없다. */
+    private boolean memoryIsGood;
 
     @Autowired
     public PushStateStore(PushProperties properties, ObjectMapper mapper, Clock clock) {
@@ -341,17 +343,19 @@ public class PushStateStore {
 
     /**
      * 디스크에서 읽는다. 파일이 없거나 해석할 수 없게 깨져 있으면 {@code fallback}(메모리의 마지막 정상 상태)을
-     * 유지한다(깨진 파일은 옮긴다). 읽기 자체가 실패하면(권한, I/O 오류) 파일을 그대로 두고
+     * 유지한다(깨진 파일은 옮긴다). 켜질 때부터 깨져 있으면 이을 메모리가 없으므로 읽기 실패로 다룬다. 읽기 자체가 실패하면(권한, I/O 오류) 파일을 그대로 두고
      * {@link UncheckedIOException}을 던진다. 읽기와 해석을 두 단계로 나눠 어느 단계의 예외인지로 가른다(#538).
      */
     private State load(State fallback) {
-        if (properties.statePath() == null || !Files.exists(properties.statePath())) return fallback;
+        if (properties.statePath() == null || !Files.exists(properties.statePath())) {
+            memoryIsGood = true;
+            return fallback;
+        }
         String text;
         try {
             text = readText(properties.statePath());
         } catch (CharacterCodingException e) {
             // UTF-8이 아닌 바이트: 내용이 손상된 것이다.
-            readFailing = false;
             return recoverDamagedState(e, fallback);
         } catch (IOException e) {
             // 읽기 오류는 파일이 손상됐다는 뜻이 아니다. 옮기지 않고 둔다.
@@ -364,13 +368,12 @@ public class PushStateStore {
             }
             throw new UncheckedIOException("Push 상태 파일 읽기 실패: " + properties.statePath(), e);
         }
-        if (readFailing) {
-            readFailing = false;
-            log.info("Push 상태 파일 읽기가 되살아났다: path={}", properties.statePath());
-        }
         try {
             State loaded = mapper.readValue(text, State.class);
             if (!valid(loaded)) throw new IOException("Push 상태 구조가 올바르지 않다");
+            if (readFailing) log.info("Push 상태 파일 읽기가 되살아났다: path={}", properties.statePath());
+            readFailing = false;
+            memoryIsGood = true;
             return loaded;
         } catch (IOException e) {
             return recoverDamagedState(e, fallback);
@@ -394,6 +397,16 @@ public class PushStateStore {
     }
 
     private State recoverDamagedState(IOException cause, State fallback) {
+        if (!memoryIsGood) {
+            // 켜질 때부터 깨져 있다. 옮기고 빈 메모리로 이으면 다음 쓰기가 "구독 0건"을 굳힌다. 사람이 고칠 때까지 파일을 두고 쓰기를 거절한다.
+            if (!readFailing) {
+                readFailing = true;
+                log.error("켜질 때부터 Push 상태 파일이 손상돼 있다. 파일을 그대로 두고 푸시만 멈춘다. 백업에서 되돌리면 다시 읽는다: path={}",
+                        properties.statePath(), cause);
+            }
+            throw new UncheckedIOException("Push 상태 파일 손상: " + properties.statePath(), cause);
+        }
+        readFailing = false;
         Path damaged = properties.statePath().resolveSibling(
                 properties.statePath().getFileName() + ".corrupt-" + clock.instant().toEpochMilli());
         try {

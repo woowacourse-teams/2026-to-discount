@@ -81,14 +81,45 @@ class PushStateStoreTest {
             "{\"tokens\":null}",
             "{\"delivered\":null}"
     })
-    void isolatesDamagedStateAndStartsEmpty(String damagedState) throws Exception {
+    void keepsFileAndRefusesWritesWhenDamagedAtStartup(String damagedState) throws Exception {
         Files.writeString(properties().statePath(), damagedState);
 
         PushStateStore store = new PushStateStore(properties(), mapper, clock);
 
-        assertThat(store.activeSubscriptions()).isEmpty();
-        assertThat(properties().statePath()).doesNotExist();
-        assertThat(temp.resolve("push.json.corrupt-" + clock.instant().toEpochMilli())).exists();
+        assertThat(store.readActiveSubscriptions()).isInstanceOf(SubscriptionsRead.Unreadable.class);
+        assertThatThrownBy(() -> store.upsert("https://fcm.googleapis.com/new", "key", "auth", "v_new", true))
+                .isInstanceOf(UncheckedIOException.class);
+        assertThat(Files.readString(properties().statePath())).isEqualTo(damagedState);
+        assertThat(hasCorruptCopy(temp)).isFalse();
+    }
+
+    /** 켜질 때 깨진 파일을 옮기고 빈 목록으로 이으면 새 구독 한 건이 옛 구독자 전부를 지운다. */
+    @Test
+    void readsSubscribersAgainOnceTheDamagedFileIsRestored() throws Exception {
+        new PushStateStore(properties(), mapper, clock).upsert("https://fcm.googleapis.com/old", "key", "auth", "v_old", true);
+        String good = Files.readString(properties().statePath());
+        Files.writeString(properties().statePath(), good.substring(0, good.length() / 2));
+        PushStateStore restarted = new PushStateStore(properties(), mapper, clock);
+        assertThatThrownBy(() -> restarted.upsert("https://fcm.googleapis.com/new", "key", "auth", "v_new", true))
+                .isInstanceOf(UncheckedIOException.class);
+
+        Files.writeString(properties().statePath(), good);
+        restarted.upsert("https://fcm.googleapis.com/new", "key", "auth", "v_new", true);
+
+        assertThat(restarted.activeSubscriptions()).extracting(PushSubscription::visitorId)
+                .containsExactlyInAnyOrder("v_old", "v_new");
+    }
+
+    @Test
+    void damageWhileRunningStillContinuesFromMemory() throws Exception {
+        PushStateStore store = new PushStateStore(properties(), mapper, clock);
+        store.upsert("https://fcm.googleapis.com/old", "key", "auth", "v_old", true);
+        Files.writeString(properties().statePath(), "{ 깨진 json");
+
+        store.upsert("https://fcm.googleapis.com/new", "key", "auth", "v_new", true);
+
+        assertThat(new PushStateStore(properties(), mapper, clock).activeSubscriptions()).hasSize(2);
+        assertThat(hasCorruptCopy(temp)).isTrue();
     }
 
     /** 파일 자리를 디렉터리로 바꿔 읽기 오류(IOException)를 만든다. 원래 파일은 .bak으로 옮겨 둔다. */
@@ -179,22 +210,22 @@ class PushStateStoreTest {
     }
 
     @Test
-    void readActiveSubscriptionsTreatsDamagedFileAsReadNotUnreadable() throws Exception {
+    void fileDamagedWhileRunningIsReadFromMemoryNotUnreadable() throws Exception {
+        PushStateStore store = new PushStateStore(properties(), mapper, clock);
+        store.upsert("https://fcm.googleapis.com/sub", "key", "auth", "v1", true);
         Files.writeString(properties().statePath(), "{ 깨진 json");
 
-        PushStateStore store = new PushStateStore(properties(), mapper, clock);
-
         assertThat(store.readActiveSubscriptions()).isInstanceOfSatisfying(SubscriptionsRead.Read.class,
-                read -> assertThat(read.active()).isEmpty());
+                read -> assertThat(read.active()).hasSize(1));
     }
 
     @Test
-    void invalidUtf8IsQuarantined() throws Exception {
+    void invalidUtf8IsQuarantinedWhileRunning() throws Exception {
+        PushStateStore store = new PushStateStore(properties(), mapper, clock);
+        store.upsert("https://fcm.googleapis.com/sub", "key", "auth", "v1", true);
         Files.write(properties().statePath(), new byte[]{(byte) 0xC3, (byte) 0x28, (byte) 0xFF});
 
-        PushStateStore store = new PushStateStore(properties(), mapper, clock);
-
-        assertThat(store.activeSubscriptions()).isEmpty();
+        assertThat(store.activeSubscriptions()).hasSize(1);
         assertThat(properties().statePath()).doesNotExist();
         assertThat(temp.resolve("push.json.corrupt-" + clock.instant().toEpochMilli())).exists();
     }
