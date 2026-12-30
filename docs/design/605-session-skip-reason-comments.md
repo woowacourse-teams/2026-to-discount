@@ -28,7 +28,7 @@
   - 모양: `Edit(Header.tsx), Write(Header.test.tsx), Bash` — 중복 제거, 최대 10개, 넘으면 `외 N건`.
   - jq 예: `[.[] | select(.type=="result") | .permission_denials[]? | .tool_name + (if .tool_input.file_path then "(" + (.tool_input.file_path | split("/") | last) + ")" else "" end)] | unique | …`.
   - 개행이 들어가면 `GITHUB_OUTPUT`이 깨지므로 한 줄로 `join(", ")`.
-  - `execution_file`을 못 읽으면 비운다. 거절 0건과 구분하기 위해 읽은 경우에만 `read=1`을 같이 낸다.
+  - `execution_file`을 못 읽으면 비운다. 거절 0건과 구분하기 위해 읽은 경우에만 `read=1`을 같이 낸다. "읽었다"는 jq 종료 코드가 아니라 `permission_denials` 배열을 가진 result 항목이 하나 이상 있다는 뜻이다(PR #606 리뷰).
 - "실패하면 blocked 라벨과 원인 댓글"에 env `DIRTY: steps.keep.outputs.dirty`, `DENIED: steps.turns.outputs.denied`, `DENIED_READ: steps.turns.outputs.read`를 넘긴다.
 - 두 댓글 문구(멈췄다, 실패했다) 뒤에 공통 꼬리를 붙인다. 댓글은 `--body` 대신 `$RUNNER_TEMP/fail.md`를 만들어 `--body-file`로 넘긴다(파일 이름에 따옴표 등이 있어도 안전).
   - `커밋 안 된 파일: ${DIRTY:-모름}개`(모름이면 `개` 없이)

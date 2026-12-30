@@ -358,8 +358,10 @@ jobs:
           s=$(jq -r '[.[] | select(.type == "result") | .subtype // empty] | last // ""' "$EXEC_FILE" 2>/dev/null || true)
           echo "subtype=$s" >> "$GITHUB_OUTPUT"
           # 실패 댓글용 거절 요약(#605). 도구 이름과 대상 파일의 basename만 한 줄로. 명령 전문, 전체 경로는 넣지 않는다(공개 저장소).
-          # 읽은 경우에만 read=1을 낸다. 못 읽은 것(모름)과 거절 0건(없음)을 구분하기 위해서다.
-          if d=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | .tool_name + (if (.tool_input.file_path // "") != "" then "(" + (.tool_input.file_path | split("/") | last) + ")" else "" end)] | unique | if length > 10 then (.[0:10] | join(", ")) + " 외 \(length - 10)건" else join(", ") end' "$EXEC_FILE" 2>/dev/null); then
+          # 거절 목록을 관측한 경우에만 read=1을 낸다. 못 읽은 것(모름)과 거절 0건(없음)을 구분하기 위해서다.
+          # jq 종료 코드만으로는 부족하다. result 항목이 없으면(결과를 남기기 전에 죽거나 끊김) 빈 문자열로 0을 낸다.
+          # 그래서 permission_denials 배열을 가진 result 항목이 하나 이상 있을 때만 읽은 것으로 친다.
+          if jq -e 'any(.[]; .type == "result" and ((.permission_denials // null) | type) == "array")' "$EXEC_FILE" >/dev/null 2>&1 && d=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]? | .tool_name + (if (.tool_input.file_path // "") != "" then "(" + (.tool_input.file_path | split("/") | last) + ")" else "" end)] | unique | if length > 10 then (.[0:10] | join(", ")) + " 외 \(length - 10)건" else join(", ") end' "$EXEC_FILE" 2>/dev/null); then
             echo "denied=$(printf '%s' "$d" | tr -d '\r\n')" >> "$GITHUB_OUTPUT"
             echo "read=1" >> "$GITHUB_OUTPUT"
           fi

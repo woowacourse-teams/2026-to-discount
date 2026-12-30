@@ -363,8 +363,8 @@
 | "세션 커밋 보관"의 `dirty`, "거부된 도구와 턴 수"의 `denied`, `read`, "실패하면 blocked 라벨과 원인 댓글"의 `DIRTY`, `DENIED`, `DENIED_READ` | `.github/workflows/wf-implement.yml`, `wf-reflect.yml` |
 
 - **묶인 이유**: 한쪽만 고치면 구현 댓글과 반영 댓글 중 한쪽에서만 까닭이 빠진다.
-- **끊기면**: 실패 댓글에 `커밋 안 된 파일:`, `거절된 도구:` 줄이 없거나 `모름`으로만 나온다.
-- **막는 것**: 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다.
+- **끊기면**: 실패 댓글에 `커밋 안 된 파일:`, `거절된 도구:` 줄이 없거나 `모름`으로만 나온다. `read=1` 조건이 jq 종료 코드만 보면, result 항목이 없는 파일에서도 `없음`이 찍혀 미관측이 0으로 보인다.
+- **막는 것**: 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다. `read=1` 앞의 `jq -e 'any(.[]; .type == "result" and ...` 조건도 두 파일이 같아야 한다.
 
 ## 묶음을 줄이는 법
 
