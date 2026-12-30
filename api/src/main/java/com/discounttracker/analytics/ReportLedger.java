@@ -1,5 +1,6 @@
 package com.discounttracker.analytics;
 
+import com.discounttracker.storage.AppendOnlyFile;
 import com.discounttracker.storage.InterProcessFileLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,7 +14,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -130,10 +130,7 @@ public class ReportLedger {
 
     private void write(Path path, String line) throws IOException {
         InterProcessFileLock.withOperationsWrite(() -> {
-            Path parent = path.toAbsolutePath().getParent();
-            if (parent != null) Files.createDirectories(parent);
-            Files.writeString(path, line + "\n", StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            AppendOnlyFile.append(path, line + "\n");
             return null;
         });
     }

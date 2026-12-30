@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
@@ -32,6 +33,7 @@ public class ShareLinkStore {
         }
     }
     public record Entry(String code, Target target) {}
+    private static final Duration LOCK_TIMEOUT = Duration.ofSeconds(5);
     private final Path path;
     private static final Logger log = LoggerFactory.getLogger(ShareLinkStore.class);
     private final ObjectMapper mapper;
@@ -96,7 +98,10 @@ public class ShareLinkStore {
     }
 
     public synchronized String create(Target target) throws IOException {
-        return InterProcessFileLock.withOperationsWrite(() -> createLocked(target));
+        // 백업용 잠금은 공유라 두 인스턴스의 쓰기를 막지 않는다. 쓴 뒤 자리를 파일 끝으로 옮기므로,
+        // 막지 않으면 그 사이 다른 인스턴스가 붙인 줄을 건너뛰어 그 코드가 재시작 전까지 404다.
+        return InterProcessFileLock.withOperationsWrite(() -> InterProcessFileLock.withLock(
+                path.resolveSibling(path.getFileName() + ".lock"), LOCK_TIMEOUT, () -> createLocked(target)));
     }
 
     private String createLocked(Target target) throws IOException {
