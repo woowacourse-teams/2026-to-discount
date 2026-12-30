@@ -354,6 +354,18 @@
 - **끊기면**: 배포가 막힌 날도 집계에는 0번으로 나온다. 8단계 머리줄이 바뀌면 돈 날도 "8단계 흔적 없음"이 된다.
 - **막는 것**: tracker `tests/test_safeguard_measure.py`. 시험이 적어 둔 문구로 읽는 쪽을 보므로, 찍는 쪽만 바뀌면 못 잡는다.
 
+## 20. 세션 실패 댓글의 까닭 줄 (session failure reason lines)
+
+구현, 반영 세션이 실패하면 댓글에 커밋 안 된 파일 수와 거절된 도구 이름, 대상 파일 이름을 적는다(#605). 두 워크플로가 같은 단계를 복사해 쓴다.
+
+| 자리 | 파일 |
+| --- | --- |
+| "세션 커밋 보관"의 `dirty`, "거부된 도구와 턴 수"의 `denied`, `read`, "실패하면 blocked 라벨과 원인 댓글"의 `DIRTY`, `DENIED`, `DENIED_READ` | `.github/workflows/wf-implement.yml`, `wf-reflect.yml` |
+
+- **묶인 이유**: 한쪽만 고치면 구현 댓글과 반영 댓글 중 한쪽에서만 까닭이 빠진다.
+- **끊기면**: 실패 댓글에 `커밋 안 된 파일:`, `거절된 도구:` 줄이 없거나 `모름`으로만 나온다.
+- **막는 것**: 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다.
+
 ## 묶음을 줄이는 법
 
 적어 두는 것은 임시방편이다. 줄이는 수단은 넷이고, 위로 갈수록 좋다.
