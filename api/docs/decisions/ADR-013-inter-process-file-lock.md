@@ -28,5 +28,5 @@
 ## 남은 것
 
 - 운영자가 `gifticons.yml`을 직접 교체하는 업로드는 이 락이 막지 못한다.
-- `events.jsonl`은 `APPEND`로만 쓴다(`EventLog`, `ReportController`). 이번 범위 밖.
+- `events.jsonl`은 `APPEND`로만 쓴다(`EventLog`, `ReportController`). 이번 범위 밖. → 2026-12-30에 `AppendOnlyFile`이 같은 락 안에서 붙이게 했다. 제보 원장과 공유 링크(`ShareLinkStore`)도 같다.
 - 첫 배포 한 번은 본 인스턴스가 옛 jar라 보호되지 않는다. 그 뒤 상태 파일과 `gifticon-issues.jsonl`을 대조한다.

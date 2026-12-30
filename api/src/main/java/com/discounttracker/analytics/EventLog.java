@@ -1,5 +1,6 @@
 package com.discounttracker.analytics;
 
+import com.discounttracker.storage.AppendOnlyFile;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -31,7 +32,7 @@ public class EventLog {
         this.mapper = mapper;
     }
 
-    /** 배치를 한 번에 쓴다. 호출이 겹쳐도 줄이 섞이지 않도록 직렬화한다. */
+    /** 배치를 한 번에 쓴다. 다른 인스턴스와 겹쳐도 줄이 섞이지 않는다({@link AppendOnlyFile}). */
     public synchronized void append(List<VisitEvent> events) {
         if (events.isEmpty()) return;
         StringBuilder sb = new StringBuilder();
@@ -40,9 +41,7 @@ public class EventLog {
             sb.append(mapper.writeValueAsString(e)).append('\n');
         }
         try {
-            if (path.getParent() != null) Files.createDirectories(path.getParent());
-            Files.writeString(path, sb.toString(), StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            AppendOnlyFile.append(path, sb.toString());
         } catch (IOException ex) {
             throw new UncheckedIOException("이벤트 기록 실패: " + path, ex);
         }

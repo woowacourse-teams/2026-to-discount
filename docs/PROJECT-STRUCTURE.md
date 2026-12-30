@@ -116,6 +116,7 @@ api/src/main/java/com/discounttracker/push/SubscriptionsRead.java
 api/src/main/java/com/discounttracker/push/WebPushSender.java
 api/src/main/java/com/discounttracker/sharing/ShareLinkController.java
 api/src/main/java/com/discounttracker/sharing/ShareLinkStore.java
+api/src/main/java/com/discounttracker/storage/AppendOnlyFile.java
 api/src/main/java/com/discounttracker/storage/InterProcessFileLock.java
 api/src/main/java/com/discounttracker/web/BannerController.java
 api/src/main/java/com/discounttracker/web/BrandController.java
@@ -203,11 +204,13 @@ api/src/test/java/com/discounttracker/push/PushStateStoreTest.java
 api/src/test/java/com/discounttracker/sharing/ShareLinkControllerTest.java
 api/src/test/java/com/discounttracker/sharing/ShareLinkStoreAuditTest.java
 api/src/test/java/com/discounttracker/sharing/ShareLinkStoreTest.java
+api/src/test/java/com/discounttracker/storage/AppendOnlyFileTest.java
 api/src/test/java/com/discounttracker/storage/GifticonStoreMultiProcessTest.java
 api/src/test/java/com/discounttracker/storage/InterProcessFileLockAuditTest.java
 api/src/test/java/com/discounttracker/storage/InterProcessFileLockTest.java
 api/src/test/java/com/discounttracker/storage/MultiProcess.java
 api/src/test/java/com/discounttracker/storage/PushStateStoreMultiProcessTest.java
+api/src/test/java/com/discounttracker/storage/ShareLinkStoreMultiProcessTest.java
 api/src/test/java/com/discounttracker/storage/StoreWorker.java
 api/src/test/java/com/discounttracker/web/BrandControllerTest.java
 api/src/test/java/com/discounttracker/web/BrandHistoryEndpointTest.java
@@ -523,7 +526,7 @@ flowchart TB
 
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
-| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 240 |
+| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 243 |
 | `web/` | 브랜드 비교 UI와 행동 이벤트 | 235 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
@@ -545,7 +548,7 @@ flowchart TB
 | `offer/` | 원장 스냅샷 적재, 만료 판정, 오퍼 선택 | 13 |
 | `push/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 12 |
 | `sharing/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 2 |
-| `storage/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 1 |
+| `storage/` | 새 도메인 패키지, 세부 책임은 코드 확인 | 2 |
 | `web/` | HTTP 엔드포인트와 CORS | 11 |
 
 HTTP 경계:
