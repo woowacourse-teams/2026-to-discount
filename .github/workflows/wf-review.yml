@@ -98,6 +98,14 @@ jobs:
           [ -n "$h1" ] || { echo "head를 고정하지 못함"; exit 1; }
           echo "REVIEW_SHA=$h1" >> "$GITHUB_ENV"
           echo "diff 줄 수: $(wc -l < "$RUNNER_TEMP/pr.diff"), head ${h1:0:7}"
+      # 근거로 여는 파일도 diff와 같은 커밋이어야 한다. 위 체크아웃은 이벤트의 커밋이라 그 뒤 push가 있으면 옛 커밋이다.
+      # 역할 문서(.claude/)는 여전히 base의 것이다. 세션 액션이 PR 실행마다 .claude, CLAUDE.md 등을 origin/<base>에서 되돌려 놓는다.
+      - name: 리뷰할 커밋으로 체크아웃
+        if: steps.issue.outputs.num != ''
+        run: |
+          git fetch -q --no-recurse-submodules origin "$REVIEW_SHA"
+          git checkout -q --detach "$REVIEW_SHA"
+          echo "체크아웃 $(git rev-parse HEAD)"
       # Claude 액션의 자체 설치가 동시 실행 때 429로 실패했다(2026-10-22). 간격을 두고 다시 시도해 설치한다.
       - name: Claude Code 설치(재시도)
         id: cc
@@ -170,13 +178,15 @@ jobs:
           jq -e '.summary | type == "string"' "$f" > /dev/null
           jq --arg sha "$SHA" '{commit_id: $sha, event: "COMMENT", body: .summary,
             comments: [(.comments // [])[] | {path, line, side: "RIGHT", body}]}' "$f" > "$RUNNER_TEMP/req.json"
-          if ! gh api -X POST "repos/$GH_REPO/pulls/$PR/reviews" --input "$RUNNER_TEMP/req.json" > /dev/null; then
+          if ! cid=$(gh api -X POST "repos/$GH_REPO/pulls/$PR/reviews" --input "$RUNNER_TEMP/req.json" -q .commit_id); then
             echo "줄 단위 등록 실패, 요약으로 등록"
             jq --arg sha "$SHA" '{commit_id: $sha, event: "COMMENT",
               body: (.summary + "\n\n" + ([(.comments // [])[] | "- `\(.path):\(.line)` \(.body)"] | join("\n")))}' "$f" > "$RUNNER_TEMP/req.json"
-            gh api -X POST "repos/$GH_REPO/pulls/$PR/reviews" --input "$RUNNER_TEMP/req.json" > /dev/null
+            cid=$(gh api -X POST "repos/$GH_REPO/pulls/$PR/reviews" --input "$RUNNER_TEMP/req.json" -q .commit_id)
           fi
           echo "리뷰 등록: 줄 댓글 $(jq '(.comments // []) | length' "$f")건"
+          # 셋이 같아야 한다: 체크아웃한 커밋, diff의 head, 리뷰의 commit_id.
+          echo "체크아웃 $(git rev-parse HEAD), diff $SHA, 리뷰 $cid"
       # 재리뷰 라벨(#210)은 한 번 쓰면 뗀다. 다음 푸시 뒤 다시 달면 또 돈다.
       - name: 재리뷰 라벨 떼기
         if: always() && github.event.action == 'labeled' && github.event.label.name == 'rereview'
