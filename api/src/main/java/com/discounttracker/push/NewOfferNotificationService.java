@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -52,6 +53,8 @@ public class NewOfferNotificationService {
     /** 발송 구간. 11:00~11:30(KST) 안의 무작위 초에 보낸다. */
     static final LocalTime WINDOW_START = LocalTime.of(11, 0);
     static final LocalTime WINDOW_END = LocalTime.of(11, 30);
+    /** 발송 결과를 모아 적는 단위. */
+    static final int RECORD_EVERY = 50;
 
     /** 발송 루프만 잡는다. 관리 API(next, update)가 잡는 this와 나눠 발송 중에도 콘솔이 답한다. */
     private final Object sending = new Object();
@@ -140,16 +143,22 @@ public class NewOfferNotificationService {
         String notificationId = UUID.nameUUIDFromBytes(("new_offer:" + date).getBytes(StandardCharsets.UTF_8)).toString();
         String base = properties.apiRoot().replaceAll("/$", "");
         boolean complete = true;
-        for (PushSubscription subscription : batch.subscriptions()) {
-            String deliveryKey = "new_offer:" + date + ":" + subscription.id();
-            if (store.wasDelivered(deliveryKey)) continue;
-            var token = store.createToken(notificationId, subscription.id(), List.of(), "new_offer");
+        List<PushSubscription> remaining = batch.subscriptions().stream()
+                .filter(subscription -> !store.wasDelivered(deliveryKey(date, subscription))).toList();
+        // 토큰은 먼저 한 번에, 결과는 RECORD_EVERY건마다 모아 적는다.
+        // 적기 전에 멈추면 많아야 RECORD_EVERY명에게 한 번 더 간다. 알림 번호가 같아 화면에서는 앞 알림을 대신한다(sw.js의 tag).
+        var tokens = store.createTokens(notificationId, remaining.stream().map(PushSubscription::id).toList(), List.of(), "new_offer");
+        List<String> delivered = new ArrayList<>();
+        List<PushSubscription> gone = new ArrayList<>();
+        for (PushSubscription subscription : remaining) {
+            if ((delivered.size() + gone.size()) % RECORD_EVERY == 0) complete &= record(delivered, gone);
+            var token = tokens.get(subscription.id());
             try {
                 int status = sender.send(subscription, messages.offerPayload(state.target(),
                         base + "/api/push/displayed/" + token.token(),
                         base + "/api/push/click/" + token.token(), notificationId));
-                if (status >= 200 && status < 300) store.markDelivered(deliveryKey);
-                else if (status == 404 || status == 410) store.deactivate(subscription.id());
+                if (status >= 200 && status < 300) delivered.add(deliveryKey(date, subscription));
+                else if (status == 404 || status == 410) gone.add(subscription);
                 else {
                     complete = false;
                     log.warn("신규 오퍼 Push 전송 실패: subscription={} status={}", subscription.id(), status);
@@ -159,11 +168,29 @@ public class NewOfferNotificationService {
                 log.warn("신규 오퍼 Push 전송 실패: subscription={}", subscription.id(), e);
             }
         }
+        complete &= record(delivered, gone);
         if (complete) {
             store.saveDailyOffer(date, state.completed());
             log.info("신규 오퍼 Push 발송 완료: date={} brand={} platform={} amount={} subscriptions={}",
                     date, state.target().brand(), state.target().platform(), state.target().amount(), batch.subscriptions().size());
         } else nextRetryAt = clock.instant().plusSeconds(60);
+    }
+
+    private static String deliveryKey(String date, PushSubscription subscription) {
+        return "new_offer:" + date + ":" + subscription.id();
+    }
+
+    /** 모은 결과를 적고 비운다. 못 적으면 그대로 들고 있다가 다음 번에 함께 적는다. */
+    private boolean record(List<String> delivered, List<PushSubscription> gone) {
+        try {
+            store.recordDeliveries(delivered, gone);
+            delivered.clear();
+            gone.clear();
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("신규 오퍼 Push 발송 결과를 적지 못했다: 보냄 {}건, 사라진 구독 {}건", delivered.size(), gone.size(), e);
+            return false;
+        }
     }
 
     private DailyOfferNotification plan(LocalDate day) {
