@@ -302,6 +302,7 @@
 - 세션 인계 댓글은 권한자에 더해 `claude[bot]`을 예외로 받는다(리뷰, 반영의 "마지막 `인계:`", 로컬 구현 인계는 사람 계정이다). 구현의 "마지막 `인계:`"와 반영의 `반영:`은 `claude[bot]`만 받는다. 설계, 요약은 받지 않는다(#607).
 - 결과 댓글(`wf-result-comment.yml`)의 "남은 리뷰 지적"은 자동 리뷰를 읽으므로, 호출자 `result-comment.yml`의 `workflow_run` 목록에 `review-session`이 있어야 리뷰 뒤에 다시 쓰인다. tracker 호출자도 같다(#607).
 - 결과 댓글은 PR head와 `commit_id`가 같은 리뷰만 센다. `wf-review.yml` 리뷰 등록은 이벤트 커밋이 아니라 diff를 받을 때의 head에 등록해야 한다. 한쪽만 바꾸면 '리뷰 없음'으로 보인다(#607). 세션이 근거로 여는 저장소 파일도 같은 커밋으로 체크아웃한다.
+- 자동 리뷰의 첫 줄(`리뷰: 지적 없음`)과 작성자(`github-actions[bot]`), `commit_id`는 결과 댓글과 `wf-approve.yml`의 병합 보류가 같이 읽는다. `wf-review.yml`이 꼴을 바꾸면 `/approve`가 늘 한 번 보류된다.
 - **끊기면**: 한 곳만 `author_association`으로 남으면 권한자의 댓글이 그 단계 세션에서만 조용히 빠진다.
 - **막는 것**: 없다. `grep -rn author_association .github`이 0건이어야 한다.
 

@@ -36,6 +36,7 @@ jobs:
           IS_PR: ${{ github.event.issue.pull_request != null }}
           WHO: ${{ github.event.comment.user.login }}
           BODY: ${{ github.event.comment.body }}
+          BOT: ${{ steps.apptoken.outputs.app-slug }}[bot]
           # 판정식(설계 577). 입력은 {checks:[check run…]}, 출력은 {verdict, failed}. scripts/test_wf_approve_verdict.py 가 이 블록을 꺼내 시험한다.
           VERDICT_JQ: |
             [.checks[] | select((.details_url // "") | contains("/actions/runs/" + $run + "/") | not)] as $all
@@ -89,6 +90,32 @@ jobs:
               echo "판정 실패: '$verdict'"
               exit 1 ;;
           esac
+          # 자동 리뷰에 지적이 남았거나 이 커밋을 본 리뷰가 없으면 한 번 멈춰 묻고, 같은 커밋에서 다시 /approve 하면 병합한다.
+          # 판정: head 커밋의 마지막 자동 리뷰 첫 줄이 정확히 '리뷰: 지적 없음'일 때만 통과. 리뷰가 원래 안 도는 PR(feat/ 밖)도 같은 규칙이다.
+          if ! gh api --paginate "repos/$REPO/pulls/$pr/reviews?per_page=100" --jq '.[]' > "$RUNNER_TEMP/reviews.json" ||
+             ! gh api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" --jq '.[]' > "$RUNNER_TEMP/comments.json"; then
+            echo "자동 리뷰나 댓글을 읽지 못해 병합하지 않았다. /approve 를 다시 단다." > "$RUNNER_TEMP/m.txt"
+            gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+            exit 1
+          fi
+          left=$(jq -rs --arg sha "$sha" '
+            [.[] | select(.user.login == "github-actions[bot]" and .commit_id == $sha and ((.body // "") | startswith("리뷰: ")))]
+            | max_by(.submitted_at)
+            | if . == null then "이 커밋을 본 자동 리뷰가 없다(받으려면 `rereview` 라벨, feat/ 브랜치만)"
+              else (.body | split("\n")[0] | rtrimstr("\r")) as $line
+                | if $line == "리뷰: 지적 없음" then "" else "\($line) \(.html_url)" end
+              end' "$RUNNER_TEMP/reviews.json")
+          echo "리뷰: ${left:-지적 없음}"
+          mark="<!-- approve-hold:$sha -->"
+          # 표식은 이 워크플로의 App이 단 댓글만 믿는다. 누구나 같은 글자를 댓글로 달 수 있다.
+          if [ -n "$left" ] && ! jq -es --arg bot "$BOT" --arg mark "$mark" \
+              'any(.[]; .user.login == $bot and ((.body // "") | startswith($mark)))' "$RUNNER_TEMP/comments.json" > /dev/null; then
+            printf '%s\n' "$mark" "병합하지 않았다(${sha:0:7}). $left" "" \
+              '지적을 반영하려면 `/reflect`, 그대로 병합하려면 `/approve` 를 한 번 더 단다. 커밋이 바뀌면 다시 묻는다.' > "$RUNNER_TEMP/m.txt"
+            cat "$RUNNER_TEMP/m.txt"
+            gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+            exit 0
+          fi
           if gh pr merge "$pr" -R "$REPO" --squash --delete-branch --match-head-commit "$sha"; then
             echo "병합: #$pr"
           else
