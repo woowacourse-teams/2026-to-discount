@@ -11,7 +11,7 @@
 | `woowacourse-teams/2026-to-discount` (공개, 이하 mono) | 제품 저장소 | `api/`, `web/`, 공개 문서 | 팀, 외부 |
 | `nn98/beggars-ops` (비공개) | 운영 콘솔 | 수집 현황, 배너 제안 승인, 서버 상태 | 개발자 |
 | `nn98/delivery-discount-web` | 배포 미러 | mono `web/`의 복사본. Vercel이 본다 | 사람이 push하지 않는다 |
-| `nn98/delivery-discount-api` | 배포 미러 | mono `api/`의 복사본. 운영 서버 러너가 빌드하고 재시작한다 | 사람이 push하지 않는다 |
+| `nn98/delivery-discount-api` | 배포 미러 | mono `api/`의 복사본. 운영 서버 러너가 빌드하고 재시작한다. 배포 파일 정본은 mono `api/.github/workflows/deploy.yml`(mono에서는 돌지 않는다) | 사람이 커밋하지 않는다. 배포 파일도 mono에서 고친다 |
 
 원칙은 [ADR-002](decisions/ADR-002-mono-is-the-public-source.md)와 tracker 저장소(비공개) ADR-018에 있다. 구조와 그렇게 정한 이유는 [`ARCHITECTURE.md`](ARCHITECTURE.md)에 모았다. 개발은 tracker 작업 사본 안에서 한다. mono는 그 안의 `mono/`에서 커밋하고 push한다. 미러 둘은 mono `main`에 push가 들어오면 워크플로 `mirror-deploy-repos.yml`이 채운다. 미러를 직접 고치면 다음 push에서 덮인다.
 
