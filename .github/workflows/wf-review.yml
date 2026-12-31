@@ -82,9 +82,22 @@ jobs:
             echo
             echo "## 이슈 댓글 (쓰기 권한자만)"
             jq -r --argjson ok "$ok" '.[] | select(.user.login | IN($ok[])) | "### \(.user.login) \(.created_at)\n\(.body)\n"' "$RUNNER_TEMP/ic.json"
+            # 마지막 인계. 작성자는 세션 계정(claude[bot]) 또는 쓰기 권한자다(wf-reflect와 같다, #607). 로컬 구현의 인계는 사람 계정으로 달린다. 없으면 (없음).
+            echo "## 마지막 세션 인계 댓글"
+            jq -r --argjson ok "$ok" '[.[] | select((.user.login | IN($ok[], "claude[bot]")) and (.body | startswith("인계:")))] | last | .body // "(없음)"' "$RUNNER_TEMP/ic.json"
           } > "$RUNNER_TEMP/review-input.md"
-          gh pr diff "$PR" -R "$GH_REPO" > "$RUNNER_TEMP/pr.diff"
-          echo "diff 줄 수: $(wc -l < "$RUNNER_TEMP/pr.diff")"
+          # 리뷰는 diff를 받을 때의 head에 등록한다(#607). 이벤트의 head.sha는 그 사이 push로 옛 커밋일 수 있다.
+          # diff 앞뒤로 head를 읽어 같을 때만 쓴다. 세 번 다 어긋나면 멈춘다.
+          for i in 1 2 3; do
+            h1=$(gh api "repos/$GH_REPO/pulls/$PR" -q .head.sha)
+            gh pr diff "$PR" -R "$GH_REPO" > "$RUNNER_TEMP/pr.diff"
+            h2=$(gh api "repos/$GH_REPO/pulls/$PR" -q .head.sha)
+            [ -n "$h1" ] && [ "$h1" = "$h2" ] && break
+            h1=""; echo "diff를 받는 사이 head가 바뀜($i회), 다시 받는다"
+          done
+          [ -n "$h1" ] || { echo "head를 고정하지 못함"; exit 1; }
+          echo "REVIEW_SHA=$h1" >> "$GITHUB_ENV"
+          echo "diff 줄 수: $(wc -l < "$RUNNER_TEMP/pr.diff"), head ${h1:0:7}"
       # Claude 액션의 자체 설치가 동시 실행 때 429로 실패했다(2026-10-22). 간격을 두고 다시 시도해 설치한다.
       - name: Claude Code 설치(재시도)
         id: cc
@@ -149,8 +162,9 @@ jobs:
         if: steps.issue.outputs.num != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          SHA="$REVIEW_SHA"
+          [ -n "$SHA" ] || { echo "리뷰할 head 없음"; exit 1; }
           f="$RUNNER_TEMP/review.json"
           [ -s "$f" ] || { echo "리뷰 파일 없음"; exit 1; }
           jq -e '.summary | type == "string"' "$f" > /dev/null
@@ -175,6 +189,16 @@ jobs:
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
           jq -c '.[] | select(.type == "result") | {num_turns, subtype, api_error_status, error: (if .is_error then (.result // "" | .[0:300]) else null end), denied: [.permission_denials[]? | {tool_name, input: (.tool_input.command // .tool_input.file_path // "")}]}' "$EXEC_FILE" || true
+      # 리뷰가 실패하면 PR에서 보이게 한다(#607). blocked는 달지 않는다: 재리뷰 라벨로 다시 돌 수 있다.
+      - name: 실패하면 PR 댓글
+        if: failure() && steps.issue.outputs.num != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # 실패 단계 이름은 jobs API(actions: read)가 필요하다. 권한을 넓히지 않으려 실행 주소만 적는다(#607).
+          printf '%s\n' "리뷰 세션이 실패했다. 로그: $RUN_URL . 다시 돌리려면 rereview 라벨을 단다." > "$RUNNER_TEMP/fail.md"
+          gh pr comment "$PR" -R "$GH_REPO" --body-file "$RUNNER_TEMP/fail.md"
       # 세션 액션이 origin 주소를 바꿔 두면 다음 작업의 checkout이 작업 폴더를 지우고 새로 받는다(#567).
       - name: origin 주소 되돌리기
         if: always()
