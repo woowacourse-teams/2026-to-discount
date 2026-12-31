@@ -1,6 +1,5 @@
 """wf-approve.yml 의 리뷰 보류 시험. "병합" 단계를 가짜 gh와 함께 실제 bash로 돌린다. 검사는 모두 성공한 상태다."""
 import json
-import re
 import unittest
 
 from test_wf_approve_verdict import done, verdict_jq
@@ -10,12 +9,12 @@ HEAD, OLD = 'a' * 40, 'b' * 40
 APP = 'app[bot]'
 
 
-def review(line, sha=HEAD, at='2027-01-01T00:00:00Z', who='github-actions[bot]'):
-    return {'user': {'login': who}, 'commit_id': sha, 'submitted_at': at, 'body': line + '\n본문', 'html_url': 'https://review'}
+def review(line, sha=HEAD, at='2027-01-01T00:00:00Z', who='github-actions[bot]', rid=1):
+    return {'id': rid, 'user': {'login': who}, 'commit_id': sha, 'submitted_at': at, 'body': line + '\n본문', 'html_url': 'https://review'}
 
 
-def hold(sha=HEAD, who=APP, before=''):
-    return {'user': {'login': who}, 'body': f'{before}<!-- approve-hold:{sha} -->\n병합하지 않았다'}
+def hold(sha=HEAD, who=APP, before='', rid=1):
+    return {'user': {'login': who}, 'body': f'{before}<!-- approve-hold:{sha}:{rid} -->\n병합하지 않았다'}
 
 
 def lines(items):
@@ -41,8 +40,9 @@ class HoldTest(unittest.TestCase):
                 ('지적 없음', [review('리뷰: 지적 없음')], []),
                 ('CRLF', [review('리뷰: 지적 없음\r')], []),
                 ('마지막 리뷰가 지적 없음', [review('리뷰: 지적 없음', at='2027-01-02T00:00:00Z'), review('리뷰: 지적 2건')], []),
+                ('마지막 리뷰가 목록 끝', [review('리뷰: 지적 2건'), review('리뷰: 지적 없음', at='2027-01-02T00:00:00Z')], []),
                 ('같은 커밋의 두 번째 승인', [review('리뷰: 지적 2건')], [hold()]),
-                ('리뷰 없는 PR의 두 번째 승인', [], [hold()])):
+                ('리뷰 없는 PR의 두 번째 승인', [], [hold(rid='none')])):
             with self.subTest(name):
                 self.assertTrue(self.merged(reviews, comments)[0])
 
@@ -54,13 +54,15 @@ class HoldTest(unittest.TestCase):
                 ('앞 커밋의 리뷰', [review('리뷰: 지적 없음', OLD)], [], '자동 리뷰가 없다'),
                 ('다른 사람이 쓴 리뷰', [review('리뷰: 지적 없음', who='x')], [], '자동 리뷰가 없다'),
                 ('커밋이 바뀜', [review('리뷰: 지적 1건')], [hold(OLD)], '지적 1건'),
+                ('리뷰 없음으로 보류한 뒤 새 리뷰', [review('리뷰: 지적 3건')], [hold(rid='none')], '지적 3건'),
+                ('지적으로 보류한 뒤 새 리뷰', [review('리뷰: 지적 1건'), review('리뷰: 지적 5건', at='2027-01-02T00:00:00Z', rid=2)], [hold()], '지적 5건'),
                 ('남이 단 표식', [review('리뷰: 지적 1건')], [hold(who='x')], '지적 1건'),
                 ('인용한 표식', [review('리뷰: 지적 1건')], [hold(before='> ')], '지적 1건')):
             with self.subTest(name):
                 merge, log = self.merged(reviews, comments)
                 self.assertFalse(merge)
                 self.assertIn(says, log)
-                self.assertRegex(log, re.escape(f'<!-- approve-hold:{HEAD} -->'))
+                self.assertRegex(log, rf'<!-- approve-hold:{HEAD}:(none|\d+) -->')
 
     def test_read_failure_never_merges(self):
         for path in ('/reviews', '/comments'):
