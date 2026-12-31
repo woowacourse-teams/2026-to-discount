@@ -86,6 +86,8 @@ rv=$(gh api "repos/$REPO/pulls/$pr/reviews" --paginate -q --arg sha "$sha" ...)
 - 1, 2의 `인계:` 작성자: `claude[bot]` 하나 → `claude[bot]` 또는 쓰기 권한자. 로컬 구현 세션은 사용자 계정으로 `인계:`를 달아, `claude[bot]`만 고르면 리뷰와 반영 입력에 설계 인계가 나오고 구현 인계는 빠졌다(#607 구현 인계 작성자 `nn98`). 외부인 댓글은 여전히 고르지 않는다. 반영은 이슈 댓글 작성자로 권한을 따로 판정한다(`iok`). `반영:`은 `claude[bot]`만 그대로 둔다(로컬은 반영을 하지 않는다). 구현 입력(`wf-implement.yml`)은 설계 인계를 넘기는 자리라 `claude[bot]` 그대로 둔다.
 - 4의 다시 쓰는 때: `result-comment.yml`의 `workflow_run` 목록에 `review-session`을 더한다. 리뷰가 검사보다 늦게 등록되면 '리뷰 없음'으로 남았다. tracker 호출자는 이 저장소 밖이라 따로 옮긴다.
 - 5의 실패 단계 이름: 뺀다. jobs API는 `actions: read`가 필요한데 `review-session.yml`에 없다. 권한을 넓히지 않고 실행 주소만 적는다.
+- 4의 고르기(head 1dbca637 따로 리뷰): head 리뷰가 없으면 `"" | split("\n")[0]`이 null이라 `sub`가 오류를 내고 결과 댓글 전체가 안 써졌다. `(split("\n")[0] // "")`로 받는다. `gh … | jq …`는 pipefail이 없어 gh 실패를 못 잡았다. gh 결과를 먼저 변수로 받고 jq를 따로 돌린다. gh나 jq가 실패하면 `리뷰 조회 실패`다.
+- 리뷰 등록 커밋: 이벤트의 `head.sha` → diff를 받을 때의 head. diff 앞뒤로 head를 읽어 같을 때만 쓰고, 세 번 어긋나면 멈춘다. 그 사이 push가 있으면 옛 커밋에 등록돼 결과 댓글이 '리뷰 없음'으로 읽었다. 저장소 체크아웃은 여전히 이벤트 커밋이다.
 
 ## 시험(끝 조건)
 

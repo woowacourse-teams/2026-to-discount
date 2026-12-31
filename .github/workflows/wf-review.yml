@@ -86,8 +86,18 @@ jobs:
             echo "## 마지막 세션 인계 댓글"
             jq -r --argjson ok "$ok" '[.[] | select((.user.login | IN($ok[], "claude[bot]")) and (.body | startswith("인계:")))] | last | .body // "(없음)"' "$RUNNER_TEMP/ic.json"
           } > "$RUNNER_TEMP/review-input.md"
-          gh pr diff "$PR" -R "$GH_REPO" > "$RUNNER_TEMP/pr.diff"
-          echo "diff 줄 수: $(wc -l < "$RUNNER_TEMP/pr.diff")"
+          # 리뷰는 diff를 받을 때의 head에 등록한다(#607). 이벤트의 head.sha는 그 사이 push로 옛 커밋일 수 있다.
+          # diff 앞뒤로 head를 읽어 같을 때만 쓴다. 세 번 다 어긋나면 멈춘다.
+          for i in 1 2 3; do
+            h1=$(gh api "repos/$GH_REPO/pulls/$PR" -q .head.sha)
+            gh pr diff "$PR" -R "$GH_REPO" > "$RUNNER_TEMP/pr.diff"
+            h2=$(gh api "repos/$GH_REPO/pulls/$PR" -q .head.sha)
+            [ -n "$h1" ] && [ "$h1" = "$h2" ] && break
+            h1=""; echo "diff를 받는 사이 head가 바뀜($i회), 다시 받는다"
+          done
+          [ -n "$h1" ] || { echo "head를 고정하지 못함"; exit 1; }
+          echo "REVIEW_SHA=$h1" >> "$GITHUB_ENV"
+          echo "diff 줄 수: $(wc -l < "$RUNNER_TEMP/pr.diff"), head ${h1:0:7}"
       # Claude 액션의 자체 설치가 동시 실행 때 429로 실패했다(2026-10-22). 간격을 두고 다시 시도해 설치한다.
       - name: Claude Code 설치(재시도)
         id: cc
@@ -152,8 +162,9 @@ jobs:
         if: steps.issue.outputs.num != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          SHA="$REVIEW_SHA"
+          [ -n "$SHA" ] || { echo "리뷰할 head 없음"; exit 1; }
           f="$RUNNER_TEMP/review.json"
           [ -s "$f" ] || { echo "리뷰 파일 없음"; exit 1; }
           jq -e '.summary | type == "string"' "$f" > /dev/null

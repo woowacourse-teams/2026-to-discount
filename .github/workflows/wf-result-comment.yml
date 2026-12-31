@@ -46,11 +46,13 @@ jobs:
             if [ -n "$t" ]; then echo; echo "테스트: $t"; fi
             # 남은 리뷰 지적: head 커밋 자동 리뷰의 첫 줄(`리뷰: 지적 N건`)을 보인다(#607). 미해결 줄 댓글만 세면 본문 지적이 0건으로 보였다.
             # --paginate의 -q는 페이지마다 따로 돌아 전체를 받아 합친 뒤 고른다. 조회 실패는 0건과 섞지 않는다.
-            if all=$(gh api "repos/$REPO/pulls/$pr/reviews" --paginate | jq -s 'add // []'); then
-              line=$(jq -r --arg sha "$sha" '[.[] | select(.commit_id == $sha and .user.login == "github-actions[bot]" and ((.body // "") | startswith("리뷰: ")))] | last | (.body // "") | split("\n")[0] | sub("^리뷰: "; "")' <<< "$all")
-              rv=${line:-리뷰 없음}
-            else
-              rv="리뷰 조회 실패"
+            # pipefail이 없어 gh | jq로 묶으면 gh 실패를 못 잡는다. gh 결과를 먼저 받고 jq를 따로 돌린다.
+            # 리뷰가 없으면 "" | split("\n")이 []라 [0]이 null이다. // ""로 받아 sub가 오류를 내지 않게 한다.
+            rv="리뷰 조회 실패"
+            if raw=$(gh api "repos/$REPO/pulls/$pr/reviews" --paginate); then
+              if line=$(jq -rs --arg sha "$sha" 'add // [] | [.[] | select(.commit_id == $sha and .user.login == "github-actions[bot]" and ((.body // "") | startswith("리뷰: ")))] | last | (.body // "") | (split("\n")[0] // "") | sub("^리뷰: "; "")' <<< "$raw"); then
+                rv=${line:-리뷰 없음}
+              fi
             fi
             echo
             echo "남은 리뷰 지적: $rv"
