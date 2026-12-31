@@ -8,10 +8,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.WritableResource;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 /**
@@ -60,9 +64,11 @@ public class OfferRepository {
             return;
         }
         try (InputStream in = source.getInputStream()) {
-            cache = List.of(mapper.readValue(in, OfferRecord[].class));
+            byte[] body = in.readAllBytes();
+            cache = parse(body);
             loaded = true;
             log.info("export.json 로드 완료 — {}건, source={}", cache.size(), source);
+            keepLastGood(body);
         } catch (IOException | JacksonException e) {
             // 여기서 로그를 남기지 않으면 무엇이 왜 깨졌는지가 사라진다.
             // 실측: 사람이 편집한 export.json에 "soldOut": null이 들어와
@@ -70,6 +76,55 @@ public class OfferRepository {
             log.error("export.json 읽기 실패 — source={}", source, e);
             throw new IllegalStateException("export.json 읽기 실패", e);
         }
+    }
+
+    /** 시작할 때 부른다. 파일이 손상돼 못 읽으면 마지막으로 읽은 사본으로 시작하고, 사본도 없으면 {@link #reload()}의 실패를 그대로 올린다. */
+    public void loadAtStartup() {
+        try {
+            reload();
+        } catch (IllegalStateException readFailure) {
+            startFromLastGood(readFailure);
+        }
+    }
+
+    private void startFromLastGood(IllegalStateException readFailure) {
+        try {
+            cache = parse(Files.readAllBytes(lastGoodPath()));
+            loaded = true;
+            log.error("시작할 때 export.json을 읽지 못해 마지막으로 읽은 사본 {}건으로 시작한다. "
+                    + "파일을 고친 뒤 POST /api/reload로 다시 읽는다. source={}", cache.size(), source);
+        } catch (IOException | JacksonException copyFailure) {
+            readFailure.addSuppressed(copyFailure);
+            throw readFailure;
+        }
+    }
+
+    private void keepLastGood(byte[] body) {
+        if (cache.isEmpty() || !(source instanceof WritableResource)) return;
+        try {
+            replaceAtomically(lastGoodPath(), body);
+        } catch (IOException copyFailure) {
+            log.warn("마지막으로 읽은 export.json 사본을 남기지 못했다. 목록은 새 파일로 바뀌었다. source={}", source, copyFailure);
+        }
+    }
+
+    private Path lastGoodPath() throws IOException {
+        Path file = source.getFile().toPath();
+        return file.resolveSibling(file.getFileName() + ".last-good");
+    }
+
+    private static void replaceAtomically(Path target, byte[] body) throws IOException {
+        Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+        try {
+            Files.write(temporary, body);
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    private List<OfferRecord> parse(byte[] body) {
+        return List.of(mapper.readValue(body, OfferRecord[].class));
     }
 
     public List<OfferRecord> findAll() {

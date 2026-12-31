@@ -92,6 +92,105 @@ class OfferRepositoryTest {
         assertThrows(IllegalStateException.class, repo::reload);
     }
 
+    private static final String BROKEN = "[{\"platform\":\"baemin\",";
+
+    private static OfferRepository startedFrom(Path file) {
+        OfferRepository repo = new OfferRepository(new FileSystemResource(file));
+        repo.loadAtStartup();
+        return repo;
+    }
+
+    @Test
+    void startsFromLastGoodCopyWhenFileIsBroken(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, JSON);
+        startedFrom(file);
+
+        Files.writeString(file, BROKEN);
+        OfferRepository restarted = startedFrom(file);
+
+        assertEquals(2, restarted.findAll().size());
+        assertEquals(BROKEN, Files.readString(file), "사본으로 시작해도 원래 파일은 고치지 않는다");
+    }
+
+    @Test
+    void reloadAfterStartingFromCopyReadsTheRepairedFile(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, JSON);
+        startedFrom(file);
+        Files.writeString(file, BROKEN);
+        OfferRepository restarted = startedFrom(file);
+
+        assertThrows(IllegalStateException.class, restarted::reload);
+        assertEquals(2, restarted.findAll().size());
+
+        Files.writeString(file, "[]");
+        restarted.reload();
+        assertTrue(restarted.findAll().isEmpty());
+    }
+
+    @Test
+    void startFailsWhenFileIsBrokenAndNoCopyExists(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, BROKEN);
+        assertThrows(IllegalStateException.class, () -> startedFrom(file));
+    }
+
+    @Test
+    void startFailsWithTheOriginalReasonWhenCopyIsBrokenToo(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, BROKEN);
+        Files.writeString(dir.resolve("export.json.last-good"), BROKEN);
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> startedFrom(file));
+
+        assertEquals("export.json 읽기 실패", failure.getMessage());
+        assertEquals(1, failure.getSuppressed().length);
+    }
+
+    @Test
+    void brokenReloadDoesNotReplaceTheCopy(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, JSON);
+        OfferRepository repo = startedFrom(file);
+
+        Files.writeString(file, BROKEN);
+        assertThrows(IllegalStateException.class, repo::reload);
+
+        assertEquals(JSON, Files.readString(dir.resolve("export.json.last-good")));
+    }
+
+    @Test
+    void emptyListDoesNotReplaceTheCopy(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, JSON);
+        OfferRepository repo = startedFrom(file);
+
+        Files.writeString(file, "[]");
+        repo.reload();
+
+        assertTrue(repo.findAll().isEmpty());
+        assertEquals(JSON, Files.readString(dir.resolve("export.json.last-good")));
+    }
+
+    @Test
+    void reloadStillSucceedsWhenTheCopyCannotBeWritten(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, JSON);
+        Files.createDirectories(dir.resolve("export.json.last-good").resolve("occupied"));
+
+        assertEquals(2, startedFrom(file).findAll().size());
+        try (var names = Files.list(dir)) {
+            assertEquals(2, names.count(), "임시 파일을 남기지 않는다");
+        }
+    }
+
+    @Test
+    void missingFileAtStartupStillGivesEmptyList(@TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("export.json.last-good"), JSON);
+        assertTrue(startedFrom(dir.resolve("export.json")).findAll().isEmpty());
+    }
+
     @Test
     void amountWithoutReviewIsConfirmed() {
         OfferRecord r = repositoryFor(JSON).findAll().stream()
