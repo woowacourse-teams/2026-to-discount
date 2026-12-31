@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { launchPage, launchWithRetry, decideExit, BrowserStartError } from './load-tbt.mjs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { launchWithRetry, decideExit, BrowserStartError } from './load-tbt.mjs'
+
+const SCRIPT = fileURLToPath(new URL('./load-tbt.mjs', import.meta.url))
 
 const refused = () => Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })
 const PAGE = { type: 'page', webSocketDebuggerUrl: 'ws://x' }
@@ -53,12 +60,31 @@ test('포트는 열렸고 page 탭이 없으면 재시도 없이 /json/new로 �
   assert.ok(calls.some(c => c.startsWith('PUT') && c.includes('/json/new')))
 })
 
-test('첫 번째에 바로 뜨면 spawn은 한 번이고 끄지 않는다', async () => {
+test('첫 번째에 바로 뜨면 spawn은 한 번이고 끄지 않고 다시 띄움 로그도 없다', async () => {
   const { deps, spawned } = fakes({ 9401: [PAGE] })
-  const r = await launchPage(9401, deps)
+  const logs = []
+  const r = await launchWithRetry(9401, deps, (m) => logs.push(m))
   assert.equal(r.page, PAGE)
   assert.equal(spawned.length, 1)
   assert.equal(spawned[0].killed, 0)
+  assert.deepEqual(logs, [])
+})
+
+// 실행부 가드가 거짓이면 아무것도 재지 않고 0으로 끝난다. 직접 실행에서 main()이 도는 양성 신호를 박는다.
+test('인자 없이 직접 실행하면 main()이 돌아 종료 코드 2와 안내 문구', () => {
+  const r = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' })
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /주소를 하나 이상 주세요/)
+})
+
+test('심볼릭 링크 경로로 직접 실행해도 main()이 돈다', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'load-tbt-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const link = join(dir, 'load-tbt.mjs')
+  try { symlinkSync(SCRIPT, link) } catch (e) { t.skip(`심볼릭 링크를 못 만듦: ${e.code}`); return }
+  const r = spawnSync(process.execPath, [link], { encoding: 'utf8' })
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /주소를 하나 이상 주세요/)
 })
 
 test('종료 판정: 브라우저 실패 3, 기준 초과 1, 통과 0, 그 밖의 예외는 그대로 던진다', () => {

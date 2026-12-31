@@ -10,7 +10,7 @@
 //
 // 종료 코드: 0 통과, 1 속도 기준 초과, 2 인자 오류, 3 브라우저가 안 떴다(속도 측정 아님, #615).
 import { spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const EDGE = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
@@ -142,4 +142,6 @@ async function main() {
   if (code) process.exit(code)
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main()
+// Node는 메인 모듈의 import.meta.url을 realpath로 만들고 argv[1]은 그대로 둔다. 심볼릭 링크 경로에서도 같게 견주려고 realpath로 맞춘다.
+// 이 가드가 거짓이면 아무것도 재지 않고 0으로 끝난다. 직접 실행 시험(load-tbt.test.mjs)이 막는다.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await main()
