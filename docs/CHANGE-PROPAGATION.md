@@ -299,7 +299,8 @@
 | 리뷰, 요약 | `wf-review.yml` "리뷰 입력 준비", `wf-summary.yml` "요약 입력 준비" |
 
 - **묶인 이유**: 다섯 파일이 같은 셸 조각(작성자별 `collaborators/<이름>/permission`이 admin, write인 사람만 허용)을 복사해 쓴다. `author_association`은 워크플로 토큰에서 조직 구성원이 다르게 나와 쓰지 않는다(#562).
-- 세션 인계 댓글은 작성자 `claude[bot]` 하나만 예외로 받는다(구현, 리뷰, 반영의 "마지막 `인계:`"와 반영의 `반영:`). 설계, 요약은 받지 않는다(#607).
+- 세션 인계 댓글은 권한자에 더해 `claude[bot]`을 예외로 받는다(리뷰, 반영의 "마지막 `인계:`", 로컬 구현 인계는 사람 계정이다). 구현의 "마지막 `인계:`"와 반영의 `반영:`은 `claude[bot]`만 받는다. 설계, 요약은 받지 않는다(#607).
+- 결과 댓글(`wf-result-comment.yml`)의 "남은 리뷰 지적"은 자동 리뷰를 읽으므로, 호출자 `result-comment.yml`의 `workflow_run` 목록에 `review-session`이 있어야 리뷰 뒤에 다시 쓰인다. tracker 호출자도 같다(#607).
 - **끊기면**: 한 곳만 `author_association`으로 남으면 권한자의 댓글이 그 단계 세션에서만 조용히 빠진다.
 - **막는 것**: 없다. `grep -rn author_association .github`이 0건이어야 한다.
 

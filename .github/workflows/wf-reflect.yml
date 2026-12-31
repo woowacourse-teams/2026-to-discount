@@ -173,6 +173,12 @@ jobs:
             p=$(gh api "repos/$GH_REPO/collaborators/$u/permission" -q .permission 2>/dev/null) || true
             if [ "$p" = admin ] || [ "$p" = write ]; then echo "$u"; fi
           done | jq -R . | jq -s .)
+          # 인계는 이슈 댓글이라 권한도 이슈 댓글 작성자로 따로 판정한다. 로컬 구현의 인계는 사람 계정으로 달린다(#607).
+          gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate | jq -s 'add // []' > "$RUNNER_TEMP/ic.json"
+          iok=$(jq -r '.[].user.login // empty' "$RUNNER_TEMP/ic.json" | sort -u | while read -r u; do
+            p=$(gh api "repos/$GH_REPO/collaborators/$u/permission" -q .permission 2>/dev/null) || true
+            if [ "$p" = admin ] || [ "$p" = write ]; then echo "$u"; fi
+          done | jq -R . | jq -s .)
           {
             echo "# PR #$PR 리뷰 지적"
             echo
@@ -186,8 +192,8 @@ jobs:
             jq -r --argjson ok "$ok" '.[] | select((.body // "") != "" and (.user.login | IN($ok[], "coderabbitai[bot]", "claude[bot]", "github-actions[bot]"))) | "### \(.user.login) (\(.state))\n\(.body)\n"' "$RUNNER_TEMP/rv.json"
             echo
             echo "## 이슈 #$ISSUE 마지막 인계 댓글"
-            gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate \
-              | jq -r '[.[] | select(.user.login == "claude[bot]" and (.body|startswith("인계:")))] | last | .body // ""'
+            # 작성자는 세션 계정(claude[bot]) 또는 이슈 쓰기 권한자(#607). 외부인 댓글은 고르지 않는다.
+            jq -r --argjson ok "$iok" '[.[] | select((.user.login | IN($ok[], "claude[bot]")) and (.body|startswith("인계:")))] | last | .body // ""' "$RUNNER_TEMP/ic.json"
             echo
             echo "## 지난 반영 댓글(PR)"
             gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
