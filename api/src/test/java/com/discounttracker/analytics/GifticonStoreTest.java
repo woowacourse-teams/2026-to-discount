@@ -198,4 +198,48 @@ class GifticonStoreTest {
         var empty = store("gifticons: []\n");
         assertEquals(new GifticonStore.Stock("ok", 0, 0), empty.stock(), "다 나간 것은 ok이되 0이다");
     }
+
+    private GifticonStore limited(Path yml, int limit, String now) {
+        return new GifticonStore(yml.toString(), Duration.ofSeconds(5), limit,
+                java.time.Clock.fixed(java.time.Instant.parse(now), java.time.ZoneOffset.UTC));
+    }
+
+    private Path threeCodes() throws Exception {
+        Path yml = tmp.resolve("gifticons.yml");
+        Files.writeString(yml, "gifticons:\n  - code: A\n  - code: B\n  - code: C\n");
+        return yml;
+    }
+
+    @Test
+    void dailyLimitStopsNewCodesButKeepsShowingTheOneAlreadyGiven() throws Exception {
+        Path yml = threeCodes();
+        GifticonStore s = limited(yml, 2, "2026-12-31T03:00:00Z");
+        assertEquals(Optional.of("A"), s.issue("v1"));
+        assertEquals(Optional.of("B"), s.issue("v2"));
+        assertEquals(Optional.empty(), s.issue("v3"));
+        assertEquals(Optional.of("A"), s.issue("v1"), "이미 받은 사람은 같은 코드를 다시 본다");
+        assertEquals(1, s.remaining());
+    }
+
+    @Test
+    void dailyLimitStartsOverAtSeoulMidnight() throws Exception {
+        Path yml = threeCodes();
+        assertEquals(Optional.of("A"), limited(yml, 1, "2026-12-31T14:59:00Z").issue("v1"));   // 23:59 서울
+        assertEquals(Optional.empty(), limited(yml, 1, "2026-12-31T14:59:30Z").issue("v2"));
+        assertEquals(Optional.of("B"), limited(yml, 1, "2026-12-31T15:00:00Z").issue("v2"));   // 00:00 서울
+    }
+
+    @Test
+    void dailyLimitCountsDatesWrittenWithoutQuotes() throws Exception {
+        Path yml = tmp.resolve("gifticons.yml");
+        Files.writeString(yml, "gifticons:\n  - code: A\n    issuedTo: v1\n    issuedAt: 2026-12-31T09:00:00+09:00\n  - code: B\n");
+        assertEquals(Optional.empty(), limited(yml, 1, "2026-12-31T03:00:00Z").issue("v2"));
+    }
+
+    @Test
+    void noLimitGivesUntilStockRunsOut() throws Exception {
+        GifticonStore s = new GifticonStore(threeCodes().toString());
+        for (String v : List.of("v1", "v2", "v3")) assertTrue(s.issue(v).isPresent());
+        assertEquals(Optional.empty(), s.issue("v4"));
+    }
 }

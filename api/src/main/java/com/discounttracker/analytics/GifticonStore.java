@@ -16,7 +16,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,21 +55,38 @@ public class GifticonStore {
      */
     private static final String ISSUES_FILE = "gifticon-issues.jsonl";
 
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final Duration LOCK_TIMEOUT = Duration.ofSeconds(5);
 
     private final Path path;
     private final Path issuesPath;
     private final Path lockPath;
     private final Duration lockTimeout;
+    /** 하루(서울 날짜)에 새로 내줄 코드 수. 0이면 쓰지 않는다. */
+    private final int dailyLimit;
+    private final Clock clock;
 
     @Autowired
-    public GifticonStore(@Value("${discount.gifticons-path:data/gifticons.yml}") String path) {
+    public GifticonStore(@Value("${discount.gifticons-path:data/gifticons.yml}") String path,
+                         @Value("${discount.gifticons-daily-limit:0}") int dailyLimit) {
+        this(path, LOCK_TIMEOUT, dailyLimit, Clock.system(KST));
+    }
+
+    public GifticonStore(String path) {
         this(path, LOCK_TIMEOUT);
     }
 
     /** 시험에서 락 대기를 줄이려고 둔다. */
     GifticonStore(String path, Duration lockTimeout) {
+        this(path, lockTimeout, 0, Clock.system(KST));
+    }
+
+    /** 시험에서 하루 상한과 날짜를 정하려고 둔다. */
+    GifticonStore(String path, Duration lockTimeout, int dailyLimit, Clock clock) {
+        if (dailyLimit < 0) throw new IllegalArgumentException("discount.gifticons-daily-limit는 0 이상이어야 한다: " + dailyLimit);
         this.lockTimeout = lockTimeout;
+        this.dailyLimit = dailyLimit;
+        this.clock = clock;
         this.path = Path.of(path);
         Path dir = this.path.toAbsolutePath().getParent();
         this.issuesPath = (dir == null ? Path.of("") : dir).resolve(ISSUES_FILE);
@@ -124,13 +143,18 @@ public class GifticonStore {
         if (held.isPresent()) return held;
 
         List<Map<String, Object>> all = read();
+        // 재고가 없는 것과 같은 답을 준다. 응답은 남고, 내일 다시 받을 수 있다(SurveyService.answer).
+        if (dailyLimit > 0 && issuedToday(all) >= dailyLimit) {
+            log.warn("오늘 내줄 기프티콘 {}개를 모두 내줬다. 내일 다시 내준다", dailyLimit);
+            return Optional.empty();
+        }
         for (Map<String, Object> g : all) {
             if (g.get("issuedTo") != null) continue;
             Object code = g.get("code");
             if (code == null) continue;
 
             g.put("issuedTo", visitorId);
-            g.put("issuedAt", OffsetDateTime.now(Clock.systemDefaultZone()).toString());
+            g.put("issuedAt", OffsetDateTime.now(clock).toString());
             try {
                 write(all);
             } catch (IOException e) {
@@ -143,6 +167,21 @@ public class GifticonStore {
             return Optional.of(String.valueOf(code));
         }
         return Optional.empty();
+    }
+
+    private long issuedToday(List<Map<String, Object>> all) {
+        LocalDate today = LocalDate.now(clock.withZone(KST));
+        return all.stream().filter(g -> g.get("issuedTo") != null && today.equals(issuedOn(g.get("issuedAt")))).count();
+    }
+
+    /** 발급한 날(서울). 따옴표 없는 값은 YAML이 날짜로 읽는다. 못 읽으면 null. */
+    private static LocalDate issuedOn(Object at) {
+        if (at instanceof java.util.Date date) return date.toInstant().atZone(KST).toLocalDate();
+        try {
+            return at == null ? null : OffsetDateTime.parse(at.toString()).atZoneSameInstant(KST).toLocalDate();
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
     }
 
     /** 이 사람 앞으로 이미 나간 코드. 없으면 비어 있다. */
@@ -164,7 +203,7 @@ public class GifticonStore {
      */
     private void recordIssue(String visitorId, String code) {
         String line = String.format("{\"ts\":\"%s\",\"visitorId\":\"%s\",\"code\":\"%s\"}%n",
-                OffsetDateTime.now(Clock.systemDefaultZone()), visitorId, code);
+                OffsetDateTime.now(clock), visitorId, code);
         try {
             Files.writeString(issuesPath, line, StandardCharsets.UTF_8,
                     java.nio.file.StandardOpenOption.CREATE,
