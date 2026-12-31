@@ -99,12 +99,17 @@ jobs:
             exit 1
           fi
           # 앞 낱말은 본 리뷰의 번호(없으면 none), 나머지는 남은 것이다. 남은 것이 비면 통과다.
+          # 둘째 줄(`결함 A, 시험 B, 문서 C`)은 꼴이 맞고 합이 첫 줄 건수와 같을 때만 보인다(#620). 통과 판정에는 쓰지 않는다. wf-result-comment.yml과 같은 조각이다.
           seen=$(jq -rs --arg sha "$sha" '
             [.[] | select(.user.login == "github-actions[bot]" and .commit_id == $sha and ((.body // "") | startswith("리뷰: ")))]
             | max_by(.submitted_at)
             | if . == null then "none 이 커밋을 본 자동 리뷰가 없다(받으려면 `rereview` 라벨, feat/ 브랜치만)"
-              else (.body | split("\n")[0] | rtrimstr("\r")) as $line
-                | if $line == "리뷰: 지적 없음" then "\(.id) " else "\(.id) \($line) \(.html_url)" end
+              else (.body | split("\n")) as $ls
+                | ($ls[0] | rtrimstr("\r")) as $line
+                | (($ls[1] // "") | rtrimstr("\r")) as $l2
+                | ([$line | capture("^리뷰: 지적 (?<n>[0-9]+)건$")] + [$l2 | capture("^결함 (?<a>[0-9]+), 시험 (?<b>[0-9]+), 문서 (?<c>[0-9]+)$")]) as $m
+                | (if ($m | length) == 2 and ($m[0].n | tonumber) == ($m[1].a | tonumber) + ($m[1].b | tonumber) + ($m[1].c | tonumber) then " (\($l2))" else "" end) as $kinds
+                | if $line == "리뷰: 지적 없음" then "\(.id) " else "\(.id) \($line)\($kinds) \(.html_url)" end
               end' "$RUNNER_TEMP/reviews.json")
           left=${seen#* }
           echo "리뷰: ${left:-지적 없음}"

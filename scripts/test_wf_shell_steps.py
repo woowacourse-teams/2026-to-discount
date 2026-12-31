@@ -1,4 +1,5 @@
 """세션 워크플로(wf-*.yml)의 셸 단계 시험. 단계를 YAML에서 꺼내 가짜 gh와 함께 실제 bash로 돌린다."""
+import json
 import os
 import re
 import shlex
@@ -122,6 +123,38 @@ class FollowupFailureTest(unittest.TestCase):
         self.assertIn(url, body)
         self.assertIn('`gh run rerun 9 -R o/r`', body)
         self.assertNotIn('issue-buffer:v1', body)  # 버퍼 댓글로 읽히면 안 된다
+
+
+class ResultCommentReviewLineTest(unittest.TestCase):
+    """남은 리뷰 지적 줄(#620). 둘째 줄은 꼴이 맞고 합이 첫 줄과 같을 때만 보인다."""
+    SHA = 'a' * 40
+
+    def line(self, reviews):
+        """결과 댓글 본문에서 '남은 리뷰 지적:' 줄. reviews는 None이면 조회 실패."""
+        script = step('wf-result-comment.yml', '결과 모아 댓글') + '\ncat "$RUNNER_TEMP/result.md"\n'
+        raw = json.dumps(reviews, ensure_ascii=False)
+        replies = [('pr list', '5', 0), ('pr view', self.SHA, 0), ('/reviews', raw, 0 if reviews is not None else 1)]
+        rc, log, *_ = run(script, replies, REPO='o/r', BRANCH='feat/x', FOOTER='')
+        self.assertEqual(rc, 0, log)
+        return next(l for l in log.splitlines() if l.startswith('남은 리뷰 지적:'))
+
+    def rv(self, body):
+        return {'user': {'login': 'github-actions[bot]'}, 'commit_id': self.SHA, 'body': body}
+
+    def test_kinds_shown_only_when_valid(self):
+        for name, body, want in (
+                ('합 일치', '리뷰: 지적 2건\n결함 1, 시험 1, 문서 0\n본문', '남은 리뷰 지적: 지적 2건 (결함 1, 시험 1, 문서 0)'),
+                ('합 불일치', '리뷰: 지적 2건\n결함 1, 시험 0, 문서 0\n본문', '남은 리뷰 지적: 지적 2건'),
+                ('꼴 다름', '리뷰: 지적 2건\n결함 1, 시험 1\n본문', '남은 리뷰 지적: 지적 2건'),
+                ('CRLF', '리뷰: 지적 2건\r\n결함 1, 시험 1, 문서 0\r\n본문', '남은 리뷰 지적: 지적 2건 (결함 1, 시험 1, 문서 0)'),
+                ('둘째 줄 없음', '리뷰: 지적 2건', '남은 리뷰 지적: 지적 2건'),
+                ('지적 없음', '리뷰: 지적 없음', '남은 리뷰 지적: 지적 없음')):
+            with self.subTest(name):
+                self.assertEqual(self.line([self.rv(body)]), want)
+
+    def test_no_review_and_read_failure(self):
+        self.assertEqual(self.line([]), '남은 리뷰 지적: 리뷰 없음')
+        self.assertEqual(self.line(None), '남은 리뷰 지적: 리뷰 조회 실패')
 
 
 class ReviewCheckoutTest(unittest.TestCase):

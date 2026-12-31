@@ -64,6 +64,26 @@ class HoldTest(unittest.TestCase):
                 self.assertIn(says, log)
                 self.assertRegex(log, rf'<!-- approve-hold:{HEAD}:(none|\d+) -->')
 
+    def test_kind_line_does_not_change_verdict(self):
+        k = '\n결함 0, 시험 2, 문서 0'
+        self.assertTrue(self.merged([review('리뷰: 지적 없음')], [])[0])
+        self.assertFalse(self.merged([review('리뷰: 지적 2건' + k)], [])[0])
+        self.assertTrue(self.merged([review('리뷰: 지적 2건' + k)], [hold()])[0])  # 같은 리뷰의 두 번째 승인
+
+    def test_kind_line_shown_only_when_valid(self):
+        for name, body, want, not_want in (
+                ('합 일치', '리뷰: 지적 2건\n결함 1, 시험 1, 문서 0', '지적 2건 (결함 1, 시험 1, 문서 0)', None),
+                ('합 불일치', '리뷰: 지적 2건\n결함 1, 시험 0, 문서 0', '지적 2건 https://review', '결함'),
+                ('꼴 다름', '리뷰: 지적 2건\n결함 1, 시험 1', '지적 2건 https://review', '결함'),
+                ('CRLF', '리뷰: 지적 2건\r\n결함 1, 시험 1, 문서 0\r', '지적 2건 (결함 1, 시험 1, 문서 0)', None),
+                ('둘째 줄 없음', '리뷰: 지적 2건', '지적 2건 https://review', '결함')):
+            with self.subTest(name):
+                merge, log = self.merged([review(body)], [])
+                self.assertFalse(merge)
+                self.assertIn(want, log)
+                if not_want:
+                    self.assertNotIn(not_want, log)
+
     def test_read_failure_never_merges(self):
         for path in ('/reviews', '/comments'):
             with self.subTest(path):
