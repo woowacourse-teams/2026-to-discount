@@ -385,6 +385,30 @@ jobs:
           fi
           printf '%s\n\n%s\n' "리뷰 반영 세션이 실패했다. 로그: $RUN_URL . 원인을 확인한 뒤 blocked 라벨을 떼고 /reflect 를 다시 달면 다시 돈다(남은 반영 횟수 안에서)." "$tail_md" > "$RUNNER_TEMP/fail.md"
           gh pr comment "$PR" --body-file "$RUNNER_TEMP/fail.md"
+      # 자동 리뷰는 초안을 풀 때와 rereview 라벨에만 돈다. 반영 커밋을 올렸으면 라벨을 달아 그 커밋을 다시 보게 한다.
+      # if에 상태 함수가 없어 앞 단계(세션, push, 결과물 확인)가 하나라도 실패하면 돌지 않는다. blocked 단계 뒤에 둬 라벨 실패가 반영 실패로 적히지 않게 한다.
+      # 재리뷰의 지적은 /reflect를 부르지 않는다. /reflect는 권한자 댓글로만 돌고 PR마다 최대 2회다.
+      - name: 재리뷰 부르기
+        if: steps.push.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # 라벨은 App 토큰으로 단다. github.token으로 단 라벨은 review-session을 깨우지 않는다.
+          APP_TOKEN: ${{ steps.apptoken.outputs.token }}
+        run: |
+          fail() {
+            printf '%s\n' "반영 커밋은 올렸으나 재리뷰를 부르지 못했다($1). 다시 리뷰하려면 rereview 라벨을 직접 단다." > "$RUNNER_TEMP/fail.md"
+            gh pr comment "$PR" -R "$GH_REPO" --body-file "$RUNNER_TEMP/fail.md" || true
+            echo "::error::재리뷰를 부르지 못함: $1"; exit 1
+          }
+          s=$(gh api "repos/$GH_REPO/pulls/$PR" -q '"state=\(.state)", "draft=\(.draft)", (.labels[] | "label=\(.name)")') || fail "PR 조회 실패"
+          if ! grep -qx 'state=open' <<< "$s"; then echo "열린 PR이 아니라 재리뷰를 부르지 않는다"; exit 0; fi
+          if grep -qx 'draft=true' <<< "$s"; then echo "초안이라 재리뷰를 부르지 않는다. 초안을 풀 때 리뷰가 돈다"; exit 0; fi
+          if grep -qx 'label=automerge-wait' <<< "$s"; then echo "자동 병합 대기 PR이라 부르지 않는다. 자동 병합 쪽이 재리뷰를 단다"; exit 0; fi
+          gh label create rereview -R "$GH_REPO" --color FBCA04 --description "푸시 뒤 리뷰 세션 다시 돌리기" || true
+          # 이미 달린 라벨을 또 달면 이벤트가 나지 않는다. 남아 있으면 떼고 단다.
+          if grep -qx 'label=rereview' <<< "$s"; then gh api -X DELETE "repos/$GH_REPO/issues/$PR/labels/rereview" > /dev/null || true; fi
+          GH_TOKEN="$APP_TOKEN" gh api -X POST "repos/$GH_REPO/issues/$PR/labels" -f 'labels[]=rereview' > /dev/null || fail "라벨 부착 실패"
+          echo "rereview 라벨을 달았다"
       # 세션 커밋이 없거나 앞 단계가 실패, 취소돼도 다음 작업이 저장소를 다시 받지 않게 한다(#567).
       - name: origin 주소 되돌리기
         if: always()
