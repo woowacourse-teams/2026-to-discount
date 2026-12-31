@@ -95,11 +95,13 @@ jobs:
       # 클라우드 세션은 .claude/agents/ 를 고치지 못해 커밋 없이 끝난다. 설계가 그 경로를 만지면 local, local-queue를 달고 물러난다.
       # local-queue를 꺼내 가는 로컬 감시가 tracker만 봐서 tracker에서만 한다. 판별 규칙은 tracker scripts/local_implement.py의 spec_paths, touches_agents와 같다.
       # cloud 라벨이 있으면 하지 않는다(감시도 사람이 정한 cloud를 따른다).
+      # 영역 라벨이 없으면 하지 않는다. 로컬 창도 구현자를 못 골라 죽는다. 아래 역할 고르기가 라벨을 달라고 알린다.
       - name: 로컬 전용 설계인지 확인
         id: localonly
         if: >-
           github.repository == 'nn98/delivery-discount-tracker' && steps.perm.outputs.ok == 'true' &&
-          steps.claim.outputs.local != 'true' && steps.claim.outputs.cloud != 'true'
+          steps.claim.outputs.local != 'true' && steps.claim.outputs.cloud != 'true' &&
+          (contains(github.event.issue.labels.*.name, 'export') || contains(github.event.issue.labels.*.name, 'collect'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
