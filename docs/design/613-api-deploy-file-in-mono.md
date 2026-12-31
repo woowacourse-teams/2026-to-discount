@@ -89,12 +89,12 @@ GitHub는 `.github/workflows/` 아래를 바꾸는 push에 OAuth/PAT라면 `work
 
 ## 사람에게 묻는 것
 
-1. 2의 검사에서 내부 경로나 주소가 나오면 저장소 변수로 뺄지, 공개를 받아들일지.
-2. 4-1의 deploy key `read_only` 값.
+1. 정함(사용자 2026-12-31): 2의 검사에서 나온 배포 폴더 경로는 저장소 변수로 뺀다. `deploy.yml`의 `DEPLOY_DIR`은 `${{ vars.DEPLOY_DIR }}`로 받고, 값이 비면 빌드 전에 까닭을 적고 실패한다. 변수는 배포 저장소에 이미 만들어 두었다. 실제 경로는 설계 문서, PR 본문, 주석에 적지 않는다.
+2. 정함(사용자 2026-12-31): 4-1의 deploy key는 쓰기가 가능하다(`read_only: false`).
 3. 배포 저장소 `.github/` 아래에 `deploy.yml` 말고 다른 파일이 있으면 mono로 같이 옮길지.
 
 ## 하지 않는 것
 
 - web 미러 동작 변경.
 - deploy key나 PAT 권한 확대.
-- `deploy.yml`의 배포 단계 동작 변경(정본 안내 주석 한 줄만).
+- `deploy.yml`의 배포 단계 동작 변경(정본 안내 주석 한 줄과, 사람에게 묻는 것 1로 정한 `DEPLOY_DIR` 변수화와 빈 값 검사만).

@@ -20,6 +20,7 @@ api/deploy/prod/README.md
 api/deploy/prod/deploy_message.py
 api/deploy/prod/stage_deploy.py
 api/deploy/prod/test_deploy_message.py
+api/deploy/prod/test_deploy_workflows.py
 api/deploy/prod/test_stage_deploy.py
 api/gradle/wrapper/gradle-wrapper.jar
 api/gradle/wrapper/gradle-wrapper.properties
