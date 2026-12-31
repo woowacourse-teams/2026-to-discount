@@ -301,7 +301,7 @@
 - **묶인 이유**: 다섯 파일이 같은 셸 조각(작성자별 `collaborators/<이름>/permission`이 admin, write인 사람만 허용)을 복사해 쓴다. `author_association`은 워크플로 토큰에서 조직 구성원이 다르게 나와 쓰지 않는다(#562).
 - 세션 인계 댓글은 권한자에 더해 `claude[bot]`을 예외로 받는다(리뷰, 반영의 "마지막 `인계:`", 로컬 구현 인계는 사람 계정이다). 구현의 "마지막 `인계:`"와 반영의 `반영:`은 `claude[bot]`만 받는다. 설계, 요약은 받지 않는다(#607).
 - 결과 댓글(`wf-result-comment.yml`)의 "남은 리뷰 지적"은 자동 리뷰를 읽으므로, 호출자 `result-comment.yml`의 `workflow_run` 목록에 `review-session`이 있어야 리뷰 뒤에 다시 쓰인다. tracker 호출자도 같다(#607).
-- 결과 댓글은 PR head와 `commit_id`가 같은 리뷰만 센다. `wf-review.yml` 리뷰 등록은 이벤트 커밋이 아니라 diff를 받을 때의 head에 등록해야 한다. 한쪽만 바꾸면 '리뷰 없음'으로 보인다(#607).
+- 결과 댓글은 PR head와 `commit_id`가 같은 리뷰만 센다. `wf-review.yml` 리뷰 등록은 이벤트 커밋이 아니라 diff를 받을 때의 head에 등록해야 한다. 한쪽만 바꾸면 '리뷰 없음'으로 보인다(#607). 세션이 근거로 여는 저장소 파일도 같은 커밋으로 체크아웃한다.
 - **끊기면**: 한 곳만 `author_association`으로 남으면 권한자의 댓글이 그 단계 세션에서만 조용히 빠진다.
 - **막는 것**: 없다. `grep -rn author_association .github`이 0건이어야 한다.
 
@@ -368,6 +368,19 @@
 - **묶인 이유**: 한쪽만 고치면 구현 댓글과 반영 댓글 중 한쪽에서만 까닭이 빠진다.
 - **끊기면**: 실패 댓글에 `커밋 안 된 파일:`, `거절된 도구:` 줄이 없거나 `모름`으로만 나온다. `read=1` 조건이 jq 종료 코드만 보면, result 항목이 없는 파일에서도 `없음`이 찍혀 미관측이 0으로 보인다.
 - **막는 것**: 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다. `read=1` 앞의 `jq -e 'any(.[]; .type == "result" and ...` 조건도 두 파일이 같아야 한다.
+
+## 21. 로컬 전용 설계 판별 (local-only design)
+
+설계 문서의 `## 만지는 경로` 절에 `.claude/agents/` 경로가 있으면 클라우드에서 구현하지 않는다. 클라우드 세션은 그 폴더를 고치지 못한다.
+
+| 자리 | 파일 |
+| --- | --- |
+| 클라우드가 물러나는 쪽 | `.github/workflows/wf-implement.yml` "로컬 전용 설계인지 확인"(tracker에서만 돈다) |
+| 줄에 세우고 꺼내 가는 쪽 | tracker `scripts/local_implement.py`의 `spec_paths`, `touches_agents`, `dequeue` |
+
+- **묶인 이유**: 같은 판별 규칙(절 제목, 경로 줄의 꼴)과 라벨 약속(`local`, `local-queue`)을 두 저장소가 따로 구현한다.
+- **끊기면**: 클라우드가 커밋 없이 끝나거나, 물러났는데 꺼내 갈 곳이 없어 이슈가 멈춘다.
+- **막는 것**: 각자 시험뿐이다. `scripts/test_wf_shell_steps.py`, tracker `tests/test_local_implement.py`.
 
 ## 묶음을 줄이는 법
 
