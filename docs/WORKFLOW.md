@@ -11,7 +11,7 @@
 | `woowacourse-teams/2026-to-discount` (공개, 이하 mono) | 제품 저장소 | `api/`, `web/`, 공개 문서 | 팀, 외부 |
 | `nn98/beggars-ops` (비공개) | 운영 콘솔 | 수집 현황, 배너 제안 승인, 서버 상태 | 개발자 |
 | `nn98/delivery-discount-web` | 배포 미러 | mono `web/`의 복사본. Vercel이 본다 | 사람이 push하지 않는다 |
-| `nn98/delivery-discount-api` | 배포 미러 | mono `api/`의 복사본. 운영 서버 러너가 빌드하고 재시작한다 | 사람이 push하지 않는다 |
+| `nn98/delivery-discount-api` | 배포 미러 | mono `api/`의 복사본. 운영 서버 러너가 빌드하고 재시작한다. 배포 파일 정본은 mono `api/.github/workflows/deploy.yml`(mono에서는 돌지 않는다) | 사람이 커밋하지 않는다. 배포 파일도 mono에서 고친다 |
 
 원칙은 [ADR-002](decisions/ADR-002-mono-is-the-public-source.md)와 tracker 저장소(비공개) ADR-018에 있다. 구조와 그렇게 정한 이유는 [`ARCHITECTURE.md`](ARCHITECTURE.md)에 모았다. 개발은 tracker 작업 사본 안에서 한다. mono는 그 안의 `mono/`에서 커밋하고 push한다. 미러 둘은 mono `main`에 push가 들어오면 워크플로 `mirror-deploy-repos.yml`이 채운다. 미러를 직접 고치면 다음 push에서 덮인다.
 
@@ -142,6 +142,7 @@ curl -s https://bebeggars.duckdns.org/api/banners | head -c 300
 | 무엇을 바꾸나 | 길 | 승인 |
 |---|---|---|
 | mono 기능, 실험(api, web 공통) | 브랜치 → PR → 점검(테스트, 운영 데이터로 확인, 화면이면 360px) → 병합. PR의 단위는 기능 하나나 실험 하나 | 병합 전 사람 확인 |
+| api 배포 파일(`api/.github/workflows/deploy.yml`) | mono 브랜치 → PR → 병합. 병합하면 `mirror-deploy-repos.yml`이 배포 저장소로 복사하고 운영 API가 다시 배포된다. 배포 저장소에 직접 커밋하지 않는다. 미러에만 있는 `.github` 파일이 있으면 미러가 지우지 않고 실패한다 | 병합 전 사람 확인. 수집 시각을 피해 사람이 병합 |
 | 웹 화면 | 브랜치 → mono `preview/<이름>` push → 360px로 직접 보기 → 프리뷰 주소를 주고 승인 → 병합. 올리기 전에 찍어 본다 | 사용자 승인 |
 | 웹 회귀(내 변경으로 잘못된 정보가 운영에 나간 상태) | 수정 → 빌드 → main 병합 → 보고. 프리뷰 승인을 기다리지 않는다 | 사후 보고 |
 | 문서만 | 직접 push. PR로 묶지 않는다 | 없음 |
