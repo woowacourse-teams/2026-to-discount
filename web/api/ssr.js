@@ -34,8 +34,8 @@ export default async function handler(_req, res) {
   let body = template
   let status = 200
   try {
-    // 프리뷰 확인용. 합치지 않는다: 이 시각부터 API가 답하지 않는 것처럼 실패한다.
-    if (process.env.VERCEL_ENV === 'preview' && Date.now() > Date.parse('2026-12-31T11:55:00Z')) throw new Error('프리뷰 확인')
+    // 프리뷰 확인용. 합치지 않는다: 매시 10~29분과 40~59분에는 API가 답하지 않는 것처럼 실패한다.
+    if (process.env.VERCEL_ENV === 'preview' && new Date().getUTCMinutes() % 30 >= 10) throw new Error('프리뷰 확인')
     const data = await loadData()
     // 서버가 HTML을 그린 시각. 브라우저가 하이드레이션 동안 같은 시각으로 "n시 오픈"을 판정한다(src/pageNow.js).
     const renderedAt = Date.now()
