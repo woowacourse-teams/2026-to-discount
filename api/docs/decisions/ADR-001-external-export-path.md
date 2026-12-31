@@ -41,3 +41,7 @@ curl -X POST https://bebeggars.duckdns.org/api/reload
 ## 결과
 
 - 서버의 `data/export.json`은 git으로 안 남는다. 갱신 이력을 보려면 서버에 직접 들어가거나 갱신할 때마다 커밋해둘 별도 습관이 필요하다. tracker 레포의 `data/log.jsonl`이 원장이므로 치명적이지는 않다.
+- 2026-12-31: API는 `file:`로 지정한 export.json을 읽을 때마다 같은 폴더에 사본(`export.json.last-good`)을 남긴다. 목록이 비어 있으면 사본을 바꾸지 않는다.
+  - 시작할 때 export.json을 읽지 못하면 사본으로 시작하고 오류 로그를 남긴다. 파일을 고친 뒤 `POST /api/reload`를 부르면 새 목록으로 바뀐다.
+  - 사본도 읽지 못하면 전처럼 시작을 멈춘다. 빈 목록으로 뜨면 할인이 하나도 없는 화면이 정상처럼 보이기 때문이다.
+  - 실행 중 `/api/reload`가 실패할 때의 동작은 그대로다. 500을 내고 읽어 둔 목록을 유지한다.

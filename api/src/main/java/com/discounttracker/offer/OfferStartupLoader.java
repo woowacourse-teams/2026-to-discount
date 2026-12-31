@@ -16,6 +16,6 @@ public class OfferStartupLoader implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        offers.reload();
+        offers.loadAtStartup();
     }
 }
