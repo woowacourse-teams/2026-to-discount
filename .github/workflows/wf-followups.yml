@@ -146,6 +146,7 @@ jobs:
       # 계획을 이슈로 만들지 않고 PR에 마커 댓글로 쌓는다. 항목 표식으로 다시 돌아도 같은 항목을 또 쌓지 않는다(입력 준비 단계가 표식을 뺀다).
       # 저장소는 이 저장소와 짝 저장소만 받는다. 플러시는 tracker scripts/issue_buffer.py가 한다.
       - name: 버퍼 댓글 쓰기
+        id: buffer
         env:
           SELF_TOKEN: ${{ github.token }}
         run: |
@@ -172,6 +173,16 @@ jobs:
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
           jq -c '.[] | select(.type == "result") | {num_turns, subtype, api_error_status, error: (if .is_error then (.result // "" | .[0:300]) else null end), denied: [.permission_denials[]? | {tool_name, input: (.tool_input.command // .tool_input.file_path // "")}]}' "$EXEC_FILE" || true
+      # 실패하거나 취소되면 후속 조치가 버퍼에 안 쌓인 채 지나간다. PR에서 보이게 한다. 버퍼에 이미 쌓았으면 달지 않는다.
+      - name: 실패하면 PR 댓글
+        if: (failure() || cancelled()) && steps.buffer.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          printf '%s\n' "후속 조치 세션이 끝나지 못해 이 PR의 후속 조치가 이슈 버퍼에 쌓이지 않았다. 로그: $RUN_URL . 다시 돌리려면 실행 페이지에서 Re-run all jobs를 누르거나 \`gh run rerun $RUN_ID -R $GH_REPO\` 를 친다. 이미 쌓인 항목은 다시 쌓지 않는다." > "$RUNNER_TEMP/fail.md"
+          gh pr comment "$PR" -R "$GH_REPO" --body-file "$RUNNER_TEMP/fail.md"
       # 세션 액션이 origin 주소를 바꿔 두면 다음 작업의 checkout이 작업 폴더를 지우고 새로 받는다(#567).
       - name: origin 주소 되돌리기
         if: always()

@@ -91,9 +91,45 @@ jobs:
             echo "local=true" >> "$GITHUB_OUTPUT"
             gh issue comment "$ISSUE" --body "로컬 PC가 구현을 맡았다(local 라벨). 클라우드 구현은 돌지 않는다."
           fi
+          if grep -qx cloud <<< "$labels"; then echo "cloud=true" >> "$GITHUB_OUTPUT"; fi
+      # 클라우드 세션은 .claude/agents/ 를 고치지 못해 커밋 없이 끝난다. 설계가 그 경로를 만지면 local, local-queue를 달고 물러난다.
+      # local-queue를 꺼내 가는 로컬 감시가 tracker만 봐서 tracker에서만 한다. 판별 규칙은 tracker scripts/local_implement.py의 spec_paths, touches_agents와 같다.
+      # cloud 라벨이 있으면 하지 않는다(감시도 사람이 정한 cloud를 따른다).
+      # 영역 라벨이 없으면 하지 않는다. 로컬 창도 구현자를 못 골라 죽는다. 아래 역할 고르기가 라벨을 달라고 알린다.
+      - name: 로컬 전용 설계인지 확인
+        id: localonly
+        if: >-
+          github.repository == 'nn98/delivery-discount-tracker' && steps.perm.outputs.ok == 'true' &&
+          steps.claim.outputs.local != 'true' && steps.claim.outputs.cloud != 'true' &&
+          (contains(github.event.issue.labels.*.name, 'export') || contains(github.event.issue.labels.*.name, 'collect'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 못 읽은 것을 "로컬 전용 아님"으로 읽지 않는다. 로그에 남기고 하던 대로 클라우드에서 이어 간다.
+          unseen() { echo "만지는 경로를 판별하지 못함: $1. 클라우드에서 이어 간다"; exit 0; }
+          b=$(gh api "repos/$GH_REPO/git/matching-refs/heads/feat/$ISSUE-" -q '.[0].ref // empty') || unseen "설계 브랜치 조회 실패"
+          b=${b#refs/heads/}
+          [ -n "$b" ] || unseen "설계 브랜치 없음"
+          f=$(gh api -X GET "repos/$GH_REPO/contents/${SPEC%/*}" -f ref="$b" -q "[.[].path | select(startswith(\"$SPEC-\"))][0] // empty") || unseen "설계 문서 목록 조회 실패"
+          [ -n "$f" ] || unseen "설계 문서 없음"
+          text=$(gh api -X GET -H "Accept: application/vnd.github.raw" "repos/$GH_REPO/contents/$f" -f ref="$b") || unseen "설계 문서 조회 실패"
+          paths=$(awk '/^## /{h=substr($0, 4); gsub(/^[ \t]+|[ \t\r]+$/, "", h); on=(h == "만지는 경로"); next} on' <<< "$text" | sed -nE 's/^[[:space:]]*[-*][[:space:]]*`([^`]+)`.*/\1/p')
+          [ -n "$paths" ] || unseen "절이나 경로 줄 없음"
+          echo "만지는 경로 $(wc -l <<< "$paths")줄 읽음"
+          if ! grep -q '^\.claude/agents/' <<< "$paths"; then exit 0; fi
+          # local을 먼저 따로 단다. local-queue가 실패해도 로컬 전용 표시는 남는다.
+          gh issue edit "$ISSUE" --add-label local
+          echo "local=true" >> "$GITHUB_OUTPUT"
+          msg="클라우드 구현은 돌지 않는다. 설계의 만지는 경로에 .claude/agents/ 가 있어 로컬에서만 구현할 수 있다(local 라벨)."
+          if gh issue edit "$ISSUE" --add-label local-queue; then
+            gh issue comment "$ISSUE" --body "$msg 로컬 구현 창이 비면 꺼내 간다(local-queue 라벨)."
+          else
+            gh issue comment "$ISSUE" --body "$msg local-queue 라벨은 달지 못했다. 손으로 달아야 로컬이 꺼내 간다."
+            exit 1
+          fi
       - name: 역할 고르기
         id: role
-        if: steps.perm.outputs.ok == 'true' && steps.claim.outputs.local != 'true'
+        if: steps.perm.outputs.ok == 'true' && steps.claim.outputs.local != 'true' && steps.localonly.outputs.local != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
