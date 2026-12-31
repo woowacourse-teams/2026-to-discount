@@ -66,7 +66,7 @@ class HoldTest(unittest.TestCase):
 
     def test_kind_line_does_not_change_verdict(self):
         k = '\n결함 0, 시험 2, 문서 0'
-        self.assertTrue(self.merged([review('리뷰: 지적 없음')], [])[0])
+        self.assertTrue(self.merged([review('리뷰: 지적 없음\n결함 0, 시험 0, 문서 0')], [])[0])
         self.assertFalse(self.merged([review('리뷰: 지적 2건' + k)], [])[0])
         self.assertTrue(self.merged([review('리뷰: 지적 2건' + k)], [hold()])[0])  # 같은 리뷰의 두 번째 승인
 
