@@ -33,6 +33,18 @@ class RereviewTest(unittest.TestCase):
         self.assertEqual(rc, 0, log)
         self.assertLess(calls.index('DELETE repos/o/r/issues/8/labels/rereview'), calls.index(ADD))
 
+    def test_leftover_label_removal_failure(self):
+        for err, rc_want in (('gh: Not Found (HTTP 404)', 0), ('gh: Server Error (HTTP 502)', 1)):
+            with self.subTest(err=err):
+                rc, log, calls, *_ = go('state=open', 'draft=false', 'label=rereview', more=[('-X DELETE', err, 1)])
+                self.assertEqual((rc, ADD in calls), (rc_want, rc_want == 0), log)
+
+    def test_conflict_is_reported(self):
+        for mergeable, rc_want in (('false', 1), ('null', 0)):
+            with self.subTest(mergeable=mergeable):
+                rc, log, calls, _, comment = go('state=open', 'draft=false', f'mergeable={mergeable}')
+                self.assertEqual((rc, ADD in calls, '충돌' in comment), (rc_want, rc_want == 0, rc_want == 1), log)
+
     def test_skips(self):
         for pr in (('state=open', 'draft=false', 'label=automerge-wait'), ('state=open', 'draft=true'), ('state=closed', 'draft=false')):
             with self.subTest(pr=pr):
