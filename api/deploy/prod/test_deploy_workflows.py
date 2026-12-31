@@ -107,6 +107,35 @@ class MirrorGithubGuardTest(unittest.TestCase):
             self.assertIn("미러에만 있는 파일 0개, mono 쪽 1개", r.stdout)
 
 
+class MirrorExcludeGithubTest(unittest.TestCase):
+    """web 미러는 계속 .github를 제외한다. api만 복사한다."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.lines = [l.strip() for l in MIRROR_YML.read_text(encoding="utf-8").splitlines()]
+
+    def test_only_api_keeps_github(self):
+        keep, current = {}, None
+        for l in self.lines:
+            if m := re.fullmatch(r"- dir: (\S+)", l):
+                current = m[1]
+                keep[current] = None
+            elif m := re.fullmatch(r"keep_github: (\S+)", l):
+                keep[current] = m[1]
+        self.assertEqual(keep, {"web": "false", "api": "true"})
+
+    def test_rsync_excludes_github_unless_keep_github(self):
+        # 기본값은 제외, keep_github가 true일 때만 비운다
+        flow = [l for l in self.lines if l.startswith("EXCLUDE_GITHUB=") or "matrix.keep_github" in l]
+        self.assertEqual(flow, ["EXCLUDE_GITHUB=(--exclude '.github/')",
+                                'if [ "${{ matrix.keep_github }}" = true ]; then',
+                                "EXCLUDE_GITHUB=()"])
+        starts = [i for i, l in enumerate(self.lines) if l.startswith("rsync ")]
+        self.assertEqual(len(starts), 1)
+        end = next(i for i in range(starts[0], len(self.lines)) if not self.lines[i].endswith("\\"))
+        self.assertIn('"${EXCLUDE_GITHUB[@]}" \\', self.lines[starts[0]:end + 1])
+
+
 class DeployDirTest(unittest.TestCase):
     """배포 폴더 경로는 공개 저장소에 글자로 두지 않고 저장소 변수로 받는다. 비면 빌드 전에 멈춘다."""
 
