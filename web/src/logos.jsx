@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+import { getLogoData, inlineLogoSrc, subscribeLogoData } from './logoData.js'
 import { assetSrc, brandLogoSrc } from './logoSrc.js'
 import { PLATFORM_ICON_DATA } from './platformIcons.js'
 import './styles/platform-icons.css'
@@ -110,7 +112,10 @@ export function PlatformBadge({ platformKey, via = null, brand = null, onClick, 
 }
 
 export function BrandLogo({ name, size = LOGO_PX }) {
-  const src = brandLogoSrc(name)
+  const logos = useSyncExternalStore(subscribeLogoData, getLogoData, getLogoData)
+  // 서버는 파일 주소로 그린다. api/ssr.js가 첫 화면 몫만 글자로 바꾸고 나머지는 지운다(firstLogos.js).
+  // 브라우저의 첫 그리기는 투명 그림이라 서버가 넣은 그림과 속성이 다르지만, React는 하이드레이션 때 속성을 고치지 않는다.
+  const src = import.meta.env?.SSR ? brandLogoSrc(name) : inlineLogoSrc(name, logos)
   return (
     <span className="brand-logo">
       {/* 파일이 없으면 img를 아예 그리지 않는다. src=null인 img를 두면

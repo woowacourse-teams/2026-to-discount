@@ -21,6 +21,7 @@ import { exitGuard, homeUnderDirectLanding } from './backClose.js'
 import { showNotice } from './offerLink.js'
 import { goLive } from './pageNow.js'
 import { onPreloadError } from './chunkReload.js'
+import { startLogoData } from './logoData.js'
 
 // 홈 카드(#291): 모두 B다. 이벤트마다 props.home으로 실리는 값 모양은 지킨다(대시보드가 읽는다).
 setHomeContext('v2', false)
@@ -42,6 +43,8 @@ const later = (fn) => ('requestIdleCallback' in window ? window.requestIdleCallb
 // 새 index.html을 받는다. 1분 안에 또 실패하면 새로고침하지 않고 오류를 그대로 둔다(무한 새로고침 방지).
 // 그래프 조각은 예외다(chunkReload.js).
 window.addEventListener('vite:preloadError', onPreloadError)
+// 브랜드 로고 묶음(압축 약 1MB). 앱 번들과 겹치지 않게 앱이 돌기 시작한 뒤 받는다(ADR-005).
+startLogoData(() => import('virtual:logo-data'))
 
 function startPostHog() {
   // SDK(압축 85KB)는 페이지 로드가 끝나고 브라우저가 한가할 때 받는다. 그 전 이벤트는

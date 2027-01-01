@@ -277,6 +277,7 @@ web/scripts/dev/load-tbt.mjs
 web/scripts/dev/load-tbt.test.mjs
 web/scripts/dev/test_layout_report.py
 web/scripts/indexnow.mjs
+web/scripts/logo-data.mjs
 web/scripts/make-logo-webp.py
 web/scripts/prerender.mjs
 web/scripts/promote-dev-deployment.mjs
@@ -357,6 +358,7 @@ web/src/devPromotion.test.js
 web/src/entry-server.jsx
 web/src/filters.js
 web/src/filters.test.js
+web/src/firstLogos.js
 web/src/firstVisitGuide.js
 web/src/firstVisitGuide.test.js
 web/src/fixtures/public-metrics-overview.json
@@ -371,6 +373,8 @@ web/src/lazyRetry.test.js
 web/src/linkPreviewMeta.test.js
 web/src/linkReturn.js
 web/src/linkReturn.test.js
+web/src/logoData.js
+web/src/logoData.test.js
 web/src/logoManifest.js
 web/src/logoManifest.test.js
 web/src/logoSrc.js
@@ -532,7 +536,7 @@ flowchart TB
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
 | `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 246 |
-| `web/` | 브랜드 비교 UI와 행동 이벤트 | 237 |
+| `web/` | 브랜드 비교 UI와 행동 이벤트 | 241 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
 경계는 [`ADR-002`](decisions/ADR-002-mono-is-the-public-source.md)에
@@ -658,6 +662,7 @@ HTTP 경계:
 | `entry-server.jsx` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `filters.js` | 필터 상태와 적용·정렬 규칙 |
 | `filters.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
+| `firstLogos.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `firstVisitGuide.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `firstVisitGuide.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `ga4.js` | 임시 GA4 측정 |
@@ -671,6 +676,8 @@ HTTP 경계:
 | `linkPreviewMeta.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `linkReturn.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `linkReturn.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
+| `logoData.js` | 런타임 모듈, 세부 책임은 코드 확인 |
+| `logoData.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `logoManifest.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `logoManifest.test.js` | 런타임 모듈, 세부 책임은 코드 확인 |
 | `logoSrc.js` | 런타임 모듈, 세부 책임은 코드 확인 |
