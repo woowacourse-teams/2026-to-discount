@@ -1,0 +1,40 @@
+# 로고 인라인 방식 네 가지를 같은 조건에서 견준다(측정용 브랜치 bench/logo-inline에서만 돈다. main에 넣지 않는다).
+name: bench-logo-inline
+on:
+  push:
+    branches: [bench/logo-inline]
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { net: fast4g, runs: 5, shard: 1, mode: plain }
+          - { net: fast4g, runs: 5, shard: 2, mode: plain }
+          - { net: fast4g, runs: 5, shard: 3, mode: plain }
+          - { net: slow4g, runs: 4, shard: 1, mode: plain }
+          - { net: slow4g, runs: 4, shard: 2, mode: plain }
+          - { net: slow4g, runs: 4, shard: 3, mode: plain }
+          - { net: fast4g, runs: 2, shard: 9, mode: scroll }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+        working-directory: web
+      - name: 재기
+        working-directory: bench
+        run: |
+          npm init -y >/dev/null && npm i --no-audit --no-fund playwright-core@1.63.0 | tail -1
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout k.pem -out c.pem -days 2 -subj /CN=localhost -addext "subjectAltName=DNS:localhost" 2>/dev/null
+          python3 data.py ../web && mkdir /tmp/vb && python3 variants.py "$PWD/../web" /tmp/vb
+          export NODE_EXTRA_CA_CERTS=$PWD/c.pem
+          node serve.mjs /tmp/vb/v0a,/tmp/vb/v0b:4810 /tmp/vb/v1a,/tmp/vb/v1b:4811 /tmp/vb/v2a,/tmp/vb/v2b:4812 /tmp/vb/v3a,/tmp/vb/v3b:4813 &
+          sleep 12
+          google-chrome --version
+          node run.mjs ${{ matrix.net }} ${{ matrix.runs }} out.json 0,1,2,3 ${{ matrix.mode }}
