@@ -106,6 +106,45 @@ jobs:
           git fetch -q --no-recurse-submodules origin "$REVIEW_SHA"
           git checkout -q --detach "$REVIEW_SHA"
           echo "체크아웃 $(git rev-parse HEAD)"
+      # 재리뷰 입력(#622, 설계 622 결정 1~3). 앞 리뷰 = 작성자 github-actions[bot], 첫 줄 `리뷰: `(wf-approve, wf-result-comment와 같은 고르기) 가운데 가장 늦은 것 하나. 그 commit_id가 REVIEW_SHA와 같거나 조상이 아니면 전체 리뷰.
+      # 하나라도 못 읽으면 두 파일을 만들지 않고 전체 리뷰로 간다. 단계는 실패시키지 않는다.
+      - name: 앞 리뷰 입력 준비
+        if: steps.issue.outputs.num != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          P="$RUNNER_TEMP/prior-review.md"; D="$RUNNER_TEMP/delta.diff"
+          rm -f "$P" "$D" "$P.tmp" "$D.tmp"
+          echo "REVIEW_MODE=full" >> "$GITHUB_ENV"
+          full() { rm -f "$P" "$D" "$P.tmp" "$D.tmp"; echo "전체 리뷰: $1"; exit 0; }
+          gh api --paginate "repos/$GH_REPO/pulls/$PR/reviews?per_page=100" --jq '.[]' > "$RUNNER_TEMP/prior-reviews.json" || full "리뷰 목록 조회 실패"
+          mine=$(jq -rs '[.[] | select(.user.login == "github-actions[bot]" and ((.body // "") | startswith("리뷰: ")))]' "$RUNNER_TEMP/prior-reviews.json") || full "리뷰 목록을 읽지 못함"
+          [ "$(jq length <<< "$mine")" -gt 0 ] || full "앞 리뷰 없음"
+          # 가장 늦은 자동 리뷰 하나만 본다. 그것을 못 쓰면 더 옛 리뷰로 내려가지 않고 전체 리뷰(그 리뷰의 지적이 빠지지 않게).
+          last=$(jq -r 'sort_by(.submitted_at // "") | last | "\(.id)\t\(.commit_id)"' <<< "$mine" | tr -d '\r') || full "리뷰 목록을 읽지 못함"
+          IFS=$'\t' read -r id sha <<< "$last"
+          [ "$sha" != "$REVIEW_SHA" ] || full "같은 커밋"
+          { git cat-file -e "$sha^{commit}" 2>/dev/null && git merge-base --is-ancestor "$sha" "$REVIEW_SHA"; } || full "조상 아님"
+          # 변경분은 이 PR이 바꾼 파일로 한정한다. main을 합치면 남의 PR 변경이 들어오기 때문이다.
+          # 앞 커밋과 지금 커밋의 목록을 합친다. 지금 것만 보면 앞 리뷰 뒤 지운 파일(넣었던 시험 등)이 변경분에서 조용히 빠진다.
+          L="$RUNNER_TEMP/pr-files"; : > "$L"
+          for c in "$sha" "$REVIEW_SHA"; do git diff --name-only --no-renames -z "origin/$BASE...$c" >> "$L" || full "PR 파일 목록 실패"; done
+          mapfile -d '' -t files < <(sort -zu "$L")
+          [ "${#files[@]}" -gt 0 ] || full "PR 파일 목록 없음"
+          gh api --paginate "repos/$GH_REPO/pulls/$PR/reviews/$id/comments?per_page=100" --jq '.[]' > "$RUNNER_TEMP/prior-comments.json" || full "줄 댓글 조회 실패"
+          git --literal-pathspecs diff "$sha" "$REVIEW_SHA" -- "${files[@]}" > "$D.tmp" || full "git diff 실패"
+          {
+            echo "# 앞 리뷰 $id (commit $sha)"
+            echo
+            jq -r --argjson id "$id" '.[] | select(.id == $id) | .body' <<< "$mine"
+            echo
+            echo "## 앞 리뷰의 줄 댓글"
+            jq -r '"- `\(.path):\(.line // .original_line)` \(.body)"' "$RUNNER_TEMP/prior-comments.json"
+          } > "$P.tmp" || full "앞 리뷰 본문 만들기 실패"
+          mv "$D.tmp" "$D"; mv "$P.tmp" "$P"
+          echo "REVIEW_MODE=rereview" >> "$GITHUB_ENV"
+          echo "재리뷰: 앞 리뷰 $id @${sha:0:7}, 변경분 $(wc -l < "$D")줄"
       # Claude 액션의 자체 설치가 동시 실행 때 429로 실패했다(2026-10-22). 간격을 두고 다시 시도해 설치한다.
       - name: Claude Code 설치(재시도)
         id: cc
@@ -163,6 +202,7 @@ jobs:
             확인한 것만 지적한다. 추정이면 "(추정)"을 붙인다. 문체 지적은 하지 않는다. 지적이 없으면 없다고 쓴다.
             지적마다 맨 앞(summary 안 항목과 comments의 body 모두)에 `[결함]`(동작이 틀리거나 값을 잃는 위험, 설계와 다른 동작, 저장소 사이 계약 깨짐), `[시험]`(결론을 박는 테스트가 없거나 약함), `[문서]`(설계 문서, CHANGE-PROPAGATION, 주석, PR 본문) 중 하나를 적는다. 추정 표시는 본문에 그대로 둔다. 머리표 뒤는 한 칸 띄운다(괄호를 바로 붙이면 마크다운 링크가 되어 사라진다). 예: `[결함] (추정) …`
             지적이 있으면 summary 둘째 줄에 `결함 A, 시험 B, 문서 C`를 쓴다. 세 칸 모두 쓰고 0도 적으며, 합 A+B+C는 첫 줄 N과 같아야 한다. 지적이 없으면 둘째 줄을 쓰지 않는다. 첫 줄 형식은 바꾸지 않는다.
+            ${{ env.REVIEW_MODE == 'rereview' && format('재리뷰다. 앞 리뷰와 그 줄 댓글은 {0}/prior-review.md, 앞 리뷰 뒤 변경분은 {0}/delta.diff 에 있다(이 PR이 바꾼 파일로 한정. pr.diff는 전체 맥락용). 지적으로 세는 것은 셋뿐이다: (1) 앞 지적 가운데 안 고쳐진 것(머리표는 앞 것 그대로), (2) delta.diff가 만든 문제(종류 무관. 지운 파일도 본다. main 병합으로 들어온 것은 제외), (3) 앞에서 놓친 [결함]. 앞에서 말하지 않았고 변경분과 무관한 [시험]과 [문서]는 summary의 `참고` 절에 적고 건수와 둘째 줄에 넣지 않으며 줄 댓글로 달지 않는다. 앞 리뷰의 `참고` 항목은 앞 지적이 아니다. 계속 `참고`로 둔다. summary에 앞 지적마다 `고침`, `남음`, `철회` 중 한 줄을 적는다. 코드로 보아 앞 지적이 틀렸으면 `철회`로 그 이유와 함께 적고 세지 않는다. 이유 없이 철회하지 않는다. 맞는 지적은 다른 저장소를 고쳐야 해서 못 고쳤어도 `남음`으로 센다. 첫 줄, 둘째 줄 형식은 그대로이고, `참고`만 있으면 첫 줄은 `리뷰: 지적 없음`이며 둘째 줄은 쓰지 않는다.', runner.temp) || '' }}
             결과는 Write로 ${{ runner.temp }}/review.json 하나에 쓴다. 형식:
             {"summary": "<요약 마크다운. 첫 줄은 '리뷰: 지적 N건' 또는 '리뷰: 지적 없음', 지적이 있으면 둘째 줄은 '결함 A, 시험 B, 문서 C'>", "comments": [{"path": "<diff의 파일 경로>", "line": <변경 뒤 줄 번호>, "body": "<지적과 근거, 고칠 방향>"}]}
             line은 diff에서 그 파일의 + 줄이나 문맥 줄 번호여야 한다. 줄을 못 짚는 지적은 summary에 쓴다. 코드를 고치거나 댓글을 직접 달지 않는다.
