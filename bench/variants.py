@@ -19,10 +19,8 @@ def v3(d):
     sub(f'{d}/api/ssr.js',("const ROOT_OPEN",open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'v3-head.js')).read()+"const ROOT_OPEN"),("body = inject(template, await render(data)","body = inject(template, inlineFirst(await render(data))"))
     sub(f'{d}/src/brandColor.js',("extractSeed(brandLogoSrc(brandName))","extractSeed([...document.images].find((i) => i.alt === brandName && i.src.startsWith('data:'))?.src ?? brandLogoSrc(brandName))"))
 def v4(d):
-    v2(d)
-    sub(f'{d}/src/logos.jsx',("src={inlineLogo(name) ?? undefined}","src={inlineLogo(name) ?? (import.meta.env.SSR ? src : undefined)}"))
-    head=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'v3-head.js')).read().replace("if (seen.size >= FIRST) return m;","if (seen.size >= FIRST) return '';")
-    sub(f'{d}/api/ssr.js',("const ROOT_OPEN",head+"const ROOT_OPEN"),("body = inject(template, await render(data)","body = inject(template, inlineFirst(await render(data))"))
+    # 실제로 올릴 구현(web/inline-brand-logos)을 그대로 입힌다.
+    subprocess.run(['patch','-p2','-s','-i',os.path.join(os.path.dirname(os.path.abspath(__file__)),'v4.patch')],cwd=d,check=True)
 def plugin(d):
     sub(f'{d}/vite.config.js',("import { resolveApiBase } from './src/apiBase.js'","""import { resolveApiBase } from './src/apiBase.js'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -32,7 +30,7 @@ env={**os.environ,'VITE_API_BASE_URL':'https://localhost:4801'}; ps=[]
 for side in 'ab':
     for name,f in (('v0',None),('v1',v1),('v2',v2),('v3',v3),('v4',v4)):
         d=f'{OUT}/{name}{side}'; shutil.copytree(W,d,ignore=shutil.ignore_patterns('node_modules','dist','dist-server')); os.symlink(os.path.abspath(f'{W}/node_modules'),f'{d}/node_modules')
-        if f in (v1,v2,v4): plugin(d)
+        if f in (v1,v2): plugin(d)
         if f: f(d)
         if side=='a':
             n=0

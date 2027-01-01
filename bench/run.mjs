@@ -8,8 +8,8 @@ new PerformanceObserver(l=>l.getEntries().forEach(e=>__lt.push([e.startTime,e.du
 new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(!e.hadRecentInput)__cls+=e.value})).observe({type:'layout-shift',buffered:true});
 new PerformanceObserver(l=>l.getEntries().forEach(e=>{__lcp=e.startTime;__lcpEl=e.element?.className||e.element?.tagName})).observe({type:'largest-contentful-paint',buffered:true});
 window.__logoT=0;window.__logoN=0;window.__appT=0;window.__banT=0;
-const __chk=()=>{if(!__appT&&document.documentElement.dataset.home)__appT=performance.now();if(!__banT&&document.querySelector('.banner .brand-logo img')?.naturalWidth)__banT=performance.now();const v=[...document.querySelectorAll('.brand-logo img')].filter(i=>{const r=i.getBoundingClientRect();return r.width>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth});
- if(v.length>3&&v.every(i=>i.complete&&i.naturalWidth>0)){if(!__logoT||v.length!==__logoN){__logoT=performance.now();__logoN=v.length}}else if(v.length)__logoT=0;
+const __chk=()=>{if(!__appT&&document.documentElement.dataset.home)__appT=performance.now();if(!__banT&&document.querySelector('.banner .brand-logo img')?.naturalWidth>1)__banT=performance.now();const v=[...document.querySelectorAll('.brand-logo img')].filter(i=>{const r=i.getBoundingClientRect();return r.width>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth});
+ if(v.length>3&&v.every(i=>i.complete&&i.naturalWidth>1)){if(!__logoT||v.length!==__logoN){__logoT=performance.now();__logoN=v.length}}else if(v.length)__logoT=0;
  if(performance.now()<30000)requestAnimationFrame(__chk)};requestAnimationFrame(__chk);`
 async function visit(ctx, port, scroll) {
   const p = await ctx.newPage(); const c = await ctx.newCDPSession(p)
@@ -28,7 +28,7 @@ async function visit(ctx, port, scroll) {
   const m = await p.evaluate(() => { const f = performance.getEntriesByName('first-contentful-paint')[0]?.startTime; return { fcp: Math.round(f), lcp: Math.round(__lcp), lcpEl: String(__lcpEl).slice(0, 40), cls: +__cls.toFixed(3), tbt: Math.round(__lt.reduce((s, [, d]) => s + Math.max(0, d - 50), 0)), logoT: Math.round(__logoT), logoVis: __logoN, appT: Math.round(__appT), banT: Math.round(__banT) } })
   const r = { ...m, n, bytes, html, js, logo, logoN, errs }
   if (scroll) { await c.send('Emulation.setCPUThrottlingRate', { rate: 1 }); for (let i = 0; i < 14; i++) { await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(350) } Object.assign(r, { endN: n, endBytes: bytes, endLogoN: logoN, endLogo: logo, cards: await p.evaluate(() => document.querySelectorAll('article').length) }) }
-  if (mode === 'shot') await p.screenshot({ path: `shot-${port}.png` })
+  if (mode === 'scroll' && !fs.existsSync(`shot-${port}.png`)) { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400) await p.screenshot({ path: `shot-${port}.png` }) }
   await p.close(); return r
 }
 const rows = []

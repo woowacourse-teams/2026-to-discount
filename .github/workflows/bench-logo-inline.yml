@@ -40,3 +40,6 @@ jobs:
           sleep 12
           google-chrome --version
           node run.mjs ${{ matrix.net }} ${{ matrix.runs }} out.json 0,1,2,3,4 ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.mode == 'scroll'
+        with: { name: shots, path: bench/shot-*.png, retention-days: 3 }
