@@ -237,6 +237,13 @@ class GifticonStoreTest {
     }
 
     @Test
+    void blankLimitMeansNoLimit() throws Exception {
+        Path yml = threeCodes();
+        GifticonStore s = new GifticonStore(yml.toString(), "");
+        for (String v : List.of("v1", "v2", "v3")) assertTrue(s.issue(v).isPresent());
+    }
+
+    @Test
     void noLimitGivesUntilStockRunsOut() throws Exception {
         GifticonStore s = new GifticonStore(threeCodes().toString());
         for (String v : List.of("v1", "v2", "v3")) assertTrue(s.issue(v).isPresent());

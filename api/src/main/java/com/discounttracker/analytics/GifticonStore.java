@@ -68,8 +68,9 @@ public class GifticonStore {
 
     @Autowired
     public GifticonStore(@Value("${discount.gifticons-path:data/gifticons.yml}") String path,
-                         @Value("${discount.gifticons-daily-limit:0}") int dailyLimit) {
-        this(path, LOCK_TIMEOUT, dailyLimit, Clock.system(KST));
+                         @Value("${discount.gifticons-daily-limit:0}") String dailyLimit) {
+        // 환경변수를 빈 값으로 두어도 켜지게 글자로 받는다. 빈 값은 0과 같다.
+        this(path, LOCK_TIMEOUT, dailyLimit.isBlank() ? 0 : Integer.parseInt(dailyLimit.trim()), Clock.system(KST));
     }
 
     public GifticonStore(String path) {
