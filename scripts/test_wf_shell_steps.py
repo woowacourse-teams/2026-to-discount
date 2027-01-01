@@ -193,10 +193,13 @@ class PriorReviewInputTest(unittest.TestCase):
         return self.git('rev-parse', 'HEAD', cwd=w)
 
     def linear(self, w):
-        """A→B. PR이 f.txt만 바꾼다. 돌려주는 것: A, REVIEW_SHA, pr.diff."""
+        """A→B. PR이 f.txt만 바꾼다. 돌려주는 것: A, REVIEW_SHA."""
+        self.commit(w, 'g.txt', 'x\n', 'M0')
+        self.git('branch', '-M', 'main', cwd=w)
+        self.git('checkout', '-q', '-b', 'pr', cwd=w)
         a = self.commit(w, 'f.txt', 'a\n', 'A')
         b = self.commit(w, 'f.txt', 'a\nb\n', 'B')
-        return a, b, self.git('diff', a, b, cwd=w)
+        return a, b
 
     def merged_main(self, w):
         """M0 → A(PR, f.txt, 앞 리뷰) / M1(main, g.txt) → A에 M1 병합 → C(PR, f.txt)."""
@@ -205,20 +208,31 @@ class PriorReviewInputTest(unittest.TestCase):
         self.git('checkout', '-q', '-b', 'pr', cwd=w)
         a = self.commit(w, 'f.txt', 'a\n', 'A')
         self.git('checkout', '-q', 'main', cwd=w)
-        m1 = self.commit(w, 'g.txt', 'x\nfrom main\n', 'M1')
+        self.commit(w, 'g.txt', 'x\nfrom main\n', 'M1')
         self.git('checkout', '-q', 'pr', cwd=w)
         self.git('-c', 'core.editor=true', 'merge', '-q', '--no-edit', 'main', cwd=w)
-        c = self.commit(w, 'f.txt', 'a\nfix\n', 'C')
-        return a, c, self.git('diff', f'{m1}...{c}', cwd=w)
+        return a, self.commit(w, 'f.txt', 'a\nfix\n', 'C')
 
-    def go(self, reviews, comments=((), 0), build=None, pr_diff=None):
+    def deleted_and_korean(self, w):
+        """A에서 넣은 t.txt를 앞 리뷰 뒤 지우고, 한글 이름 파일을 고친다."""
+        self.commit(w, 'g.txt', 'x\n', 'M0')
+        self.git('branch', '-M', 'main', cwd=w)
+        self.git('checkout', '-q', '-b', 'pr', cwd=w)
+        self.commit(w, 't.txt', 'my test\n', 'A0')
+        a = self.commit(w, '한글 이름.txt', 'a\n', 'A')
+        self.git('rm', '-q', 't.txt', cwd=w)
+        return a, self.commit(w, '한글 이름.txt', 'a\nkorean\n', 'B')
+
+    def go(self, reviews, comments=((), 0), build=None, base=True):
         """reviews: 리뷰 dict 목록(None이면 조회 실패). commit_id 'A'는 앞 커밋, 'B'는 REVIEW_SHA로 바뀐다.
-        build: 저장소를 만드는 함수(기본 linear). pr_diff: 주면 pr.diff를 이것으로 바꾼다."""
+        build: 저장소를 만드는 함수(기본 linear). base: False면 origin/main이 없다."""
         with tempfile.TemporaryDirectory() as d:
             w = Path(d) / 'w'
             w.mkdir()
             self.git('init', '-q', cwd=w)
-            a, b, diff = (build or self.linear)(w)
+            a, b = (build or self.linear)(w)
+            if base:
+                self.git('update-ref', 'refs/remotes/origin/main', 'main', cwd=w)
             sub = {'A': a, 'B': b}
             raw = '\n'.join(json.dumps({**r, 'commit_id': sub.get(r['commit_id'], r['commit_id'])}, ensure_ascii=False)
                             for r in (reviews or []))
@@ -227,10 +241,9 @@ class PriorReviewInputTest(unittest.TestCase):
             genv.touch()
             tmp = Path(d) / 'tmp'
             tmp.mkdir()
-            (tmp / 'pr.diff').write_text(diff + '\n' if pr_diff is None else pr_diff, encoding='utf-8')
             rc, log, calls, *_ = run(step('wf-review.yml', '앞 리뷰 입력 준비'),
                                      [('/comments', cm, comments[1]), ('reviews?per', raw, 0 if reviews is not None else 1)],
-                                     cwd=w, REVIEW_SHA=b, GITHUB_ENV=genv.as_posix(), RUNNER_TEMP=tmp.as_posix())
+                                     cwd=w, REVIEW_SHA=b, BASE='main', GITHUB_ENV=genv.as_posix(), RUNNER_TEMP=tmp.as_posix())
             self.files = {n: (tmp / n).read_text(encoding='utf-8') if (tmp / n).exists() else None
                           for n in ('prior-review.md', 'delta.diff')}
             self.want_diff = self.git('diff', a, b, '--', 'f.txt', cwd=w)
@@ -301,10 +314,16 @@ class PriorReviewInputTest(unittest.TestCase):
         self.assertNotIn('g.txt', delta)
         self.assertNotIn('from main', delta)
 
-    def test_no_pr_files_is_full_review(self):
-        rc, log, _, _, env = self.go([self.rv()], pr_diff='')
+    def test_deleted_and_korean_files_are_in_delta(self):
+        rc, log, _, _, env = self.go([self.rv()], build=self.deleted_and_korean)
+        self.assertIn('REVIEW_MODE=rereview', env, log)
+        self.assertIn('-my test', self.files['delta.diff'])
+        self.assertIn('+korean', self.files['delta.diff'])
+
+    def test_unreadable_pr_files_is_full_review(self):
+        rc, log, _, _, env = self.go([self.rv()], base=False)
         self.assertEqual(rc, 0, log)
-        self.assertIn('전체 리뷰: PR 파일 목록 없음', log)
+        self.assertIn('전체 리뷰: PR 파일 목록 실패', log)
         self.assertNotIn('rereview', env)
         self.assertEqual(self.files, {'prior-review.md': None, 'delta.diff': None})
 

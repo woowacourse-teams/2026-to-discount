@@ -112,6 +112,7 @@ jobs:
         if: steps.issue.outputs.num != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.ref }}
         run: |
           P="$RUNNER_TEMP/prior-review.md"; D="$RUNNER_TEMP/delta.diff"
           rm -f "$P" "$D" "$P.tmp" "$D.tmp"
@@ -125,11 +126,14 @@ jobs:
           IFS=$'\t' read -r id sha <<< "$last"
           [ "$sha" != "$REVIEW_SHA" ] || full "같은 커밋"
           { git cat-file -e "$sha^{commit}" 2>/dev/null && git merge-base --is-ancestor "$sha" "$REVIEW_SHA"; } || full "조상 아님"
-          # 변경분은 이 PR이 바꾼 파일(pr.diff의 ---/+++ 경로)로 한정한다. main을 합치면 남의 PR 변경이 들어오기 때문이다.
-          mapfile -t files < <(sed -n -E 's#^(---|\+\+\+) [ab]/(.*)$#\2#p' "$RUNNER_TEMP/pr.diff" 2>/dev/null | sed 's/\t$//' | sort -u)
+          # 변경분은 이 PR이 바꾼 파일로 한정한다. main을 합치면 남의 PR 변경이 들어오기 때문이다.
+          # 앞 커밋과 지금 커밋의 목록을 합친다. 지금 것만 보면 앞 리뷰 뒤 지운 파일(넣었던 시험 등)이 변경분에서 조용히 빠진다.
+          L="$RUNNER_TEMP/pr-files"; : > "$L"
+          for c in "$sha" "$REVIEW_SHA"; do git diff --name-only --no-renames -z "origin/$BASE...$c" >> "$L" || full "PR 파일 목록 실패"; done
+          mapfile -d '' -t files < <(sort -zu "$L")
           [ "${#files[@]}" -gt 0 ] || full "PR 파일 목록 없음"
           gh api --paginate "repos/$GH_REPO/pulls/$PR/reviews/$id/comments?per_page=100" --jq '.[]' > "$RUNNER_TEMP/prior-comments.json" || full "줄 댓글 조회 실패"
-          git diff "$sha" "$REVIEW_SHA" -- "${files[@]}" > "$D.tmp" || full "git diff 실패"
+          git --literal-pathspecs diff "$sha" "$REVIEW_SHA" -- "${files[@]}" > "$D.tmp" || full "git diff 실패"
           {
             echo "# 앞 리뷰 $id (commit $sha)"
             echo
@@ -198,7 +202,7 @@ jobs:
             확인한 것만 지적한다. 추정이면 "(추정)"을 붙인다. 문체 지적은 하지 않는다. 지적이 없으면 없다고 쓴다.
             지적마다 맨 앞(summary 안 항목과 comments의 body 모두)에 `[결함]`(동작이 틀리거나 값을 잃는 위험, 설계와 다른 동작, 저장소 사이 계약 깨짐), `[시험]`(결론을 박는 테스트가 없거나 약함), `[문서]`(설계 문서, CHANGE-PROPAGATION, 주석, PR 본문) 중 하나를 적는다. 추정 표시는 본문에 그대로 둔다. 머리표 뒤는 한 칸 띄운다(괄호를 바로 붙이면 마크다운 링크가 되어 사라진다). 예: `[결함] (추정) …`
             지적이 있으면 summary 둘째 줄에 `결함 A, 시험 B, 문서 C`를 쓴다. 세 칸 모두 쓰고 0도 적으며, 합 A+B+C는 첫 줄 N과 같아야 한다. 지적이 없으면 둘째 줄을 쓰지 않는다. 첫 줄 형식은 바꾸지 않는다.
-            ${{ env.REVIEW_MODE == 'rereview' && format('재리뷰다. 앞 리뷰와 그 줄 댓글은 {0}/prior-review.md, 앞 리뷰 뒤 변경분은 {0}/delta.diff 에 있다(이 PR이 바꾼 파일로 한정. pr.diff는 전체 맥락용). 지적으로 세는 것은 셋뿐이다: (1) 앞 지적 가운데 안 고쳐진 것(머리표는 앞 것 그대로), (2) delta.diff가 만든 문제(종류 무관. 단 pr.diff에도 있는 변경만 센다. main 병합으로 들어온 것은 제외), (3) 앞에서 놓친 [결함]. 앞에서 말하지 않았고 변경분과 무관한 [시험]과 [문서]는 summary의 `참고` 절에 적고 건수와 둘째 줄에 넣지 않으며 줄 댓글로 달지 않는다. 앞 리뷰의 `참고` 항목은 앞 지적이 아니다. 계속 `참고`로 둔다. summary에 앞 지적마다 `고침`, `남음`, `철회` 중 한 줄을 적는다. 코드로 보아 앞 지적이 틀렸거나 이 저장소에서 고칠 수 없는 것이면 `철회`로 그 이유와 함께 적고 세지 않는다. 이유 없이 철회하지 않는다. 첫 줄, 둘째 줄 형식은 그대로이고, `참고`만 있으면 첫 줄은 `리뷰: 지적 없음`이며 둘째 줄은 쓰지 않는다.', runner.temp) || '' }}
+            ${{ env.REVIEW_MODE == 'rereview' && format('재리뷰다. 앞 리뷰와 그 줄 댓글은 {0}/prior-review.md, 앞 리뷰 뒤 변경분은 {0}/delta.diff 에 있다(이 PR이 바꾼 파일로 한정. pr.diff는 전체 맥락용). 지적으로 세는 것은 셋뿐이다: (1) 앞 지적 가운데 안 고쳐진 것(머리표는 앞 것 그대로), (2) delta.diff가 만든 문제(종류 무관. 지운 파일도 본다. main 병합으로 들어온 것은 제외), (3) 앞에서 놓친 [결함]. 앞에서 말하지 않았고 변경분과 무관한 [시험]과 [문서]는 summary의 `참고` 절에 적고 건수와 둘째 줄에 넣지 않으며 줄 댓글로 달지 않는다. 앞 리뷰의 `참고` 항목은 앞 지적이 아니다. 계속 `참고`로 둔다. summary에 앞 지적마다 `고침`, `남음`, `철회` 중 한 줄을 적는다. 코드로 보아 앞 지적이 틀렸으면 `철회`로 그 이유와 함께 적고 세지 않는다. 이유 없이 철회하지 않는다. 맞는 지적은 다른 저장소를 고쳐야 해서 못 고쳤어도 `남음`으로 센다. 첫 줄, 둘째 줄 형식은 그대로이고, `참고`만 있으면 첫 줄은 `리뷰: 지적 없음`이며 둘째 줄은 쓰지 않는다.', runner.temp) || '' }}
             결과는 Write로 ${{ runner.temp }}/review.json 하나에 쓴다. 형식:
             {"summary": "<요약 마크다운. 첫 줄은 '리뷰: 지적 N건' 또는 '리뷰: 지적 없음', 지적이 있으면 둘째 줄은 '결함 A, 시험 B, 문서 C'>", "comments": [{"path": "<diff의 파일 경로>", "line": <변경 뒤 줄 번호>, "body": "<지적과 근거, 고칠 방향>"}]}
             line은 diff에서 그 파일의 + 줄이나 문맥 줄 번호여야 한다. 줄을 못 짚는 지적은 summary에 쓴다. 코드를 고치거나 댓글을 직접 달지 않는다.
