@@ -3,6 +3,7 @@ name: bench-logo-inline
 on:
   push:
     branches: [bench/logo-inline]
+concurrency: { group: bench-logo-inline, cancel-in-progress: false }
 permissions:
   contents: read
 jobs:
@@ -13,14 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { net: fast4g, runs: 4, shard: 1, mode: plain }
-          - { net: fast4g, runs: 4, shard: 2, mode: plain }
-          - { net: fast4g, runs: 4, shard: 3, mode: plain }
-          - { net: fast4g, runs: 4, shard: 4, mode: plain }
-          - { net: slow4g, runs: 4, shard: 1, mode: plain }
-          - { net: slow4g, runs: 4, shard: 2, mode: plain }
-          - { net: slow4g, runs: 4, shard: 3, mode: plain }
-          - { net: fast4g, runs: 2, shard: 9, mode: scroll }
+          - { net: shot, runs: 1, shard: 1, mode: shot }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -39,7 +33,4 @@ jobs:
           export SPKI=$(openssl x509 -in c.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl base64)
           sleep 12
           google-chrome --version
-          node run.mjs ${{ matrix.net }} ${{ matrix.runs }} out.json 0,1,2,3,4 ${{ matrix.mode }}
-      - uses: actions/upload-artifact@v4
-        if: matrix.mode == 'scroll'
-        with: { name: shots, path: bench/shot-*.png, retention-days: 3 }
+          node shot.mjs
