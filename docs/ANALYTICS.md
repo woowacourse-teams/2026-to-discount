@@ -84,7 +84,7 @@ python scripts/experiments.py --help                      # 나머지 명령
 
 | 이벤트 | 언제 | 붙는 값 |
 |---|---|---|
-| `offer_link_click` | 할인 칩을 눌러 배달앱으로 나갈 때 | `brand`, `platform` + 어느 오퍼인지(09-17~): `amount`, `minOrder`, `qualifier`, `membership`, `tierMode`, `tiers`(구간 수), `best`, `held`, `soldOut`, `fromBanner`, `position`(카드 순번, 09-20~), `pin`(맨 위로 올라온 이유: `new` 신규 앞, `none`, 10-27~. `hot`(HOT 1~5위 고정)은 10-29 이후 없음, 그 전 데이터에만 남음) |
+| `offer_link_click` | 할인 칩을 눌러 배달앱으로 나갈 때 | `brand`, `platform` + 어느 오퍼인지(09-17~): `amount`, `minOrder`, `qualifier`, `membership`, `tierMode`, `tiers`(구간 수), `best`, `held`, `soldOut`, `fromBanner`, `position`(카드 순번, 09-20~), `pin`(맨 위로 올라온 이유: `new` 신규 앞, `none`, 10-27~. `hot`(HOT 1~5위 고정)은 10-29 이후 없음, 그 전 데이터에만 남음), `ageMin`(누른 금액을 마지막으로 확인한 뒤 지난 분, 12-31~. 확인 시각을 모르는 배너 오퍼는 빈 값, 방문자 시계가 틀리면 음수) |
 | `brand_impression` | 브랜드 카드 헤더가 1초 이상 보임(세션당 브랜드 한 번, [설계 18](design/18-brand-impression.md)) | `brand`, `position`(카드 순번, 문자열), `pin`(위와 같음, 10-27~), `platforms`, `category`, `hasNew` |
 | `banner_click` | 상단, 하단 행사 배너 | `banner`(id), `brand`, `platform`(배달앱 밖 자체 행사는 API가 `own`으로 내려준다, 09-18~), `position`(top/bottom) + `amount`, `brands`(묶음 `a/b/c`), `minOrder`, `soldOut`, `external`(09-17~) |
 | `banner_impression` | 그 배너가 화면에 절반 이상 들어옴 | `banner`(id), `brand`, `platform`, `position` |
@@ -125,6 +125,16 @@ python scripts/experiments.py --help                      # 나머지 명령
 `brand_search_submitted`에는 사용자가 입력한 검색어 원문을 싣지 않는다. 자유 입력에
 포함될 수 있는 개인정보는 수집하지 않는다. 검색 사용 여부와 결과 유무를 분석하는 데
 필요한 길이와 결과 수만 기록한다.
+
+### 알림 켜기
+
+"알림 켜기"를 누른 사람(`push_prompt_enable_clicked`)은 아래 셋 중 하나로 끝난다. 어느 것도 없으면 결과가 나오기 전에(권한 창을 띄워 둔 채 등) 떠난 것이다.
+
+| 이벤트 | 언제 | 붙는 값 |
+|---|---|---|
+| `push_subscription_enabled` | 구독이 켜짐 | `source`(`prompt`/`report_sheet`) |
+| `push_permission_denied` | 권한 창에서 거절 | `source` |
+| `push_enable_failed` | 그 밖의 이유로 안 켜짐(12-31~) | `source`, `reason`(`dismissed` 권한 창을 그냥 닫음 / `ios-install` 아이폰 설치 안내로 넘어감 / `denied` 전에 이미 거절함 / 실패한 단계 `permission`, `key`, `worker`, `subscribe`, `save`), `error`(오류 이름), `status`(HTTP 상태). 오류 문구는 안 싣는다 |
 
 ### 담아보기 (지움)
 

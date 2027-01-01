@@ -206,7 +206,14 @@ export function offerLink(offer, brandLinks, brandName) {
 }
 
 /** offer_link_click 속성. 운영 카드와 쿠폰 카드가 같은 키로 남긴다(PostHog 대시보드가 이 키로 가른다). */
-export function offerClickProps({ offer, brandName, position, pin, best, where, slot, expanded }) {
+// 누른 값을 마지막으로 확인한 지 몇 분인가. 날짜만 아는 값(observedOn)과 배너 오퍼는 시각이 없어 null이다.
+// 방문자 시계가 틀리면 음수가 나온다. 0으로 덮으면 방금 확인한 값과 섞이므로 그대로 둔다.
+function ageMinutes(capturedAt, now) {
+  const at = capturedAt?.includes('T') ? Date.parse(capturedAt) : NaN
+  return Number.isNaN(at) ? null : Math.floor((now - at) / 60_000)
+}
+
+export function offerClickProps({ offer, brandName, position, pin, best, where, slot, expanded, now = Date.now() }) {
   return {
     ...offerShareSelection(offer, brandName),
     brand: brandName,
@@ -232,6 +239,7 @@ export function offerClickProps({ offer, brandName, position, pin, best, where, 
     // 2026-10-05 추가: 신규(오늘 새로 생겼거나 금액이 커짐)였는지, 선착순 칸인지, 카드 어디서 눌렀는지.
     isNew: isUpdated(offer),
     firstCome: !!offer.firstCome,
+    ageMin: ageMinutes(offer.capturedAt, now), // 2026-12-31 추가. 오래된 금액을 얼마나 누르는지
     ...(where ? { where } : {}),          // main(대표 쿠폰) | carousel | expanded(펼친 목록) | chip(운영 카드)
     ...(slot != null ? { slot } : {}),    // 캐러셀이나 펼친 목록에서 몇 번째(1부터)
     ...(expanded != null ? { expanded } : {}),

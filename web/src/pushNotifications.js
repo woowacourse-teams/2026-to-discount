@@ -58,13 +58,15 @@ function subscriptionBody(subscription, visitorId, analyticsEnabled) {
   }
 }
 
+const httpError = (what, status) => Object.assign(new Error(`${what} ${status}`), { status })
+
 async function saveSubscription(subscription, visitorId, analyticsEnabled, fetchValue) {
   const response = await fetchValue(`${API_BASE}/api/push/subscriptions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(subscriptionBody(subscription, visitorId, analyticsEnabled)),
   })
-  if (!response.ok) throw new Error(`Push subscription ${response.status}`)
+  if (!response.ok) throw httpError('Push subscription', response.status)
 }
 
 export async function syncPushSubscription({
@@ -90,6 +92,24 @@ export function startSubscriptionSync({ subscription, retry, visitorId, analytic
   return true
 }
 
+// 켜기의 한 단계를 돌고, 실패하면 오류에 단계 이름을 붙여 그대로 던진다.
+async function enableStep(step, run) {
+  try {
+    return await run()
+  } catch (error) {
+    throw Object.assign(error, { step })
+  }
+}
+
+// push_enable_failed에 싣는 값. 오류 문구에는 구독 주소가 섞일 수 있어 이름과 HTTP 상태만 남긴다.
+export function pushFailureProps(error) {
+  return {
+    reason: error?.step ?? 'unknown', // permission | key | worker | subscribe | save
+    error: error?.name ?? 'unknown',
+    ...(error?.status ? { status: error.status } : {}),
+  }
+}
+
 export async function enablePush({
   visitorId,
   analyticsEnabled,
@@ -97,23 +117,25 @@ export async function enablePush({
   notificationValue = globalThis.Notification,
   fetchValue = globalThis.fetch,
 } = {}) {
-  const permission = notificationValue.permission === 'granted'
+  const permission = await enableStep('permission', async () => (notificationValue.permission === 'granted'
     ? 'granted'
-    : await notificationValue.requestPermission()
+    : notificationValue.requestPermission()))
   if (permission !== 'granted') return false
 
-  const keyResponse = await fetchValue(`${API_BASE}/api/push/public-key`)
-  if (!keyResponse.ok) throw new Error(`Push public key ${keyResponse.status}`)
-  const { publicKey } = await keyResponse.json()
-  const worker = await registration(navigatorValue)
-  const existing = await worker.pushManager.getSubscription()
+  const publicKey = await enableStep('key', async () => {
+    const response = await fetchValue(`${API_BASE}/api/push/public-key`)
+    if (!response.ok) throw httpError('Push public key', response.status)
+    return (await response.json()).publicKey
+  })
+  const worker = await enableStep('worker', () => registration(navigatorValue))
+  const existing = await enableStep('subscribe', () => worker.pushManager.getSubscription())
   const created = !existing
-  const subscription = existing || await worker.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    })
+  const subscription = existing || await enableStep('subscribe', async () => worker.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(publicKey),
+  }))
   try {
-    await saveSubscription(subscription, visitorId, analyticsEnabled, fetchValue)
+    await enableStep('save', () => saveSubscription(subscription, visitorId, analyticsEnabled, fetchValue))
   } catch (error) {
     if (created) await subscription.unsubscribe().catch(() => {})
     throw error
