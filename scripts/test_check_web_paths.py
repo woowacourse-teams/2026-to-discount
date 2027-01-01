@@ -8,7 +8,6 @@ import os
 import posixpath
 import re
 import unittest
-from fnmatch import fnmatchcase
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -117,8 +116,9 @@ def workflow_paths():
 
 
 def matches(pattern, path):
-    # GitHub 글롭: ** 는 / 를 넘고, 글자 하나짜리 * 도 여기서는 같이 넘겨도 충분하다.
-    return fnmatchcase(path, pattern.replace('**', '*'))
+    # GitHub 글롭: ** 는 / 를 넘고 * 는 넘지 않는다. fnmatch 의 * 는 / 를 넘으므로 정규식으로 맞댄다.
+    parts = ['.*' if t == '**' else '[^/]*' if t == '*' else re.escape(t) for t in re.split(r'(\*\*|\*)', pattern)]
+    return re.fullmatch(''.join(parts), path) is not None
 
 
 class CheckWebPathsTest(unittest.TestCase):
@@ -159,6 +159,11 @@ class CheckWebPathsTest(unittest.TestCase):
     def test_read_files_exist(self):
         missing = [p for p in collect_read_paths() if not (ROOT / p).is_file()]
         self.assertEqual(missing, [], f'웹이 읽는다는 파일이 없다(경로를 잘못 풀었거나 파일이 옮겨졌다): {missing}')
+
+    def test_single_star_stays_in_folder(self):
+        self.assertTrue(matches('api/c/**', 'api/c/sub/x.json'))
+        self.assertTrue(matches('api/c/*', 'api/c/x.json'))
+        self.assertFalse(matches('api/c/*', 'api/c/sub/x.json'))
 
     def test_pull_request_and_push_paths_equal(self):
         paths = workflow_paths()
