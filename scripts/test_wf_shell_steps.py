@@ -55,6 +55,18 @@ class ConfirmLabelTest(unittest.TestCase):
         self.assertIn('확인대기 줄: 2', log)
         self.assertIn('issue edit 7 --add-label 확인대기', calls)
 
+    def test_counts_lines_without_a_date_and_still_labels(self):
+        """#638: 날짜가 없어도 라벨은 붙고, 없는 줄 수만 기록에 남는다. 날짜는 마지막 쉼표 뒤(언제)만 센다."""
+        for body, says in (('확인대기: 표, 회차 로그에서, 2027-01-09 뒤\n확인대기: 표, 로그에서, 다음 배포 뒤', '확인대기 줄: 2, 날짜 없는 줄: 1'),
+                           ('확인대기: 표, 회차 로그에서, 2027-01-09 뒤', '확인대기 줄: 1, 날짜 없는 줄: 0'),
+                           ('확인대기: 표, 2027-01-01 회차 로그에서, 그 회차 뒤', '확인대기 줄: 1, 날짜 없는 줄: 1'),
+                           ('확인대기: 표', '확인대기 줄: 1, 날짜 없는 줄: 1')):
+            with self.subTest(body=body):
+                rc, log, calls, *_ = self.go('## 결과\n' + body)
+                self.assertEqual(rc, 0, log)
+                self.assertIn(says, log)
+                self.assertIn('issue edit 7 --add-label 확인대기', calls)
+
     def test_label_already_exists(self):
         rc, log, calls, *_ = self.go('## 결과\n확인대기: 표', ('label create', '', 1))
         self.assertEqual(rc, 0, log)
