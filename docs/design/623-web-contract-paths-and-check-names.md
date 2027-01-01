@@ -82,7 +82,7 @@ PR과 push 두 `paths`에 같은 목록을 둔다.
 - `$required`가 비면 지금과 똑같다(tracker, 문서만 바꾼 PR).
 - 셸: `sha`를 얻은 뒤 `gh api --paginate "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[].filename' > "$RUNNER_TEMP/files.txt"`. 실패는 set -e로 단계 실패(미관측을 '요구 없음'으로 내지 않는다). 파일이 0줄이면 `exit 1`(PR에 바뀐 파일이 없을 수 없다).
 - `required=$(jq -Rn '[inputs] | [ (if any(startswith("api/")) then "check-api" else empty end), (if any(startswith("web/")) then "check-web" else empty end) ]' "$RUNNER_TEMP/files.txt")`. 판정식에 `--argjson required "$required"`.
-- `case`에 `missing)` 가지: 댓글 "필요한 검사가 성공하지 않았다: <이름>. 검사 이름을 `check-api`, `check-web`으로 바꾸기 전(#623)에 만든 브랜치라면 `main`을 합쳐 검사를 다시 돌린 뒤 `/approve` 를 다시 단다." 후 `exit 0`.
+- `case`에 `missing)` 가지: 댓글 "필요한 검사가 없거나 성공하지 않았다: <이름>. 방금 push했으면 검사가 끝난 뒤 다시 단다. 기다려도 검사가 안 뜨고 검사 이름을 `check-api`, `check-web`으로 바꾸기 전(#623)에 만든 브랜치라면 `main`을 합쳐 검사를 다시 돌린 뒤 `/approve` 를 다시 단다." 후 `exit 0`.
 - `check-api`가 `skipped`이면 `$okn`에 없으므로 `missing`이다. 의도한 동작이다.
 - 판정식 안의 `$run` 제외(자기 실행 빼기)는 그대로다.
 

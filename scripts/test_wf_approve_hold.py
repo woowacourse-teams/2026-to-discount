@@ -112,7 +112,7 @@ class RequiredCheckShellTest(unittest.TestCase):
         self.assertNotIn('pr merge', calls)
         self.assertIn('pr comment 8', calls)
         self.assertIn('"missing"', log)
-        self.assertIn('필요한 검사가 성공하지 않았다: check-api', log)
+        self.assertIn('필요한 검사가 없거나 성공하지 않았다: check-api', log)
         self.assertIn('main을 합쳐', log)
 
     def test_api_change_with_check_api_merges(self):

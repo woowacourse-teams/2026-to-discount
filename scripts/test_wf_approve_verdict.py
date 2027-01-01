@@ -107,6 +107,10 @@ class RequiredChecksTest(unittest.TestCase):
         self.assertEqual(run([done('check', 'success')], required=['check-api']),
                          {'verdict': 'missing', 'failed': [], 'missing': ['check-api']})
 
+    def test_no_checks_yet_is_missing(self):
+        # push 직후라 검사가 아직 없다. 병합하지 않고, 안내가 기다리라고도 말한다(#627 리뷰).
+        self.assertEqual(run([], required=['check-api']), {'verdict': 'missing', 'failed': [], 'missing': ['check-api']})
+
     def test_only_one_of_two_is_missing(self):
         self.assertEqual(run([done('check', 'success'), done('check-web', 'success')], required=['check-api', 'check-web']),
                          {'verdict': 'missing', 'failed': [], 'missing': ['check-api']})

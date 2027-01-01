@@ -90,7 +90,7 @@ jobs:
               exit 0 ;;
             missing)
               names=$(printf '%s' "$verdict" | jq -r '.missing | join(", ")')
-              echo "필요한 검사가 성공하지 않았다: $names. 검사 이름을 check-api, check-web으로 바꾸기 전(#623)에 만든 브랜치라면 main을 합쳐 검사를 다시 돌린 뒤 /approve 를 다시 단다." > "$RUNNER_TEMP/m.txt"
+              echo "필요한 검사가 없거나 성공하지 않았다: $names. 방금 push했으면 검사가 끝난 뒤 /approve 를 다시 단다. 기다려도 검사가 안 뜨고 검사 이름을 바꾸기 전(#623)에 만든 브랜치라면 main을 합쳐 검사를 다시 돌린 뒤 단다." > "$RUNNER_TEMP/m.txt"
               gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
               exit 0 ;;
             pending|none)

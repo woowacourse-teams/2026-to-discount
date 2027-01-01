@@ -395,7 +395,7 @@
 | 웹이 읽는 api 파일 | `check-web.yml`의 두 `paths` ↔ `web/`의 `apiFile(...)`, `new URL('../../api/...')` 읽기 |
 
 - **묶인 이유**: 이름 두 개를 작업 id와 판정이 각자 적는다(이름의 커네선스). 경로 목록은 시험이 읽는 파일과 맞아야 한다.
-- **끊기면**: 작업 id를 바꾸면 모든 `/approve`가 "필요한 검사가 성공하지 않았다"로 멈춘다. 웹 시험이 새 api 파일을 읽기 시작하는데 `paths`에 없으면 API만 바꾼 PR에서 웹 계약 시험이 안 돌고 초록 없이 병합된다.
+- **끊기면**: 작업 id를 바꾸면 모든 `/approve`가 "필요한 검사가 없거나 성공하지 않았다"로 멈춘다. 웹 시험이 새 api 파일을 읽기 시작하는데 `paths`에 없으면 API만 바꾼 PR에서 웹 계약 시험이 안 돌고 초록 없이 병합된다.
 - **막는 것**: `scripts/test_wf_approve_verdict.py`(`RequiredChecksTest`, 요구 이름 계산과 missing 판정), `scripts/test_check_web_paths.py`(빠진 쪽, 남는 쪽, 0건 양성 신호, `web/` 아래 모든 js 계열 파일에서 `apiFile(...)`와 `new URL('../../api/...')`가 아닌 꼴로 api를 가리키는 줄). 작업 이름과 요구 이름은 `scripts/test_wf_approve_verdict.py`(`JobNameTest`)가 맞대고, 셸 단계째 판정(missing 안내, 파일 목록 실패나 빈 출력이면 단계 실패)은 `scripts/test_wf_approve_hold.py`(`RequiredCheckShellTest`)가 본다.
 - **순서**: 이름을 바꾸기 전에 연 PR은 `main`을 합쳐 검사를 다시 돌려야 `/approve`가 병합한다.
 

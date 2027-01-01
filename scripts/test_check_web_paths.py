@@ -18,6 +18,8 @@ KNOWN_MIN = 9
 
 API_FILE_CALL = re.compile(r'apiFile\(([^)]*)\)')
 STRING_ARG = re.compile(r"""['"]([^'"]+)['"]""")
+# apiFile 인자가 모두 문자열 상수인 꼴. 변수나 백틱이 섞이면 어느 파일을 읽는지 글자로 알 수 없다.
+ALL_STRINGS = re.compile(r"""\s*(?:['"][^'"]+['"]\s*,?\s*)+""")
 URL_TO_API = re.compile(r"""new URL\(\s*['"]([^'"]*\.\./api/[^'"]+)['"]\s*,\s*import\.meta\.url""")
 
 
@@ -75,6 +77,14 @@ def collect_read_paths():
     return found
 
 
+def unreadable_api_file_calls():
+    """인자가 문자열 상수만이 아니라서 읽는 파일을 못 모으는 apiFile 호출. 정의 줄(...parts)은 뺀다."""
+    return [(src.relative_to(ROOT).as_posix(), m.group(0)) for src in web_sources()
+            for m in API_FILE_CALL.finditer(src.read_text(encoding='utf-8'))
+            if not ALL_STRINGS.fullmatch(m.group(1))
+            and (src.relative_to(ROOT).as_posix(), m.group(0)) != ('web/scripts/api-repo.mjs', 'apiFile(...parts)')]
+
+
 def workflow_paths():
     """on.pull_request.paths, on.push.paths 를 꺼낸다(한 줄짜리 흐름 목록, 또는 여러 줄 - 목록)."""
     lines = WORKFLOW.read_text(encoding='utf-8').splitlines()
@@ -129,6 +139,11 @@ class CheckWebPathsTest(unittest.TestCase):
         unknown = unknown_api_hints()
         self.assertEqual(unknown, [], 'api/ 를 가리키는 줄인데 apiFile(...) 나 new URL(\'../../api/...\') 꼴이 아니다. '
                          'apiFile 로 바꾸거나, 읽기가 아니면 KNOWN_NON_READS 에 이유와 함께 더한다: ' + repr(unknown))
+
+    def test_api_file_args_are_string_constants(self):
+        self.assertEqual(unreadable_api_file_calls(), [], 'apiFile 인자는 문자열 상수로만 쓴다(변수, 백틱이면 읽는 파일을 못 모은다)')
+        for bad in ('...CONTRACT', 'p', '`src/x`', "'src', name"):
+            self.assertIsNone(ALL_STRINGS.fullmatch(bad), bad)
 
     def test_known_non_reads_still_present(self):
         # 예외 목록이 낡으면 지워야 한다. 남은 예외는 실제 줄과 맞아야 한다.
