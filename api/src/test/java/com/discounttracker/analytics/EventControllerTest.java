@@ -201,10 +201,38 @@ class EventControllerTest {
         assertTrue(loggedEvent.contains("\"home\":\"coupon\"")); // 메인 화면 A/B 안은 검색에서도 남는다
         assertTrue(loggedEvent.contains("\"entryFrom\":\"resume\"")); // 유입 경로(?from=, #221)도 검색에서 남는다
         // 검색어는 남기되 전화번호 같은 긴 숫자열은 가린다(2026-10-08 사용자: 검색어 원문 수집)
-        assertTrue(loggedEvent.contains("\"query\":\"뿌링클 #\""));
+        // 줄 전체가 아니라 query 값만 본다. 줄의 다른 값에 1234가 우연히 들어도 시험이 깨지면 안 된다(#624).
+        var row = new tools.jackson.databind.ObjectMapper().readTree(loggedEvent);
+        String query = row.path("props").path("query").asString();
+        org.junit.jupiter.api.Assertions.assertEquals("뿌링클 #", query);
+        assertFalse(query.contains("1234"));
+        assertFalse(query.matches(".*\\d{4,}.*"));
         assertTrue(loggedEvent.contains("\"results\":\"bhc\""));
-        assertFalse(loggedEvent.contains("1234"));
-        assertFalse(loggedEvent.contains("unexpected"));
+        assertFalse(row.path("props").has("unexpected"));
+    }
+
+    @Test
+    void searchQueryCheckIgnoresDigitsInOtherLoggedFields() throws Exception {
+        mvc.perform(post("/api/events").contentType(MediaType.APPLICATION_JSON)
+                        .content(batch("""
+                            {"event":"brand_search_submitted","visitorId":"v_search_other",
+                             "sessionId":"s_1234","props":{"query":"뿌링클 010-1234-5678","results":"bhc1234"}}
+                            """)))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.accepted").value(1));
+
+        String loggedEvent = Files.readString(Path.of(logPath)).lines()
+                .filter(line -> line.contains("\"visitorId\":\"v_search_other\""))
+                .reduce((first, second) -> second)
+                .orElseThrow();
+        // 양성 신호: 다른 칸의 1234는 기록에 실제로 남는다. 그래도 query 검사는 통과해야 한다.
+        assertTrue(loggedEvent.contains("\"sessionId\":\"s_1234\""));
+        assertTrue(loggedEvent.contains("\"results\":\"bhc1234\""));
+        assertTrue(loggedEvent.contains("1234"));
+        var row = new tools.jackson.databind.ObjectMapper().readTree(loggedEvent);
+        String query = row.path("props").path("query").asString();
+        org.junit.jupiter.api.Assertions.assertEquals("뿌링클 #", query);
+        assertFalse(query.contains("1234"));
     }
 
     @Test
