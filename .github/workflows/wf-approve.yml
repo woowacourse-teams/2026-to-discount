@@ -37,7 +37,7 @@ jobs:
           WHO: ${{ github.event.comment.user.login }}
           BODY: ${{ github.event.comment.body }}
           BOT: ${{ steps.apptoken.outputs.app-slug }}[bot]
-          # 판정식(설계 577). 입력은 {checks:[check run…]}, 출력은 {verdict, failed}. scripts/test_wf_approve_verdict.py 가 이 블록을 꺼내 시험한다.
+          # 판정식(설계 577, #623). 입력은 {checks:[check run…]}와 인자 $required(PR이 바꾼 경로가 요구하는 검사 이름 배열), 출력은 {verdict, failed}(verdict가 missing이면 missing도). scripts/test_wf_approve_verdict.py 가 이 블록을 꺼내 시험한다.
           VERDICT_JQ: |
             [.checks[] | select((.details_url // "") | contains("/actions/runs/" + $run + "/") | not)] as $all
             | [$all[] | select(.status == "completed" and (.conclusion | IN("success", "neutral"))) | .name] as $okn
@@ -51,8 +51,10 @@ jobs:
                 else {n: .name, s: "fail"} end
               ) as $c
             | [$c[] | select(.s == "fail") | .n] as $f
+            | [$required[] | select(IN($okn[]) | not)] as $miss
             | if ($f | length) > 0 then {verdict: "failure", failed: $f}
               elif any($c[]; .s == "pending") then {verdict: "pending", failed: []}
+              elif ($miss | length) > 0 then {verdict: "missing", failed: [], missing: $miss}
               elif any($c[]; .s == "ok") then {verdict: "success", failed: []}
               else {verdict: "none", failed: []} end
         run: |
@@ -70,8 +72,13 @@ jobs:
           # gh api 실패(권한 403 등)를 삼키면 검사 없음으로 보이므로 파일로 받아 set -e 로 단계를 실패시킨다.
           sha=$(gh pr view "$pr" -R "$REPO" --json headRefOid -q .headRefOid)
           gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[]' > "$RUNNER_TEMP/runs.json"
+          # 바뀐 경로가 요구하는 검사(#623): api/ 는 check-api, web/ 은 check-web. 못 읽으면 단계가 실패한다(미관측을 '요구 없음'으로 내지 않는다).
+          gh api --paginate "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[].filename' > "$RUNNER_TEMP/files.txt"
+          if [ ! -s "$RUNNER_TEMP/files.txt" ]; then echo "PR 파일 목록이 비었다"; exit 1; fi
+          required=$(jq -Rn '[inputs] | [ (if any(startswith("api/")) then "check-api" else empty end), (if any(startswith("web/")) then "check-web" else empty end) ]' "$RUNNER_TEMP/files.txt")
+          echo "필수 검사: $required"
           # jq 한 번으로 판정한다. 파이프로 나누면 기본 셸(bash -e, pipefail 없음)에서 앞쪽 실패가 빈 판정으로 바뀌어 '검사 없음' 안내로 떨어진다(PR #578 리뷰).
-          verdict=$(jq -c -s --arg run "$GITHUB_RUN_ID" "{checks: .} | $VERDICT_JQ" "$RUNNER_TEMP/runs.json")
+          verdict=$(jq -c -s --arg run "$GITHUB_RUN_ID" --argjson required "$required" "{checks: .} | $VERDICT_JQ" "$RUNNER_TEMP/runs.json")
           echo "판정: $verdict"
           v=$(printf '%s' "$verdict" | jq -r .verdict)
           case "$v" in
@@ -79,6 +86,11 @@ jobs:
             failure)
               names=$(printf '%s' "$verdict" | jq -r '.failed | join(", ")')
               echo "실패한 검사: $names. 고친 뒤 /approve 를 다시 단다. 실패가 예상된 검사(예: 워크플로 파일을 바꾸는 PR의 자동 리뷰 Workflow validation failed)라면 사람이 직접 병합한다." > "$RUNNER_TEMP/m.txt"
+              gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+              exit 0 ;;
+            missing)
+              names=$(printf '%s' "$verdict" | jq -r '.missing | join(", ")')
+              echo "필요한 검사가 성공하지 않았다: $names. 검사 이름을 check-api, check-web으로 바꾸기 전(#623)에 만든 브랜치라면 main을 합쳐 검사를 다시 돌린 뒤 /approve 를 다시 단다." > "$RUNNER_TEMP/m.txt"
               gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
               exit 0 ;;
             pending|none)
