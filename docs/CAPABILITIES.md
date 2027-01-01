@@ -140,7 +140,7 @@ React 18 + Vite 5, 정적 `dist/`. 라우터는 안 쓴다. **홈(`/`)만 Vercel
 |---|---|
 | 저장소 구조 | 사람은 모노레포에만 커밋 → `mirror-deploy-repos.yml`이 `rsync -a --delete`로 개별 배포 저장소에 미러 |
 | web 배포 | Vercel 자동 |
-| api 배포 | 미러 저장소 `nn98/delivery-discount-api`의 self-hosted 러너가 `main` push마다 빌드, 재시작, 헬스체크. 이 저장소에는 배포 워크플로가 없다(ADR-002) |
+| api 배포 | 미러 저장소 `nn98/delivery-discount-api`의 self-hosted 러너가 `main` push마다 빌드, 재시작, 헬스체크. 배포 워크플로 정본은 mono `api/.github/workflows/deploy.yml`이고 미러가 복사한다. mono에서는 돌지 않는다(ADR-002) |
 | 무중단 배포 | 임시 인스턴스를 먼저 띄우고 본 인스턴스를 교체한다. 실패하면 이전 jar로 되돌린다. [api/deploy/prod/README.md](../api/deploy/prod/README.md) |
 | 부하 시험 | 개발 조회 API에 k6로 단계별 부하를 걸고 서버 자원을 감시한다. 운영 URL은 막는다. [api/load-tests/README.md](../api/load-tests/README.md) |
 | 검증 | `check-web.yml`, `check-project-structure.yml`. GitHub 호스팅 러너에서만(배포 권한 있는 러너엔 PR 트리거 안 붙임) |

@@ -3,18 +3,20 @@ name: Check Web
 # 읽기 전용 검증만 한다. 배포 권한이 있는 self-hosted 러너에는
 # pull_request 트리거를 연결하지 않는다(check-project-structure.yml과 같은 이유).
 
+# paths의 api/ 항목은 웹 시험이 읽는 api 파일. scripts/test_check_web_paths.py가 맞댄다(#623).
+# 두 paths(pull_request, push)는 같아야 한다.
 on:
   pull_request:
-    paths: ['web/**', '.github/workflows/check-web.yml']
+    paths: ['web/**', '.github/workflows/check-web.yml', 'api/src/main/java/com/discounttracker/analytics/EventController.java', 'api/src/main/java/com/discounttracker/analytics/ReportController.java', 'api/src/main/java/com/discounttracker/analytics/ReportLedger.java', 'api/src/test/resources/contracts/**', 'api/src/main/resources/brands.yml', 'api/src/main/resources/data/export.json']
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/check-web.yml']
+    paths: ['web/**', '.github/workflows/check-web.yml', 'api/src/main/java/com/discounttracker/analytics/EventController.java', 'api/src/main/java/com/discounttracker/analytics/ReportController.java', 'api/src/main/java/com/discounttracker/analytics/ReportLedger.java', 'api/src/test/resources/contracts/**', 'api/src/main/resources/brands.yml', 'api/src/main/resources/data/export.json']
 
 permissions:
   contents: read
 
 jobs:
-  check:
+  check-web:
     runs-on: ubuntu-latest
     defaults:
       run:

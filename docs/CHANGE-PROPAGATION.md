@@ -181,7 +181,7 @@
 | tracker | 배포 없음. 미니PC에서 돈다 | |
 
 - **순서**: API가 먼저, 웹이 나중. 반대로 하면 새 웹이 옛 응답을 읽어 정렬이 풀리고 배너 표식이 사라진다(2026-09-24 실측).
-- **배포 알림**: 문구 `api/deploy/prod/deploy_message.py` ↔ 종료 코드 `stage_deploy.py` ↔ 미러 `deploy.yml`. 앞 둘은 `test_deploy_message.py`가 키 집합으로 대조한다. 미러 `deploy.yml`은 `.github/`라 미러에서 제외돼 시험이 못 닿고 미러에 직접 커밋한다. 순서는 mono 병합 → 미러 반영 확인 → `deploy.yml` 커밋(반대면 알림 단계가 파일이 없어 실패한다).
+- **배포 알림**: 문구 `api/deploy/prod/deploy_message.py` ↔ 종료 코드 `stage_deploy.py` ↔ 미러 `deploy.yml`. 앞 둘은 `test_deploy_message.py`가 키 집합으로 대조한다. `deploy.yml` 정본은 mono `api/.github/workflows/deploy.yml`이고 미러가 복사한다. 배포 저장소에는 사람이 커밋하지 않는다. 배포 파일도 mono에서 고친다. 셋을 한 커밋에서 같이 고친다. 종료 코드와 `deploy.yml`을 맞대는 시험은 아직 없다(후속 후보).
 - **tracker와 mono는 별도 저장소다.** 둘 다 푸시해야 한다.
 - **쿠팡이츠 공유 링크 두 자리**: `web/src/offerLink.js`의 `COUPANGEATS_LINK` ↔ `web/src/offerChip.snapshot.json`의 `wow` 링크 ↔ 수집 3단계가 읽는 수집 PC의 mono 사본. 허브는 주 중간에도 바뀔 수 있고 `check`는 이번 주(월~일) 날짜 키를 받는다(설계 533). 끊기면 수집 3단계가 지난주 허브로 풀려 실패하고 웹 쿠팡이츠 링크가 지난주 허브로 간다(2026-11-02). 두 자리는 `scripts/coupangeats_link.py replace`로 한 번에 바꾸고, 어긋나면 `offerChip.test.js`가 빨개진다(설계 227).
 - **mono는 tracker의 코드를 싣지 않는다**(ADR-002). `mono/tracker/`에는 README만 있다.
@@ -299,8 +299,14 @@
 | 리뷰, 요약 | `wf-review.yml` "리뷰 입력 준비", `wf-summary.yml` "요약 입력 준비" |
 
 - **묶인 이유**: 다섯 파일이 같은 셸 조각(작성자별 `collaborators/<이름>/permission`이 admin, write인 사람만 허용)을 복사해 쓴다. `author_association`은 워크플로 토큰에서 조직 구성원이 다르게 나와 쓰지 않는다(#562).
+- 세션 인계 댓글은 권한자에 더해 `claude[bot]`을 예외로 받는다(리뷰, 반영의 "마지막 `인계:`", 로컬 구현 인계는 사람 계정이다). 구현의 "마지막 `인계:`"와 반영의 `반영:`은 `claude[bot]`만 받는다. 설계, 요약은 받지 않는다(#607).
+- 결과 댓글(`wf-result-comment.yml`)의 "남은 리뷰 지적"은 자동 리뷰를 읽으므로, 호출자 `result-comment.yml`의 `workflow_run` 목록에 `review-session`이 있어야 리뷰 뒤에 다시 쓰인다. tracker 호출자도 같다(#607).
+- 리뷰 둘째 줄 `결함 A, 시험 B, 문서 C`(합이 첫 줄 건수와 같을 때만 보임)는 `wf-review.yml` 지시문과 `wf-approve.yml` 보류 댓글, `wf-result-comment.yml` "남은 리뷰 지적"의 계약이다. 첫 줄만 판정에 쓰고 둘째 줄은 보이기만 한다(#620).
+- 결과 댓글은 PR head와 `commit_id`가 같은 리뷰만 센다. `wf-review.yml` 리뷰 등록은 이벤트 커밋이 아니라 diff를 받을 때의 head에 등록해야 한다. 한쪽만 바꾸면 '리뷰 없음'으로 보인다(#607). 세션이 근거로 여는 저장소 파일도 같은 커밋으로 체크아웃한다.
+- 자동 리뷰의 첫 줄(`리뷰: 지적 없음`)과 작성자(`github-actions[bot]`), `commit_id`는 결과 댓글과 `wf-approve.yml`의 병합 보류가 같이 읽는다. `wf-review.yml`이 꼴을 바꾸면 `/approve`가 늘 한 번 보류된다.
+- `wf-review.yml` "앞 리뷰 입력 준비"(재리뷰, #622)도 같은 조건(작성자, 첫 줄 `리뷰: `)으로 앞 리뷰를 고른다(가장 늦은 것 하나). 고르기 조건을 바꾸면 세 곳을 같이 본다. 변경분(`delta.diff`)은 base 브랜치와 견준 앞 커밋과 지금 커밋의 파일 목록을 합쳐 한정한다. 체크아웃의 `fetch-depth: 0`을 줄이면 이 목록을 못 만들어 늘 전체 리뷰가 된다.
 - **끊기면**: 한 곳만 `author_association`으로 남으면 권한자의 댓글이 그 단계 세션에서만 조용히 빠진다.
-- **막는 것**: 없다. `grep -rn author_association .github`이 0건이어야 한다.
+- **막는 것**: `grep -rn author_association .github`이 0건이어야 한다. 리뷰 등록의 `commit_id`와 줄 댓글 거부 시 요약 재등록은 `scripts/test_wf_shell_steps.py`(`ReviewPostTest`)가 본다.
 
 ## 16. 창 깨우기 결과 줄 (scrcpy wake line)
 
@@ -337,7 +343,7 @@
 | "세션 커밋 보관", 두 번째 checkout, push 단계 | `.github/workflows/wf-design.yml`, `wf-implement.yml`, `wf-reflect.yml` |
 
 - **묶인 이유**: 세 단계 중 하나라도 `!cancelled()`가 빠지면 뒤가 건너뛰어져 커밋이 artifact로만 남는다.
-- **막는 것**: 없다. 확인은 `grep -n 'cancelled()' .github/workflows/wf-design.yml`에서 keep, 두 번째 checkout, push가 `!cancelled()`이고 "초안 PR 만들기"에는 없어야 한다.
+- **막는 것**: `scripts/test_wf_shell_steps.py`(`IfConditionTest`는 keep, 두 번째 checkout, push의 `!cancelled()`와 "초안 PR 만들기"에 없음을, `KeepCommitsTest`와 `PushTest`는 보관과 push 본문의 실패 경로를 본다). 이 파일은 CI가 돌리지 않으니 워크플로를 고친 사람이 손으로 돌린다(`python3 -m unittest scripts/test_wf_shell_steps.py`, jq 필요).
 
 ## 19. 배포 로그 문구 (deploy log lines)
 
@@ -364,7 +370,48 @@
 
 - **묶인 이유**: 한쪽만 고치면 구현 댓글과 반영 댓글 중 한쪽에서만 까닭이 빠진다.
 - **끊기면**: 실패 댓글에 `커밋 안 된 파일:`, `거절된 도구:` 줄이 없거나 `모름`으로만 나온다. `read=1` 조건이 jq 종료 코드만 보면, result 항목이 없는 파일에서도 `없음`이 찍혀 미관측이 0으로 보인다.
-- **막는 것**: 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다. `read=1` 앞의 `jq -e 'any(.[]; .type == "result" and ...` 조건도 두 파일이 같아야 한다.
+- **막는 것**: 보관 단계의 `dirty`, `n` 출력과 실패 댓글의 "올렸다" 문장 조건(`PUSH_OK`)은 `scripts/test_wf_shell_steps.py`(`KeepCommitsTest`, `FailCommentPushTest`)가 본다. 그 값을 실패 댓글 단계로 넘기는 env 연결(`steps.push.outcome`, `steps.keep.outputs.n`, `steps.keep.outputs.dirty`)과 두 단계의 `id: keep`, `id: push`는 `FailCommentWiringTest`가 본다. `denied`, `read`는 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다. `read=1` 앞의 `jq -e 'any(.[]; .type == "result" and ...` 조건도 두 파일이 같아야 한다.
+
+## 21. 로컬 전용 설계 판별 (local-only design)
+
+설계 문서의 `## 만지는 경로` 절에 `.claude/agents/` 경로가 있으면 클라우드에서 구현하지 않는다. 클라우드 세션은 그 폴더를 고치지 못한다.
+
+| 자리 | 파일 |
+| --- | --- |
+| 클라우드가 물러나는 쪽 | `.github/workflows/wf-implement.yml` "로컬 전용 설계인지 확인"(tracker에서만 돈다) |
+| 줄에 세우고 꺼내 가는 쪽 | tracker `scripts/local_implement.py`의 `spec_paths`, `touches_agents`, `dequeue` |
+
+- **묶인 이유**: 같은 판별 규칙(절 제목, 경로 줄의 꼴)과 라벨 약속(`local`, `local-queue`)을 두 저장소가 따로 구현한다.
+- **끊기면**: 클라우드가 커밋 없이 끝나거나, 물러났는데 꺼내 갈 곳이 없어 이슈가 멈춘다.
+- **막는 것**: 각자 시험뿐이다. `scripts/test_wf_shell_steps.py`, tracker `tests/test_local_implement.py`.
+
+## 22. 검사 작업 이름과 `/approve`의 필수 검사 (check job names)
+
+`/approve`는 PR이 바꾼 경로를 보고 어떤 검사가 성공해야 하는지 정한다(#623).
+
+| 자리 | 파일 |
+| --- | --- |
+| 작업 id(check run 이름) | `.github/workflows/check-api.yml`의 `check-api`, `check-web.yml`의 `check-web`. 구조 검사 `check-project-structure.yml`의 `check`는 그대로다 |
+| 요구하는 쪽 | `.github/workflows/wf-approve.yml`의 `required=`(`api/`면 `check-api`, `web/`이면 `check-web`)와 `VERDICT_JQ`의 `missing` |
+| 웹이 읽는 api 파일 | `check-web.yml`의 두 `paths` ↔ `web/`의 `apiFile(...)`, `new URL('../../api/...')` 읽기 |
+
+- **묶인 이유**: 이름 두 개를 작업 id와 판정이 각자 적는다(이름의 커네선스). 경로 목록은 시험이 읽는 파일과 맞아야 한다.
+- **끊기면**: 작업 id를 바꾸면 모든 `/approve`가 "필요한 검사가 없거나 성공하지 않았다"로 멈춘다. 웹 시험이 새 api 파일을 읽기 시작하는데 `paths`에 없으면 API만 바꾼 PR에서 웹 계약 시험이 안 돌고 초록 없이 병합된다.
+- **막는 것**: `scripts/test_wf_approve_verdict.py`(`RequiredChecksTest`, 요구 이름 계산과 missing 판정), `scripts/test_check_web_paths.py`(빠진 쪽, 남는 쪽, 0건 양성 신호, `web/` 아래 모든 js 계열 파일에서 `apiFile(...)`와 `new URL('../../api/...')`가 아닌 꼴로 api를 가리키는 줄). 작업 이름과 요구 이름은 `scripts/test_wf_approve_verdict.py`(`JobNameTest`)가 맞대고, 셸 단계째 판정(missing 안내, 파일 목록 실패나 빈 출력이면 단계 실패)은 `scripts/test_wf_approve_hold.py`(`RequiredCheckShellTest`)가 본다.
+- **순서**: 이름을 바꾸기 전에 연 PR은 `main`을 합쳐 검사를 다시 돌려야 `/approve`가 병합한다.
+
+## 23. 푸시와 기프티콘 경로 (push and gifticon paths)
+
+푸시 발송과 기프티콘 지급 코드를 바꾼 PR은 자동으로 병합하지 않고 사람이 병합한다.
+
+| 자리 | 파일 |
+| --- | --- |
+| 막을 코드 | `api/src/main/java/com/discounttracker/`의 `push/`, `web/Push*`, `analytics/`의 `Gifticon*`, `Survey*`, `Pmf*` |
+| 경로로 가르는 쪽 | tracker `scripts/local_implement.py`의 `SENSITIVE_MONO` |
+
+- **묶인 이유**: 패키지 경로와 파일 이름 앞머리를 두 저장소가 따로 적는다.
+- **끊기면**: 패키지를 옮기거나 다른 이름으로 파일을 더하면 그 PR이 판정에서 빠져 사람 확인 없이 병합될 수 있다. 오류는 나지 않는다.
+- **막는 것**: 경로가 바뀐 것을 잡는 시험은 없다. 경로를 옮기거나 새 이름을 쓰는 PR에서 `SENSITIVE_MONO`를 먼저 고친다.
 
 ## 묶음을 줄이는 법
 

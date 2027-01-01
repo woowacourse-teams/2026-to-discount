@@ -44,10 +44,18 @@ jobs:
             # 테스트 수는 검사 요약에 있을 때만 적는다.
             t=$(gh api "repos/$REPO/commits/$sha/check-runs" --paginate -q '.check_runs[] | select(.output.summary != null) | .output.summary' | grep -iE '[0-9]+ (tests?|passed)' | head -3 || true)
             if [ -n "$t" ]; then echo; echo "테스트: $t"; fi
-            owner=${REPO%/*}; name=${REPO#*/}
-            open=$(gh api graphql -f query='query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){reviewThreads(first:100){nodes{isResolved}}}}}' -f o="$owner" -f n="$name" -F p="$pr" -q '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not)] | length')
+            # 남은 리뷰 지적: head 커밋 자동 리뷰의 첫 줄(`리뷰: 지적 N건`)을 보인다(#607). 미해결 줄 댓글만 세면 본문 지적이 0건으로 보였다.
+            # --paginate의 -q는 페이지마다 따로 돌아 전체를 받아 합친 뒤 고른다. 조회 실패는 0건과 섞지 않는다.
+            # pipefail이 없어 gh | jq로 묶으면 gh 실패를 못 잡는다. gh 결과를 먼저 받고 jq를 따로 돌린다.
+            # 리뷰가 없으면 "" | split("\n")이 []라 [0]이 null이다. // ""로 받아 sub가 오류를 내지 않게 한다.
+            rv="리뷰 조회 실패"
+            if raw=$(gh api "repos/$REPO/pulls/$pr/reviews" --paginate); then
+              if line=$(jq -rs --arg sha "$sha" 'add // [] | [.[] | select(.commit_id == $sha and .user.login == "github-actions[bot]" and ((.body // "") | startswith("리뷰: ")))] | last | (.body // "") | split("\n") as $ls | (($ls[0] // "") | rtrimstr("\r")) as $line | (($ls[1] // "") | rtrimstr("\r")) as $l2 | ([$line | capture("^리뷰: 지적 (?<n>[0-9]+)건$")] + [$l2 | capture("^결함 (?<a>[0-9]+), 시험 (?<b>[0-9]+), 문서 (?<c>[0-9]+)$")]) as $m | ($line | sub("^리뷰: "; "")) + (if ($m | length) == 2 and ($m[0].n | tonumber) == ($m[1].a | tonumber) + ($m[1].b | tonumber) + ($m[1].c | tonumber) then " (\($l2))" else "" end)' <<< "$raw"); then
+                rv=${line:-리뷰 없음}
+              fi
+            fi
             echo
-            echo "남은 리뷰 지적: ${open:-0}건"
+            echo "남은 리뷰 지적: $rv"
             # 프리뷰 주소: PR head 커밋 배포 상태의 environment_url(없으면 생략).
             # gh api는 404일 때 오류 본문을 표준 출력에 쓰고 0이 아닌 값으로 끝난다. 종료 코드로 거르고, 값이 주소(https://)일 때만 적는다(#605).
             dep=$(gh api "repos/$REPO/deployments?sha=$sha&per_page=1" -q '.[0].id // empty' 2>/dev/null) || dep=""

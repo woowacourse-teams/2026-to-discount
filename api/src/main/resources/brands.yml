@@ -45,7 +45,6 @@ brands:
     aliases: [BBQ, BBQ치킨, 비비큐, 비비큐치킨, bbq chicken]
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=31
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?HBOmFEP
       baemin: https://baemin.com/bridge/brand-lounge/detail?brandHomeId=7&brandName=BBQ%EC%B9%98%ED%82%A8
   bhc:
     searchAliases: [비에이치씨, 비에이치씨치킨, bhc chicken, bhc치킨, BHC치킨]
@@ -54,7 +53,6 @@ brands:
     aliases: [bhc, bhc치킨, BHC, BHC치킨, 비에이치씨, 비에이치씨치킨, bhc chicken]
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=37
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?brV3z5w
       baemin: https://s.baemin.com/Rw000Lpq6OXca
   감탄계숯불치킨:
     searchAliases: [감탄계, 감탄계 치킨, gamtangye, gamtangye chicken]
@@ -83,7 +81,6 @@ brands:
     category: chicken
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=1650
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?i0kgApm
       baemin: https://baemin.com/bridge/brand-lounge/detail?brandHomeId=512&brandName=%EA%B8%B0%EC%98%81%EC%9D%B4%EC%88%AF%EB%B6%88%EB%91%90%EB%A7%88%EB%A6%AC%EC%B9%98%ED%82%A8
   꾸브라꼬숯불치킨:
     searchAliases: [꾸브라꼬, 꾸브라꼬 치킨, 꾸브라코, kkuburakko, kkuburakko chicken]
@@ -124,7 +121,6 @@ brands:
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=379
       baemin: https://s.baemin.com/MF000LpqoX2uy
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?ubEkzKp
   디디치킨:
     searchAliases: [디디 치킨, 디디, dd chicken, didi chicken]
     aliases: [디디, dd chicken, didi chicken]
@@ -138,7 +134,6 @@ brands:
     category: chicken
     links:
       baemin: https://s.baemin.com/kT000LpLbpevS
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?hbX4d2L
   또래오래:
     searchAliases: [또래오래 치킨, 또래치킨, toreore, toreore chicken]
     menus: [갈반핫반, 뿌레카]
@@ -146,7 +141,6 @@ brands:
     category: chicken
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=9
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?8zCMemp
       baemin: https://s.baemin.com/q6000LpqkRtnC
   또봉이통닭:
     searchAliases: [또봉이, 또봉이 통닭, ttobongi, ttobongi chicken]
@@ -164,7 +158,6 @@ brands:
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=10
       baemin: https://s.baemin.com/VS000LpsdVs8M
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?A3ygkdv
   바른치킨:
     searchAliases: [바른 치킨, 바른, bareun chicken, barun chicken]
     menus: [크럼푹]
@@ -172,7 +165,6 @@ brands:
     category: chicken
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=659
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?YpNuezd
   보끔당:
     searchAliases: [보끔당 치킨, 보끔, bokkeumdang, bokkeumdang chicken]
     aliases: [보끔당 치킨, 보끔, bokkeumdang, bokkeumdang chicken]
@@ -186,14 +178,12 @@ brands:
     aliases: [부어, boor chicken, bueo chicken]
     category: chicken
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?vcPVRDd
       yogiyo: yogiyolink://push.page/franchise?fr_id=740
   아라치치킨:
     searchAliases: [아라치, 아라치 치킨, arachi, arachi chicken]
     category: chicken
     aliases: [아라치치킨, 아라치, arachi, arachi chicken]
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?w4xnEpS
       baemin: https://s.baemin.com/a2000Lps97R9G
   오븐마루치킨:
     searchAliases: [오븐마루, 오븐마루 치킨, ovenmaru, ovenmaru chicken]
@@ -202,7 +192,7 @@ brands:
     category: chicken
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=300
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?HSoM1hn
+      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?Mqgw8qk
       baemin: https://s.baemin.com/q8000LpsFyRcl
   오븐에빠진닭:
     searchAliases: [오빠닭, 오븐에 빠진 닭, oppadak, oven chicken]
@@ -226,6 +216,9 @@ brands:
     links:
       baemin: https://s.baemin.com/cj000Lpq8RPiH
       yogiyo: yogiyolink://push.page/franchise?fr_id=418
+  청년치킨:
+    searchAliases: [청년 치킨]
+    category: chicken
   처갓집양념치킨:
     searchAliases: [처갓집, 처갓집 치킨, cheogatjip, cheogatjip chicken]
     menus: [슈프림양념, 슈프림골드]
@@ -255,7 +248,6 @@ brands:
     category: chicken
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=256
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?qihxbrX
       baemin: https://s.baemin.com/hk000Lps3ybDS
   페리카나:
     searchAliases: [페리카나치킨, 페리카나 치킨, pelicana, pelicana chicken]
@@ -275,8 +267,6 @@ brands:
     searchAliases: [해두리, 해두리 치킨, haeduri, haeduri chicken]
     aliases: [해두리, haeduri, haeduri chicken]
     category: chicken
-    links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?T4gu0rS
   호식이두마리치킨:
     searchAliases: [호식이, 호식이 치킨, hosigi, hosigi chicken]
     menus: [깐쇼킹, 맵시크]
@@ -344,7 +334,6 @@ brands:
     category: pizza
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=4
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?kLwk8ut
       baemin: https://s.baemin.com/J2000LpsYkPN5
   도미노피자:
     searchAliases: [도미노, 도미노 피자, domino's, dominos pizza]
@@ -352,7 +341,6 @@ brands:
     aliases: [도미노, domino's, dominos pizza]
     category: pizza
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?jQ8tj6e
       baemin: https://s.baemin.com/ce000LpqcdhX3
       yogiyo: yogiyolink://push.page/franchise?fr_id=652
   맘스피자:
@@ -367,7 +355,6 @@ brands:
     aliases: [보스, boss pizza, boseu pizza]
     category: pizza
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?xBUybUv
       yogiyo: yogiyolink://push.page/franchise?fr_id=20101
   빽보이피자:
     searchAliases: [빽보이, 빽보이 피자, 백피자, 빽피자]
@@ -392,8 +379,6 @@ brands:
     searchAliases: [아메리칸 피자, 아메리칸, american pizza, americane pizza]
     aliases: [아메리칸, american pizza, americane pizza]
     category: pizza
-    links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?SxETo3n
   오구쌀피자:
     searchAliases: [오구 피자, 오구쌀 피자, 59 pizza, ogu rice pizza]
     menus: [반미터]
@@ -410,7 +395,6 @@ brands:
     aliases: [청년피자, youngmanpizza, 청피, youth pizza]
     category: pizza
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?41kh9Eu
       baemin: https://s.baemin.com/uQ000LpqrhP0F
       yogiyo: yogiyolink://push.page/franchise?fr_id=821
   파파존스:
@@ -419,7 +403,6 @@ brands:
     aliases: [파존, papa johns, papa john's]
     category: pizza
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?YhKOB17
       yogiyo: yogiyolink://push.page/franchise?fr_id=41
   피자알볼로:
     searchAliases: [알볼로, 알볼로 피자, pizza alvolo, alvolo pizza]
@@ -444,7 +427,6 @@ brands:
     category: pizza
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=85
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?UmdAmZZ
       baemin: https://s.baemin.com/RH000LprXiJ9e
 
   노모어피자:
@@ -486,7 +468,6 @@ brands:
     aliases: [맘스터치피자앤치킨, 맘스터치 피자앤치킨, 맘스터치앤피자, 맘피치, mom's touch pizza and chicken, momstouch pnc]
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=1477
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?bb2Drj8
       baemin: https://s.baemin.com/ND000LpqFoc7y
   맥도날드:
     searchAliases: [맥날, 맥도날드 코리아, mcdonald's, mcdonalds]
@@ -502,7 +483,6 @@ brands:
     aliases: [버킹]
     category: fastfood
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?dYf4et4
       baemin: https://baemin.com/bridge/brand-lounge/detail?brandHomeId=21&brandName=%EB%B2%84%EA%B1%B0%ED%82%B9
       yogiyo: yogiyolink://push.page/franchise?fr_id=75
   버거킹포장:
@@ -625,7 +605,6 @@ brands:
     aliases: [뚜레쥬르, touslesjours, tlj, 뚜레주르, 뚜쥬]
     category: cafe
     links:
-      ddangyo: https://fdofd.ddangyo.com/gateway4.html?Nky6uSL
       baemin: https://s.baemin.com/ba000LptIkKfH
       yogiyo: yogiyolink://push.page/franchise?fr_id=606
   배스킨라빈스:
@@ -819,7 +798,6 @@ brands:
     shortName: 토핑몬스터피자
     category: pizza
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?bPSTwpE
       yogiyo: yogiyolink://push.page/franchise?fr_id=20105
   마라공방:
     searchAliases: [마라 공방, 마라탕공방, mala workshop, maragongbang]
@@ -849,7 +827,6 @@ brands:
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=1200
       baemin: https://s.baemin.com/qO000LpuSttRV
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?ELX6qxE
   매드포갈릭:
     searchAliases: [매드 포 갈릭, 매포갈, mad for garlic, madforgarlic]
     aliases: [매포갈]
@@ -1140,7 +1117,6 @@ brands:
     aliases: [호치킨집]
     category: chicken
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?7gBqqyO
       baemin: https://s.baemin.com/8O000LprYd8WO
   힙둥이 곱도리탕:
     searchAliases: [힙둥이곱도리탕, 힙둥이, hipdungi gopdoritang, hip gopdori]
@@ -1199,7 +1175,6 @@ brands:
     searchAliases: [유로코피자]
     category: pizza
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?40eNDHu
       baemin: https://s.baemin.com/Pg000LrP4iseh
   연돈튀김덮밥볼카츠:
     searchAliases: [연돈튀김덮밥볼카츠, 연돈볼카츠, 볼카츠]
@@ -1316,7 +1291,6 @@ brands:
     searchAliases: [슈퍼크리스피]
     category: chicken
     links:
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?nGjvVFs
       yogiyo: yogiyolink://push.page/franchise?fr_id=20111
   GS더프레시:
     searchAliases: [GS더프레시]
@@ -1572,7 +1546,6 @@ brands:
     category: chicken
     links:
       yogiyo: yogiyolink://push.page/franchise?fr_id=20116
-      ddangyo: https://nfdofd.ddangyo.com/gateway4.html?uS3VYBW
   완미족발:
     searchAliases: [완미족발]
     category: korean

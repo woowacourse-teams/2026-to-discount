@@ -36,7 +36,8 @@ jobs:
           IS_PR: ${{ github.event.issue.pull_request != null }}
           WHO: ${{ github.event.comment.user.login }}
           BODY: ${{ github.event.comment.body }}
-          # 판정식(설계 577). 입력은 {checks:[check run…]}, 출력은 {verdict, failed}. scripts/test_wf_approve_verdict.py 가 이 블록을 꺼내 시험한다.
+          BOT: ${{ steps.apptoken.outputs.app-slug }}[bot]
+          # 판정식(설계 577, #623). 입력은 {checks:[check run…]}와 인자 $required(PR이 바꾼 경로가 요구하는 검사 이름 배열), 출력은 {verdict, failed}(verdict가 missing이면 missing도). scripts/test_wf_approve_verdict.py 가 이 블록을 꺼내 시험한다.
           VERDICT_JQ: |
             [.checks[] | select((.details_url // "") | contains("/actions/runs/" + $run + "/") | not)] as $all
             | [$all[] | select(.status == "completed" and (.conclusion | IN("success", "neutral"))) | .name] as $okn
@@ -50,8 +51,10 @@ jobs:
                 else {n: .name, s: "fail"} end
               ) as $c
             | [$c[] | select(.s == "fail") | .n] as $f
+            | [$required[] | select(IN($okn[]) | not)] as $miss
             | if ($f | length) > 0 then {verdict: "failure", failed: $f}
               elif any($c[]; .s == "pending") then {verdict: "pending", failed: []}
+              elif ($miss | length) > 0 then {verdict: "missing", failed: [], missing: $miss}
               elif any($c[]; .s == "ok") then {verdict: "success", failed: []}
               else {verdict: "none", failed: []} end
         run: |
@@ -69,8 +72,13 @@ jobs:
           # gh api 실패(권한 403 등)를 삼키면 검사 없음으로 보이므로 파일로 받아 set -e 로 단계를 실패시킨다.
           sha=$(gh pr view "$pr" -R "$REPO" --json headRefOid -q .headRefOid)
           gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[]' > "$RUNNER_TEMP/runs.json"
+          # 바뀐 경로가 요구하는 검사(#623): api/ 는 check-api, web/ 은 check-web. 못 읽으면 단계가 실패한다(미관측을 '요구 없음'으로 내지 않는다).
+          gh api --paginate "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[].filename' > "$RUNNER_TEMP/files.txt"
+          if [ ! -s "$RUNNER_TEMP/files.txt" ]; then echo "PR 파일 목록이 비었다"; exit 1; fi
+          required=$(jq -Rn '[inputs] | [ (if any(startswith("api/")) then "check-api" else empty end), (if any(startswith("web/")) then "check-web" else empty end) ]' "$RUNNER_TEMP/files.txt")
+          echo "필수 검사: $required"
           # jq 한 번으로 판정한다. 파이프로 나누면 기본 셸(bash -e, pipefail 없음)에서 앞쪽 실패가 빈 판정으로 바뀌어 '검사 없음' 안내로 떨어진다(PR #578 리뷰).
-          verdict=$(jq -c -s --arg run "$GITHUB_RUN_ID" "{checks: .} | $VERDICT_JQ" "$RUNNER_TEMP/runs.json")
+          verdict=$(jq -c -s --arg run "$GITHUB_RUN_ID" --argjson required "$required" "{checks: .} | $VERDICT_JQ" "$RUNNER_TEMP/runs.json")
           echo "판정: $verdict"
           v=$(printf '%s' "$verdict" | jq -r .verdict)
           case "$v" in
@@ -78,6 +86,11 @@ jobs:
             failure)
               names=$(printf '%s' "$verdict" | jq -r '.failed | join(", ")')
               echo "실패한 검사: $names. 고친 뒤 /approve 를 다시 단다. 실패가 예상된 검사(예: 워크플로 파일을 바꾸는 PR의 자동 리뷰 Workflow validation failed)라면 사람이 직접 병합한다." > "$RUNNER_TEMP/m.txt"
+              gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+              exit 0 ;;
+            missing)
+              names=$(printf '%s' "$verdict" | jq -r '.missing | join(", ")')
+              echo "필요한 검사가 없거나 성공하지 않았다: $names. 방금 push했으면 검사가 끝난 뒤 /approve 를 다시 단다. 기다려도 검사가 안 뜨고 검사 이름을 바꾸기 전(#623)에 만든 브랜치라면 main을 합쳐 검사를 다시 돌린 뒤 단다." > "$RUNNER_TEMP/m.txt"
               gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
               exit 0 ;;
             pending|none)
@@ -89,6 +102,39 @@ jobs:
               echo "판정 실패: '$verdict'"
               exit 1 ;;
           esac
+          # 자동 리뷰에 지적이 남았거나 이 커밋을 본 리뷰가 없으면 한 번 멈춰 묻고, 같은 커밋과 같은 리뷰에서 다시 /approve 하면 병합한다.
+          # 판정: head 커밋의 마지막 자동 리뷰 첫 줄이 정확히 '리뷰: 지적 없음'일 때만 통과. 리뷰가 원래 안 도는 PR(feat/ 밖)도 같은 규칙이다.
+          if ! gh api --paginate "repos/$REPO/pulls/$pr/reviews?per_page=100" --jq '.[]' > "$RUNNER_TEMP/reviews.json" ||
+             ! gh api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" --jq '.[]' > "$RUNNER_TEMP/comments.json"; then
+            echo "자동 리뷰나 댓글을 읽지 못해 병합하지 않았다. /approve 를 다시 단다." > "$RUNNER_TEMP/m.txt"
+            gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+            exit 1
+          fi
+          # 앞 낱말은 본 리뷰의 번호(없으면 none), 나머지는 남은 것이다. 남은 것이 비면 통과다.
+          # 둘째 줄(`결함 A, 시험 B, 문서 C`)은 꼴이 맞고 합이 첫 줄 건수와 같을 때만 보인다(#620). 통과 판정에는 쓰지 않는다. wf-result-comment.yml과 같은 조각이다.
+          seen=$(jq -rs --arg sha "$sha" '
+            [.[] | select(.user.login == "github-actions[bot]" and .commit_id == $sha and ((.body // "") | startswith("리뷰: ")))]
+            | max_by(.submitted_at)
+            | if . == null then "none 이 커밋을 본 자동 리뷰가 없다(받으려면 `rereview` 라벨, feat/ 브랜치만)"
+              else (.body | split("\n")) as $ls
+                | ($ls[0] | rtrimstr("\r")) as $line
+                | (($ls[1] // "") | rtrimstr("\r")) as $l2
+                | ([$line | capture("^리뷰: 지적 (?<n>[0-9]+)건$")] + [$l2 | capture("^결함 (?<a>[0-9]+), 시험 (?<b>[0-9]+), 문서 (?<c>[0-9]+)$")]) as $m
+                | (if ($m | length) == 2 and ($m[0].n | tonumber) == ($m[1].a | tonumber) + ($m[1].b | tonumber) + ($m[1].c | tonumber) then " (\($l2))" else "" end) as $kinds
+                | if $line == "리뷰: 지적 없음" then "\(.id) " else "\(.id) \($line)\($kinds) \(.html_url)" end
+              end' "$RUNNER_TEMP/reviews.json")
+          left=${seen#* }
+          echo "리뷰: ${left:-지적 없음}"
+          mark="<!-- approve-hold:$sha:${seen%% *} -->"
+          # 표식은 이 워크플로의 App이 단 댓글만 믿는다. 누구나 같은 글자를 댓글로 달 수 있다.
+          if [ -n "$left" ] && ! jq -es --arg bot "$BOT" --arg mark "$mark" \
+              'any(.[]; .user.login == $bot and ((.body // "") | startswith($mark)))' "$RUNNER_TEMP/comments.json" > /dev/null; then
+            printf '%s\n' "$mark" "병합하지 않았다(${sha:0:7}). $left" "" \
+              '지적을 반영하려면 `/reflect`, 그대로 병합하려면 `/approve` 를 한 번 더 단다. 커밋이 바뀌거나 새 리뷰가 달리면 다시 묻는다.' > "$RUNNER_TEMP/m.txt"
+            cat "$RUNNER_TEMP/m.txt"
+            gh pr comment "$pr" -R "$REPO" --body-file "$RUNNER_TEMP/m.txt"
+            exit 0
+          fi
           if gh pr merge "$pr" -R "$REPO" --squash --delete-branch --match-head-commit "$sha"; then
             echo "병합: #$pr"
           else

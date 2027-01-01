@@ -144,8 +144,9 @@ jobs:
             2. 같은 내용을 ${{ runner.temp }}/issue-comment.md 에 쓰고 `gh issue comment ${{ steps.issue.outputs.num }} --body-file ${{ runner.temp }}/issue-comment.md` 로 단다.
             3. `gh issue close ${{ steps.issue.outputs.num }}` 로 닫는다.
             결과에는 무엇을 바꿨는지, 검증한 것, 남은 것만 쓴다. ${{ inputs.public && '서버 경로, 로컬 비밀 파일 이름, 이 PC 전용 정보, 비밀값은 쓰지 않는다(공개 저장소).' || '비밀값(키, 토큰, 비밀번호)은 쓰지 않는다.' }}
+            이슈와 설계 문서의 끝 조건 가운데 확인하지 못한 것이 있으면 결과 끝에 `확인대기: <무엇을, 어느 로그나 화면에서, 언제 뒤>` 를 한 줄씩 쓴다. 줄 맨 앞에서 시작하고 목록 기호나 굵은 글씨를 붙이지 않는다. 없으면 쓰지 않는다. 라벨은 워크플로가 이 줄을 보고 단다.
             한 명령은 한 번에 하나다. cd, &&, 파이프, heredoc으로 묶지 않는다. 파일은 Write 도구로 만든다.
-          claude_args: --max-turns 20 --allowedTools "Read,Grep,Glob,Write,Bash(gh pr edit:*),Bash(gh issue comment:*),Bash(gh issue close:*)"
+          claude_args: --max-turns 30 --allowedTools "Read,Grep,Glob,Write,Bash(gh pr edit:*),Bash(gh issue comment:*),Bash(gh issue close:*)"
       # 방금 올린 결과 절과 댓글을 다시 받아 결과물과 키 모양 문자열을 검사한다. 걸리면 실패로 처리해 blocked를 단다.
       - name: 결과물과 비밀값 검사
         if: steps.issue.outputs.num != ''
@@ -166,6 +167,23 @@ jobs:
             echo "공개 금지 패턴이나 키 모양 문자열이 결과 절이나 댓글에 있다"
             exit 1
           fi
+      # 병합 직후에는 볼 수 없는 끝 조건이 남아도 이슈는 닫힌다. 나중에 찾을 수 있게 라벨을 단다. 문장을 추측하지 않고 `확인대기: ` 줄만 센다.
+      # PR 본문의 결과 절에서 읽는다. 이슈 댓글은 외부인도 달 수 있다. 위 검사가 실패해도 라벨은 단다.
+      - name: 확인대기 라벨
+        if: "!cancelled() && steps.claude.outcome == 'success'"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.issue.outputs.num }}
+        run: |
+          body=$(gh api "repos/$GH_REPO/pulls/$PR" -q '.body // ""')
+          result=$(awk '/^## 결과/{f=1} f' <<< "$body")
+          if [ -z "$result" ]; then echo "결과 절이 없어 확인대기 줄을 보지 못함"; exit 0; fi
+          n=$(grep -c '^확인대기: ' <<< "$result" || true)
+          echo "확인대기 줄: $n"
+          if [ "$n" -eq 0 ]; then exit 0; fi
+          # 라벨이 이미 있으면 만들기가 실패한다. 다른 까닭으로 못 만들었으면 다음 줄이 실패해 드러난다.
+          gh label create 확인대기 --color FBCA04 --description "닫혔지만 확인하지 못한 끝 조건이 남음. 확인하면 뗀다" || true
+          gh issue edit "$ISSUE" --add-label 확인대기
       - name: 거부된 도구와 턴 수
         if: always() && steps.claude.outputs.execution_file != ''
         env:

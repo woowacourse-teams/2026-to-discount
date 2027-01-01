@@ -26,6 +26,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -152,9 +153,7 @@ public class PushStateStore {
         mutate(s -> {
             PushSubscription old = s.subscriptions.get(subscriptionId);
             if (old == null) return null;
-            s.subscriptions.put(subscriptionId, new PushSubscription(old.id(), old.endpoint(),
-                    old.p256dh(), old.auth(), old.visitorId(), old.analyticsEnabled(),
-                    old.createdAt(), clock.instant(), false));
+            s.subscriptions.put(subscriptionId, off(old));
             return null;
         });
     }
@@ -205,12 +204,46 @@ public class PushStateStore {
 
     public synchronized PushTrackingToken createToken(String notificationId, String subscriptionId,
                                                        List<String> bannerIds, String deliveryType) {
-        String token = UUID.randomUUID().toString().replace("-", "");
-        PushTrackingToken value = new PushTrackingToken(token, notificationId, subscriptionId,
-                List.copyOf(bannerIds), deliveryType, clock.instant().plusSeconds(60L * 60 * 24 * 30),
-                false, false);
-        mutate(s -> s.tokens.put(token, value));
-        return value;
+        return createTokens(notificationId, List.of(subscriptionId), bannerIds, deliveryType).get(subscriptionId);
+    }
+
+    /** 여러 구독의 토큰을 한 번에 적는다. */
+    public synchronized Map<String, PushTrackingToken> createTokens(String notificationId, List<String> subscriptionIds,
+                                                                    List<String> bannerIds, String deliveryType) {
+        Map<String, PushTrackingToken> created = new LinkedHashMap<>();
+        Instant expiresAt = clock.instant().plus(RETENTION);
+        for (String subscriptionId : subscriptionIds) {
+            created.put(subscriptionId, new PushTrackingToken(UUID.randomUUID().toString().replace("-", ""),
+                    notificationId, subscriptionId, List.copyOf(bannerIds), deliveryType, expiresAt, false, false));
+        }
+        if (created.isEmpty()) return created;
+        mutate(s -> {
+            created.values().forEach(token -> s.tokens.put(token.token(), token));
+            return null;
+        });
+        return created;
+    }
+
+    /**
+     * 발송 결과를 모아 한 번에 적는다. 보낸 표시를 남기고, 사라진 구독은 끈다.
+     * 보낸 뒤 적기 전에 다시 등록한 구독(updatedAt이 달라짐)은 끄지 않는다.
+     */
+    public synchronized void recordDeliveries(List<String> deliveryKeys, List<PushSubscription> gone) {
+        if (deliveryKeys.isEmpty() && gone.isEmpty()) return;
+        mutate(s -> {
+            if (s.delivered == null) s.delivered = new LinkedHashSet<>();
+            s.delivered.addAll(deliveryKeys);
+            for (PushSubscription sent : gone) {
+                PushSubscription now = s.subscriptions.get(sent.id());
+                if (now != null && Objects.equals(now.updatedAt(), sent.updatedAt())) s.subscriptions.put(now.id(), off(now));
+            }
+            return null;
+        });
+    }
+
+    private PushSubscription off(PushSubscription old) {
+        return new PushSubscription(old.id(), old.endpoint(), old.p256dh(), old.auth(), old.visitorId(),
+                old.analyticsEnabled(), old.createdAt(), clock.instant(), false);
     }
 
     public synchronized boolean wasDelivered(String deliveryKey) {
