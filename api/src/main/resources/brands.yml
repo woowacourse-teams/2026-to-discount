@@ -226,6 +226,9 @@ brands:
     links:
       baemin: https://s.baemin.com/cj000Lpq8RPiH
       yogiyo: yogiyolink://push.page/franchise?fr_id=418
+  청년치킨:
+    searchAliases: [청년 치킨]
+    category: chicken
   처갓집양념치킨:
     searchAliases: [처갓집, 처갓집 치킨, cheogatjip, cheogatjip chicken]
     menus: [슈프림양념, 슈프림골드]
