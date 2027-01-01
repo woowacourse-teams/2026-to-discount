@@ -56,14 +56,9 @@ def sec_retention(people, rows, args, pick=None, note=None):
     pick을 주면 그 무리만 센다. 폰과 데스크톱은 성격이 다르니 한 표에
     섞으면 둘 다 안 보인다 — 섞인 값이 떨어져도 어느 쪽이 빠지는지 모른다.
     """
-    first, days = {}, collections.defaultdict(set)
-    for day, vid, _ev, _p, _ts, _sid, _path in rows:
-        v = people[vid]
-        if not ex.keep(v, args) or (pick and not pick(v)):
-            continue
-        days[vid].add(day)
-        if vid not in first or day < first[vid]:
-            first[vid] = day
+    days = {vid: ds for vid, ds in _active_days(people, rows, args).items()
+            if not pick or pick(people[vid])}
+    first = {vid: min(ds) for vid, ds in days.items()}
     if not first:
         return ["코호트를 만들 방문자가 없다."]
 
@@ -295,6 +290,10 @@ def _active_days(people, rows, args):
     for day, vid, _ev, _p, _ts, _sid, _path in rows:
         if ex.keep(people[vid], args):
             days[vid].add(day)
+    for vid, v in people.items():       # 원본을 지운 날은 방문자 표에서 온다
+        table_days = getattr(v, "table_days", None)
+        if table_days and ex.keep(v, args):
+            days[vid] |= table_days
     return days
 
 

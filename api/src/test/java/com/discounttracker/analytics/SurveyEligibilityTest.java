@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SurveyEligibilityTest {
 
     @TempDir Path tmp;
+    /** 시험 자료의 날짜가 1년 보관 기간 안에 들게 고정한다. */
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-30T03:00:00Z"), ZoneId.of("Asia/Seoul"));
 
     /** 원장 한 줄. 이 테스트가 쓰는 필드만 채운다. */
     private String line(String ts, String event, String visitorId) {
@@ -28,7 +33,7 @@ class SurveyEligibilityTest {
     private SurveyEligibility on(List<String> lines) throws IOException {
         Path log = tmp.resolve("events.jsonl");
         Files.write(log, lines, StandardCharsets.UTF_8);
-        return new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()));
+        return new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), CLOCK);
     }
 
     @Test
@@ -59,17 +64,18 @@ class SurveyEligibilityTest {
         assertEquals(1, c.conversions(), "날짜를 못 읽은 줄도 전환은 센다");
     }
 
-    /** 날짜 계산이 바뀌어 버전 1 스냅샷의 접속일(UTC 날짜)을 이어 쓰면 섞인다. */
+    /** 옛 버전 스냅샷은 전환이 날짜별이 아니라 이어 쓸 수 없다. */
     @Test
-    void discardsVersionOneSnapshot() throws Exception {
+    void discardsOldVersionSnapshot() throws Exception {
         Path log = tmp.resolve("events.jsonl");
         Files.write(log, List.of(line("2026-12-24T10:00:00+09:00", "page_view", "v_1")), StandardCharsets.UTF_8);
-        var state = EventLogSnapshot.MAPPER.readTree("{\"visitors\":{\"v_1\":[[\"1999-01-01\"],0,false,false]}}");
-        new EventLogSnapshot(log, "survey", 1).save(0, state);
-        assertEquals(1, new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), true).count("v_1").days());
+        var state = EventLogSnapshot.MAPPER.readTree("{\"visitors\":{\"v_1\":[[\"2026-08-01\"],{},false,false,\"2026-08-01\"]}}");
+        EventLogFiles files = new EventLogFiles(log);
+        new EventLogSnapshot(files, "survey", 2).save(new EventLogPosition(null), 0, state);
+        assertEquals(1, new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), CLOCK, true, SurveyEligibility.MAX_VISITORS).count("v_1").days());
 
-        new EventLogSnapshot(log, "survey", 2).save(0, state);
-        assertEquals(2, new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), true).count("v_1").days(),
+        new EventLogSnapshot(files, "survey", 3).save(new EventLogPosition(null), 0, state);
+        assertEquals(2, new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), CLOCK, true, SurveyEligibility.MAX_VISITORS).count("v_1").days(),
                 "버전이 같으면 이어 읽는다(대조군)");
     }
 
@@ -91,8 +97,7 @@ class SurveyEligibilityTest {
                         + "\"visitorId\":\"v_1\",\"dev\":true}",
                 "{\"ts\":\"2026-08-02T10:00:00+09:00\",\"event\":\"offer_link_click\","
                         + "\"visitorId\":\"v_1\",\"bot\":\"googlebot\"}"), StandardCharsets.UTF_8);
-        SurveyEligibility e = new SurveyEligibility(
-                new EventLog(log.toString(), new ObjectMapper()));
+        SurveyEligibility e = new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), CLOCK);
 
         assertEquals(0, e.count("v_1").days());
         assertEquals(0, e.count("v_1").conversions());
@@ -109,8 +114,7 @@ class SurveyEligibilityTest {
     /** 원장이 아직 없을 수도 있다 — 새 서버에서 첫 요청이 500이면 안 된다. */
     @Test
     void missingLogCountsAsZero() {
-        SurveyEligibility e = new SurveyEligibility(
-                new EventLog(tmp.resolve("없는파일.jsonl").toString(), new ObjectMapper()));
+        SurveyEligibility e = new SurveyEligibility(new EventLog(tmp.resolve("없는파일.jsonl").toString(), new ObjectMapper()), CLOCK);
 
         assertEquals(0, e.count("v_1").days());
     }
@@ -169,7 +173,7 @@ class SurveyEligibilityTest {
     void countsLinesAppendedAfterFirstCount() throws Exception {
         Path log = tmp.resolve("events.jsonl");
         Files.write(log, List.of(line("2026-08-01T10:00:00+09:00", "offer_link_click", "v_1")), StandardCharsets.UTF_8);
-        SurveyEligibility e = new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()));
+        SurveyEligibility e = new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), CLOCK);
         assertEquals(1, e.count("v_1").conversions());
 
         Files.write(log, List.of(line("2026-08-02T10:00:00+09:00", "offer_link_click", "v_1"),
@@ -188,7 +192,7 @@ class SurveyEligibilityTest {
         Files.write(log, List.of(
                 line("2026-08-01T10:00:00+09:00", "offer_link_click", "v_1"),
                 line("2026-08-02T10:00:00+09:00", "offer_link_click", "v_1")), StandardCharsets.UTF_8);
-        SurveyEligibility e = new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()));
+        SurveyEligibility e = new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), CLOCK);
         assertEquals(2, e.count("v_1").conversions());
 
         Files.write(log, List.of(line("2026-08-03T10:00:00+09:00", "page_view", "v_1")), StandardCharsets.UTF_8);
@@ -237,11 +241,50 @@ class SurveyEligibilityTest {
     void audienceIsNullNotZeroWhenLedgerUnreadable() throws Exception {
         Path dir = tmp.resolve("디렉터리");
         Files.createDirectories(dir);   // 파일 자리에 디렉터리가 있어 읽기가 IOException
-        SurveyEligibility e = new SurveyEligibility(new EventLog(dir.toString(), new ObjectMapper()));
+        SurveyEligibility e = new SurveyEligibility(new EventLog(dir.toString(), new ObjectMapper()), CLOCK);
 
         var a = e.audience(7, 5, 0, 0, TODAY, java.util.Set.of());
         assertFalse(a.ledgerOk());
         assertNull(a.eligible());
         assertNull(a.visitors());
+    }
+
+    /** 상한에 닿으면 새 번호만 받지 않는다. 이미 있는 방문자는 계속 센다. 스냅샷에서 되살린 뒤에도 같다. */
+    @Test
+    void capsVisitorsButKeepsCountingKnownOnes() throws Exception {
+        Path log = tmp.resolve("events.jsonl");
+        Files.write(log, List.of(
+                line("2026-12-01T10:00:00+09:00", "offer_link_click", "v_1"),
+                "{\"ts\":\"2026-12-01T10:00:00+09:00\",\"event\":\"page_view\",\"visitorId\":\"v_2\",\"dev\":true}",
+                line("2026-12-01T10:00:00+09:00", "offer_link_click", "v_3"),
+                line("2026-12-01T10:00:00+09:00", "offer_link_click", "v_4"),
+                "{\"ts\":\"2026-12-01T10:00:00+09:00\",\"event\":\"page_view\",\"visitorId\":\"v_5\",\"dev\":true}"));
+        for (int start = 0; start < 2; start++) {
+            SurveyEligibility e = new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), CLOCK, true, 3);
+            e.warmUp();
+            Files.write(log, List.of(line("2026-12-02T10:00:00+09:00", "offer_link_click", "v_1"),
+                    line("2026-12-02T10:00:00+09:00", "offer_link_click", "v_4")), java.nio.file.StandardOpenOption.APPEND);
+            assertEquals(2 + start, e.count("v_1").conversions());
+            assertEquals(1, e.count("v_3").conversions());
+            assertEquals(0, e.count("v_4").conversions(), "네 번째 번호는 대상 아님");
+            assertEquals(3, e.audience(1, 1, 0, 0, TODAY, java.util.Set.of()).visitors());
+            e.saveSnapshot();
+        }
+    }
+
+    /** 1년이 지난 날짜는 접속일과 전환에서 빠지고, 남은 날짜가 없는 방문자는 사라진다. */
+    @Test
+    void forgetsDaysOlderThanOneYear() throws Exception {
+        Path log = tmp.resolve("events.jsonl");
+        Files.write(log, List.of(
+                line("2025-12-29T10:00:00+09:00", "offer_link_click", "v_1"),
+                line("2025-12-30T10:00:00+09:00", "offer_link_click", "v_1"),
+                line("2025-12-29T10:00:00+09:00", "survey_answer", "v_old")));
+        SurveyEligibility e = new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), CLOCK);
+        assertEquals(1, e.count("v_1").days());
+        assertEquals(1, e.count("v_1").conversions());
+        assertEquals("2025-12-30", e.count("v_1").firstDay());
+        assertFalse(e.count("v_old").answered());
+        assertEquals(1, e.audience(1, 1, 0, 0, TODAY, java.util.Set.of()).visitors());
     }
 }

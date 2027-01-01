@@ -14,6 +14,10 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -28,8 +32,8 @@ import java.util.Set;
  *
  * <p>방문자별 집계를 메모리에 들고, 원장에서 새로 붙은 줄만 읽어 더한다(2026-10-14). 예전엔
  * 판정마다 파일 전체를 훑었는데(08-29 38,791줄, 1초 미만) 웹이 첫 화면마다 판정을 물어서 원장이
- * 34만 줄이 되자 한 번에 1.9초가 걸렸다. 집계는 원장에서만 만든다 - 파일이 짧아지면(갈아끼움)
- * 비우고 처음부터 다시 읽으므로 원장과 따로 놀 자리가 없다.
+ * 34만 줄이 되자 한 번에 1.9초가 걸렸다. 집계는 방문자 표({@link VisitorTable}, 원본을 지운 날)와 원장(그다음 날부터)에서만
+ * 만든다 - 파일이 짧아지면(갈아끼움) 처음부터 다시 읽으므로 원장과 따로 놀 자리가 없다. 방문 날짜는 1년까지만 센다.
  */
 @Component
 public class SurveyEligibility {
@@ -41,6 +45,8 @@ public class SurveyEligibility {
 
     public static final int MIN_DAYS = 7;
     public static final int MIN_CONVERSIONS = 5;
+    /** 집계에 두는 방문자 수의 상한. */
+    static final int MAX_VISITORS = 200_000;
 
     private final EventLog eventLog;
     private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
@@ -51,17 +57,25 @@ public class SurveyEligibility {
     private final EventLogSnapshot snapshot;   // null이면 꺼짐(지금까지와 같은 동작)
     private boolean restored;
     private long savedAt = System.nanoTime();
-    private long savedOffset = -1;
+    private JsonNode savedPosition;
 
-    public SurveyEligibility(EventLog eventLog) {
-        this(eventLog, false);
+    private final Clock clock;
+    private final int maxVisitors;
+    private boolean capWarned;
+
+    public SurveyEligibility(EventLog eventLog, Clock clock) {
+        this(eventLog, clock, false, MAX_VISITORS);
     }
 
     @Autowired
-    public SurveyEligibility(EventLog eventLog,
-                             @Value("${analytics.snapshot.enabled:true}") boolean snapshotEnabled) {
+    public SurveyEligibility(EventLog eventLog, Clock clock,
+                             @Value("${analytics.snapshot.enabled:true}") boolean snapshotEnabled,
+                             @Value("${discount.survey.max-visitors:" + MAX_VISITORS + "}") int maxVisitors) {
         this.eventLog = eventLog;
-        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.path(), "survey", 2) : null;
+        this.clock = clock;
+        this.maxVisitors = maxVisitors;
+        // 3: 전환을 날짜별로 세고 자리를 파일마다 적는다(ADR-011)
+        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.files(), "survey", 3) : null;
     }
 
     /**
@@ -108,13 +122,22 @@ public class SurveyEligibility {
     /** 방문자 하나의 집계. 원장에서 읽은 자리까지의 값이다. */
     private static final class Tally {
         final Set<String> days = new HashSet<>();
-        int conversions;
+        /** 날짜 -> 전환 수. 1년이 지난 날을 뺄 수 있게 날짜별로 든다. */
+        final Map<String, Integer> clicks = new HashMap<>();
+        /** 이 방문자의 줄이 있던 마지막 날. 개발 접속만 있는 방문자는 days가 비어 있어 따로 든다. */
+        String last;
         boolean answered;
         boolean dev;
+
+        void seen(String day) {
+            if (last == null || last.compareTo(day) < 0) last = day;
+        }
     }
 
-    private final Map<String, Tally> tallies = new HashMap<>();
-    private long offset;
+    private Map<String, Tally> tallies = new HashMap<>();
+    private EventLogPosition position;
+    private long erasures;
+    private String expiredFor;
 
     public synchronized Counts count(String visitorId) {
         if (visitorId == null || visitorId.isBlank()) return NONE;
@@ -123,10 +146,8 @@ public class SurveyEligibility {
         } catch (IOException e) {
             // 원장을 못 읽으면 대상이 아니라고 본다. 설문이 안 뜨는 것은
             // 사용자에게 아무 손해가 없지만, 500을 던지면 화면 전체가 흔들린다.
-            // 반쯤 더한 집계는 버리고 다음 판정에서 처음부터 다시 읽는다.
+            // 집계와 읽은 자리는 늘 맞으므로 그대로 두고 다음 판정에서 이어 읽는다.
             log.error("원장을 읽지 못해 설문 대상 판정을 건너뛴다: {}", eventLog.path(), e);
-            tallies.clear();
-            offset = 0;
             return NONE;
         }
         Tally t = tallies.get(visitorId);
@@ -138,7 +159,7 @@ public class SurveyEligibility {
     private static Counts counts(Tally t) {
         String first = t.days.stream().min(String::compareTo).orElse(null);
         String last = t.days.stream().max(String::compareTo).orElse(null);
-        return new Counts(t.days.size(), t.conversions, t.answered, t.dev, first, last);
+        return new Counts(t.days.size(), t.clicks.values().stream().mapToInt(Integer::intValue).sum(), t.answered, t.dev, first, last);
     }
 
     /**
@@ -160,8 +181,6 @@ public class SurveyEligibility {
             catchUp();
         } catch (IOException e) {
             log.error("원장을 읽지 못해 설문 대상 수를 세지 못한다: {}", eventLog.path(), e);
-            tallies.clear();
-            offset = 0;
             return new Audience(false, null, null, 0, 0);
         }
         int eligible = 0, answered = 0, dev = 0;
@@ -191,50 +210,96 @@ public class SurveyEligibility {
     /** 내릴 때 한 번 더 써서 다음 기동이 이어 읽을 줄을 줄인다. */
     @PreDestroy
     public synchronized void saveSnapshot() {
-        if (snapshot == null || offset == savedOffset) return;
-        snapshot.save(offset, state());
-        savedOffset = offset;
+        if (snapshot == null || position == null || position.sameAs(savedPosition)) return;
+        snapshot.save(position, erasures, state());
+        savedPosition = position.toJson();
         savedAt = System.nanoTime();
     }
 
     private void catchUp() throws IOException {
-        if (!restored) {
-            restored = true;
-            restore();
+        if (position == null) start(true);
+        if (!eventLog.readNew(position, null, this::add)) {
+            log.warn("원장이 갈아끼워져 처음부터 다시 센다: {}", eventLog.path());
+            start(false);
+            if (!eventLog.readNew(position, null, this::add)) throw new IOException("원장이 읽는 중에 바뀌었다");
         }
-        long next = eventLog.readFrom(offset, this::add);
-        if (next < 0) {
-            tallies.clear();
-            next = eventLog.readFrom(0, this::add);
-        }
-        offset = next;
+        expire();
         if (snapshot != null && System.nanoTime() - savedAt > SAVE_EVERY_NANOS) saveSnapshot();
     }
 
-    private void restore() {
-        if (snapshot == null) return;
-        JsonNode n = snapshot.load();
-        if (n == null) return;
+    /** 스냅샷이 맞으면 거기서, 아니면 방문자 표에서 시작한다. 표를 못 읽으면 던지고 지금 집계를 그대로 둔다. */
+    private void start(boolean fromSnapshot) throws IOException {
+        VisitorTable table = VisitorTable.load(eventLog.files());
+        erasures = eventLog.files().erasures();
+        expiredFor = null;
+        if (fromSnapshot && restore()) return;
+        tallies = new HashMap<>();
+        table.rows().forEach((id, row) -> {
+            Tally t = tally(id);
+            if (t == null) return;
+            t.days.addAll(row.days());
+            t.clicks.putAll(row.clicks());
+            t.last = row.last();
+            t.answered = row.answered();
+            t.dev = row.dev();
+        });
+        position = new EventLogPosition(table.through());
+    }
+
+    /** 1년이 지난 날짜를 빼고, 남은 날짜가 없는 방문자를 지운다. 날짜가 바뀔 때 한 번 돈다. */
+    private void expire() {
+        String oldest = VisitorTable.oldestKept(LocalDate.now(clock.withZone(VisitorTable.KST)));
+        if (oldest.equals(expiredFor)) return;
+        expiredFor = oldest;
+        tallies.values().removeIf(t -> {
+            t.days.removeIf(d -> d.compareTo(oldest) < 0);
+            t.clicks.keySet().removeIf(d -> d.compareTo(oldest) < 0);
+            return t.last != null && t.last.compareTo(oldest) < 0;
+        });
+    }
+
+    /**
+     * 방문자의 집계. 상한에 닿으면 처음 보는 번호만 받지 않고(null) 이미 있는 방문자는 계속 센다.
+     */
+    private Tally tally(String visitorId) {
+        Tally t = tallies.get(visitorId);
+        if (t != null) return t;
+        if (tallies.size() >= maxVisitors) {
+            if (!capWarned) log.warn("설문 판정 집계의 방문자가 상한 {}명에 닿아 새 방문자를 더 세지 않는다", maxVisitors);
+            capWarned = true;
+            return null;
+        }
+        t = new Tally();
+        tallies.put(visitorId, t);
+        return t;
+    }
+
+    private boolean restore() {
+        if (snapshot == null) return false;
+        EventLogSnapshot.Loaded saved = snapshot.load();
+        if (saved == null) return false;
         try {
             Map<String, Tally> loaded = new HashMap<>();
-            for (Map.Entry<String, JsonNode> e : n.path("state").path("visitors").properties()) {
+            for (Map.Entry<String, JsonNode> e : saved.state().path("visitors").properties()) {
+                if (loaded.size() >= maxVisitors) break;
                 JsonNode v = e.getValue();
                 Tally t = new Tally();
                 for (JsonNode d : v.get(0)) t.days.add(d.asString());
-                t.conversions = v.get(1).asInt();
+                for (Map.Entry<String, JsonNode> c : v.get(1).properties()) t.clicks.put(c.getKey(), c.getValue().asInt());
                 t.answered = v.get(2).asBoolean();
                 t.dev = v.get(3).asBoolean();
+                t.last = v.get(4).asString(null);
                 loaded.put(e.getKey(), t);
             }
-            tallies.putAll(loaded);
-            offset = n.path("offset").asLong();
-            savedOffset = offset;
+            tallies = loaded;
+            position = saved.position();
+            savedPosition = position.toJson();
             savedAt = System.nanoTime();
-            log.info("설문 판정 스냅샷에서 이어 읽는다: 자리 {}, 방문자 {}명", offset, loaded.size());
+            log.info("설문 판정 스냅샷에서 이어 읽는다: 방문자 {}명", loaded.size());
+            return true;
         } catch (RuntimeException e) {
             log.warn("설문 판정 스냅샷 내용이 깨져 처음부터 읽는다: {}", e.toString());
-            tallies.clear();
-            offset = 0;
+            return false;
         }
     }
 
@@ -245,7 +310,9 @@ public class SurveyEligibility {
             tools.jackson.databind.node.ArrayNode a = vs.putArray(id);
             tools.jackson.databind.node.ArrayNode days = a.addArray();
             t.days.forEach(days::add);
-            a.add(t.conversions).add(t.answered).add(t.dev);
+            tools.jackson.databind.node.ObjectNode clicks = a.addObject();
+            t.clicks.forEach(clicks::put);
+            a.add(t.answered).add(t.dev).add(t.last);
         });
         return st;
     }
@@ -255,6 +322,7 @@ public class SurveyEligibility {
         if (node == null) return;
         String visitorId = text(node, "visitorId");
         if (visitorId == null) return;
+        String day = day(text(node, "ts"));
         // 개발 트래픽과 크롤러는 사람이 아니다. 집계에서 빼는 규칙은
         // experiments.py와 같다.
         //
@@ -266,11 +334,15 @@ public class SurveyEligibility {
         // 하나가 전환 322회로 1위였다). 한 번이라도 개발 트래픽을
         // 보낸 브라우저는 사람이 아니라고 보고 통째로 뺀다.
         if (node.path("dev").asBoolean(false)) {
-            tallies.computeIfAbsent(visitorId, k -> new Tally()).dev = true;
+            Tally t = tally(visitorId);
+            if (t == null) return;
+            t.dev = true;
+            if (day != null) t.seen(day);
             return;
         }
         if (node.hasNonNull("bot")) return;
-        Tally t = tallies.computeIfAbsent(visitorId, k -> new Tally());
+        Tally t = tally(visitorId);
+        if (t == null) return;
 
         String event = text(node, "event");
         // 보상을 못 받은 응답(rewarded=false)은 답한 것으로 안 친다 —
@@ -283,15 +355,26 @@ public class SurveyEligibility {
             t.answered = true;
         }
 
-        String ts = text(node, "ts");
-        if (ts != null) {
-            try {
-                t.days.add(java.time.OffsetDateTime.parse(ts).atZoneSameInstant(java.time.ZoneId.of("Asia/Seoul")).toLocalDate().toString());
-            } catch (java.time.format.DateTimeParseException ignored) {
-                // 그 줄의 날짜만 건너뛴다. 이벤트 수(전환, 답함)는 그대로 센다.
-            }
+        if (day != null) {
+            t.days.add(day);
+            t.seen(day);
         }
-        if (CONVERSIONS.contains(event)) t.conversions++;
+        if (CONVERSIONS.contains(event)) {
+            // 시각을 못 읽은 줄은 접속일로 세지 않지만 전환은 센다. 그 방문자의 마지막 날에 붙인다.
+            String on = day != null ? day : t.last != null ? t.last : LocalDate.now(clock.withZone(VisitorTable.KST)).toString();
+            t.clicks.merge(on, 1, Integer::sum);
+            t.seen(on);
+        }
+    }
+
+    /** 시각의 서울 날짜. 못 읽으면 null. */
+    private static String day(String ts) {
+        if (ts == null) return null;
+        try {
+            return OffsetDateTime.parse(ts).atZoneSameInstant(VisitorTable.KST).toLocalDate().toString();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private JsonNode parse(String line) {

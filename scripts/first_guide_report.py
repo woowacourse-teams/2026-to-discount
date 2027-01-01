@@ -9,6 +9,7 @@ docs/metrics/HOME-AB-20261014.md 상세 1(강제 안 선택, 안 기록 없음, 
 """
 import argparse
 import collections
+import contextlib
 import datetime as dt
 import json
 import os
@@ -43,7 +44,7 @@ def collect(src):
     first, sess, days, home, forced, no_sid = ({}, collections.defaultdict(list), collections.defaultdict(set), {},
                                                set(), set())
     last_ts = ""
-    with open(src, encoding="utf-8") as f:
+    with contextlib.closing(ex.ledger_lines(src, ex.visitor_table(src)["through"])) as f:
         for line in f:
             try:
                 e = json.loads(line)

@@ -46,6 +46,8 @@ api/src/main/java/com/discounttracker/analytics/ClientFingerprint.java
 api/src/main/java/com/discounttracker/analytics/CrawlerName.java
 api/src/main/java/com/discounttracker/analytics/EventController.java
 api/src/main/java/com/discounttracker/analytics/EventLog.java
+api/src/main/java/com/discounttracker/analytics/EventLogFiles.java
+api/src/main/java/com/discounttracker/analytics/EventLogPosition.java
 api/src/main/java/com/discounttracker/analytics/EventLogSnapshot.java
 api/src/main/java/com/discounttracker/analytics/EventRateLimiter.java
 api/src/main/java/com/discounttracker/analytics/GifticonStore.java
@@ -72,6 +74,7 @@ api/src/main/java/com/discounttracker/analytics/SurveyService.java
 api/src/main/java/com/discounttracker/analytics/SurveySettings.java
 api/src/main/java/com/discounttracker/analytics/SurveyText.java
 api/src/main/java/com/discounttracker/analytics/VisitEvent.java
+api/src/main/java/com/discounttracker/analytics/VisitorTable.java
 api/src/main/java/com/discounttracker/banner/Banner.java
 api/src/main/java/com/discounttracker/banner/BannerAmount.java
 api/src/main/java/com/discounttracker/banner/BannerCatalog.java
@@ -144,6 +147,7 @@ api/src/test/java/com/discounttracker/analytics/AuditAnalyticsTest.java
 api/src/test/java/com/discounttracker/analytics/ClientFingerprintTest.java
 api/src/test/java/com/discounttracker/analytics/CrawlerNameTest.java
 api/src/test/java/com/discounttracker/analytics/EventControllerTest.java
+api/src/test/java/com/discounttracker/analytics/EventLogDailyTest.java
 api/src/test/java/com/discounttracker/analytics/EventLogSnapshotTest.java
 api/src/test/java/com/discounttracker/analytics/EventLogTest.java
 api/src/test/java/com/discounttracker/analytics/GifticonStoreTest.java
@@ -245,6 +249,7 @@ api/src/test/resources/contracts/fixtures/history.json
 api/src/test/resources/contracts/offer-cases.json
 api/src/test/resources/contracts/platforms.json
 api/src/test/resources/contracts/survey-settings-response.json
+api/src/test/resources/contracts/visitor-table-case.json
 api/src/test/resources/history-contract.json
 api/src/test/resources/reports/legacy-reports.jsonl
 web/.env.example
@@ -530,7 +535,7 @@ flowchart TB
 
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
-| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 246 |
+| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 251 |
 | `web/` | 브랜드 비교 UI와 행동 이벤트 | 236 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
@@ -543,7 +548,7 @@ flowchart TB
 
 | 패키지 | 책임 | Java 소스 수 |
 |---|---|---:|
-| `analytics/` | 행동 이벤트 수집과 트래픽 집계 | 31 |
+| `analytics/` | 행동 이벤트 수집과 트래픽 집계 | 34 |
 | `banner/` | 당일 행사 로드와 날짜 판정 | 6 |
 | `brand/` | 대표명, 별칭, 카테고리, 플랫폼 링크 | 3 |
 | `comparison/` | 브랜드 단위 결합과 정렬 | 2 |

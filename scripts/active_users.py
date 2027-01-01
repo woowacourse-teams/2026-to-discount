@@ -58,6 +58,11 @@ def buckets(rows, people, active_events=ACTIVE_EVENTS):
         visited[day].add(vid)
         if event in active_events:
             active[day].add(vid)
+    for vid in keep:                    # 원본을 지운 날은 방문자 표에서 온다
+        for day in people[vid].table_days:
+            visited[day].add(vid)
+        for day in people[vid].table_clicks:
+            active[day].add(vid)
     return visited, active
 
 

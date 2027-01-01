@@ -27,13 +27,17 @@ hover:hover를 보고하기 때문이다. 지금 규칙은 세션 전체를 봐�
 """
 import argparse
 import collections
+import contextlib
 import datetime
 import json
 from urllib.parse import unquote
 import math
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tarfile
 import time
 
 CACHE_MAX_AGE = 6 * 3600  # 초. 같은 날 여러 번 묻는 분석은 캐시를 쓴다.
@@ -77,7 +81,8 @@ DESKTOP_WIDTH = 800
 class Visitor:
     __slots__ = ("id", "dev", "widths", "devices", "referrers", "visits",
                  "days", "sessions", "events", "variant", "dwell",
-                 "bot", "first_ts", "ips", "sess_widths")
+                 "bot", "first_ts", "ips", "sess_widths", "table_days",
+                 "table_clicks", "judged")
 
     def __init__(self, vid):
         self.id = vid
@@ -96,6 +101,10 @@ class Visitor:
         self.first_ts = None  # 소급 판정용 — 언제 처음 나타났나
         self.variant = None
         self.dwell = 0
+        # 아래 셋은 방문자 표에서 온 값(원본을 지운 날). 원본 줄에는 없다.
+        self.table_days = set()
+        self.table_clicks = {}   # 날짜 -> 할인 링크와 배너 클릭 수
+        self.judged = None       # 원본이 있을 때 내린 판정(resize, bot, person)
 
     @property
     def returning(self):
@@ -105,6 +114,10 @@ class Visitor:
         """명시 표시가 있거나, 한 세션 안에서 창 크기를 바꿔 가며 봤거나."""
         if self.dev:
             return "명시(?dev=1)"
+        if self.judged == "resize":
+            return "창 조절(방문자 표)"
+        if self.judged:     # bot, person: 지운 원본까지 보고 내린 판정이 남은 줄만 본 판정보다 앞선다
+            return None
         # 전체 기간 폭이 아니라 한 세션 안에서 바뀐 폭만 본다. 모니터 두 대, 다른 날,
         # 폰 회전, 인앱 뷰포트는 사람이다(#511 회귀).
         if "mobile" in self.devices:
@@ -128,15 +141,119 @@ def kst_day(ts):
     return (t.astimezone(_KST) if t.tzinfo else t).date().isoformat()
 
 
+# ---- 원장 파일 ---------------------------------------------------------
+#
+# 자리와 읽는 순서는 API의 EventLogFiles.java와 같다. 한쪽만 바꾸면 같은 줄을 두 번 세거나 빠뜨린다.
+#
+#   events.jsonl                    한 파일로 쓰던 때의 기록
+#   events/2027-01-04.jsonl         그날(한국 날짜) 서버가 쓴 기록
+#   events/before/2026-08-01.jsonl  events.jsonl을 날짜로 나눈 것. 나누기를 끝낸 뒤에만 읽는다
+#   events/before/whole.jsonl       나누기를 끝낸 events.jsonl(읽지 않는다). done.json은 이것을 지운 뒤의 표시
+#   events/purged.json              여기 적힌 날까지는 원본이 없고 방문자 표에만 있다
+#   visitor-table.json              방문자 표. through까지 담겼으므로 원본은 그다음 날부터 읽는다
+
+DAY_FILE = re.compile(r"(\d{4}-\d{2}-\d{2})\.jsonl")
+TABLE_VERSION = 1
+
+
+def ledger_dir(src):
+    src = os.fspath(src)
+    return src[:-len(".jsonl")] if src.endswith(".jsonl") else src + ".d"
+
+
+def visitor_table(src):
+    """방문자 표. 원본을 지운 적이 없으면 표가 없어도 된다(빈 표). 지웠는데 없거나 덜 담겼으면 멈춘다."""
+    purged = os.path.join(ledger_dir(src), "purged.json")
+    through = None
+    if os.path.exists(purged):
+        with open(purged, encoding="utf-8") as fh:
+            through = json.load(fh)["through"]
+    path = os.path.join(os.path.dirname(os.path.abspath(src)), "visitor-table.json")
+    if not os.path.exists(path):
+        if through:
+            raise SystemExit("원본을 %s까지 지웠는데 방문자 표가 없다: %s" % (through, path))
+        return {"through": None, "visitors": {}, "totals": {}}
+    with open(path, encoding="utf-8") as fh:
+        table = json.load(fh)
+    if table["version"] != TABLE_VERSION or (through and table["through"] < through):
+        raise SystemExit("방문자 표의 버전이나 날짜가 원본을 지운 기록과 맞지 않는다: %s" % path)
+    return table
+
+
+def ledger_files(src, through=None):
+    """읽을 파일을 날짜순으로. through까지는 방문자 표에 있으니 뺀다. 하나도 없으면 0건이 아니라 오류다."""
+    src, folder = os.fspath(src), ledger_dir(src)
+    before = os.path.join(folder, "before")
+
+    def days(where):
+        names = os.listdir(where) if os.path.isdir(where) else []
+        found = sorted(m.group(1) for m in map(DAY_FILE.fullmatch, names) if m)
+        return [os.path.join(where, d + ".jsonl") for d in found if not through or d > through]
+
+    split = any(os.path.exists(os.path.join(before, f)) for f in ("whole.jsonl", "done.json"))
+    files = (days(before) if split else []) + ([src] if os.path.exists(src) else []) + days(folder)
+    if not files:
+        raise FileNotFoundError("원장이 없다: %s" % src)
+    return files
+
+
+def ledger_lines(src, through=None):
+    for path in ledger_files(src, through):
+        with open(path, encoding="utf-8") as fh:
+            yield from fh
+
+
+def add_counts(a, b, sign=1):
+    """숫자만 든 겹친 dict 둘을 칸마다 더한다. 원본을 지운 날의 몫(방문자 표의 totals)을 지금 센 값에 더할 때 쓴다."""
+    out = dict(a)
+    for k, v in b.items():
+        if isinstance(v, dict):
+            out[k] = add_counts(out.get(k, {}), v, sign)
+        else:
+            out[k] = out.get(k, 0) + sign * v
+    return out
+
+
+def judge(v, judged):
+    v.judged = judged
+    if judged == "bot" and v.bot is None:
+        v.bot = "table"
+
+
+def merge_table(people, table, until=None):
+    """방문자 표를 방문자에 더한다. 원본 줄(rows)에는 넣지 않는다. 브랜드, 시각, 세션은 표에 없다."""
+    for vid, row in table["visitors"].items():
+        if vid in SYNTHETIC:
+            continue
+        days = {d for d in row.get("days", ()) if not until or d < until}
+        if not days and (until or not row.get("dev")):
+            # 판정만 남긴 방문자다. 원본에 줄이 남아 있을 때만 쓰고, 방문자를 새로 만들지 않는다.
+            if row.get("judged") and vid in people:
+                judge(people[vid], row["judged"])
+            continue
+        v = people.get(vid)
+        if v is None:
+            v = people[vid] = Visitor(vid)
+        v.dev = v.dev or bool(row.get("dev"))
+        judge(v, row.get("judged"))
+        v.table_days = days
+        v.table_clicks = {d: n for d, n in row.get("clicks", {}).items() if not until or d < until}
+        v.days |= days or {row["last"]}
+
+
 def load(src, until=None):
     """원장을 방문자 단위로 접는다. 이벤트 원문은 들고 있지 않는다.
 
     until(YYYY-MM-DD)을 주면 그날 앞(KST 날짜 기준)까지만 읽는다. 지난
     주의 스냅샷을 그 시점 원장으로 다시 만들 때 쓴다.
+
+    원본을 지운 날은 방문자의 방문 날짜와 클릭 수만 방문자 표에서 온다.
+    rows에는 원본이 있는 날의 줄만 있다.
     """
+    table = visitor_table(src)
     people = {}
     rows = []  # (날짜, 방문자, 이벤트, props, 시각, 세션, 경로)
-    with open(src, encoding="utf-8") as fh:
+    with contextlib.closing(ledger_lines(src, table["through"])) as fh:
         for line in fh:
             line = line.strip()
             if not line:
@@ -195,9 +312,13 @@ def load(src, until=None):
             rows.append((day, vid, e.get("event"), e.get("props") or {},
                          e.get("ts") or "", e.get("sessionId") or "",
                          e.get("path") or ""))
+    merge_table(people, table, until)
     mark_crawler_bursts(people)
     mark_idle_reloaders(people)
     return people, rows
+
+
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".events", "events.jsonl")
 
 
 def fetch(src):
@@ -205,18 +326,41 @@ def fetch(src):
         return src
     # 캐시가 있으면 영영 다시 안 받던 탓에 2026-10-15 사본 하나로 주간
     # 스냅샷 6개(10-05~11-09)가 같은 값을 찍었다. 오래되면 새로 받는다.
-    cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".events.jsonl")
-    fresh = os.path.exists(cache) and time.time() - os.path.getmtime(cache) < CACHE_MAX_AGE
+    cache = os.path.dirname(CACHE)
+    fresh = os.path.isdir(cache) and time.time() - os.path.getmtime(cache) < CACHE_MAX_AGE
     if not fresh:
         print("원장을 받아온다 (%s)" % REMOTE_HOST, file=sys.stderr)
-        # 받다 끊기면 반쪽 파일이 캐시로 남지 않게 임시 파일에 받고 바꾼다.
+        # 받다 끊기면 반쪽 사본이 캐시로 남지 않게 임시 폴더에 받고 바꾼다.
         tmp = cache + ".part"
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        where, name = os.path.split(REMOTE_PATH)
+        # 나누기를 끝냈다는 표시가 있을 때만 옛 파일을 빼고 받는다. 표시 없이 빼면 나눈 파일을 읽지 않아 그만큼이 조용히 빠진다.
+        remote = ("cd '%s' && tar -czf - $(test -e '%s/before/done.json' && echo --exclude=whole.jsonl)"
+                  " $(ls -d '%s' '%s' visitor-table.json 2>/dev/null)"
+                  % (where, ledger_dir(name), name, ledger_dir(name)))
         # 윈도에는 /dev/stdout이 없어 scp가 매번 실패했다(2026-12-03 예약 실행). 파일로 바로 받는다.
-        subprocess.check_call(
-            ["scp", "-q", "-i", REMOTE_KEY, "-o", "StrictHostKeyChecking=accept-new",
-             "%s:%s" % (REMOTE_HOST, REMOTE_PATH), tmp])
+        packed = os.path.join(tmp, "ledger.tar.gz")
+        with open(packed, "wb") as out:
+            code = subprocess.call(
+                ["ssh", "-i", REMOTE_KEY, "-o", "StrictHostKeyChecking=accept-new", REMOTE_HOST, remote],
+                stdout=out)
+        # tar의 1은 "담는 사이에 파일이 자랐다"이다. 서버가 계속 이어 쓰는 파일이라 정상이다.
+        if code not in (0, 1):
+            raise SystemExit("원장을 받지 못했다(종료 코드 %d)" % code)
+        with tarfile.open(packed) as tar:
+            tar.extractall(tmp, filter="data")
+        os.remove(packed)
+        if name != os.path.basename(CACHE):
+            raise SystemExit("원장 이름이 events.jsonl이 아니다: %s" % name)
+        ledger_files(os.path.join(tmp, name), visitor_table(os.path.join(tmp, name))["through"])
+        drop_cache()
         os.replace(tmp, cache)
-    return cache
+    return CACHE
+
+
+def drop_cache():
+    shutil.rmtree(os.path.dirname(CACHE), ignore_errors=True)
 
 
 # ---- 통계 -------------------------------------------------------------
@@ -299,7 +443,8 @@ def mark_crawler_bursts(people):
     """이름 없는 옛 봇을 되짚어 표시한다. 표시만 하고 지우지 않는다."""
     by_width = collections.defaultdict(list)
     for v in people.values():
-        if v.bot or not v.first_ts or len(v.widths) != 1:
+        # 방문자 표에 있으면 처음 온 사람이 아니다. 원본의 첫 줄이 처음 나타난 때가 아니라서 여기서 빼지 않으면 사람이 봇이 된다.
+        if v.bot or v.judged or v.table_days or not v.first_ts or len(v.widths) != 1:
             continue
         by_width[next(iter(v.widths))].append(v)
 
@@ -332,9 +477,9 @@ IDLE_MIN_SESSIONS_PER_DAY = 20
 def mark_idle_reloaders(people):
     """동작 없이 하루 20세션 넘게 여는 방문자를 봇으로 표시한다. 지우지 않는다(--include-bots)."""
     for v in people.values():
-        if v.bot or len(v.sessions) < IDLE_MIN_SESSIONS:
+        if v.bot or v.judged or len(v.sessions) < IDLE_MIN_SESSIONS:
             continue
-        if any(n for e, n in v.events.items() if e not in IDLE_ACTIONLESS):
+        if v.table_clicks or any(n for e, n in v.events.items() if e not in IDLE_ACTIONLESS):
             continue
         if len(v.sessions) / max(1, len(v.days)) >= IDLE_MIN_SESSIONS_PER_DAY:
             v.bot = "idle-reload"

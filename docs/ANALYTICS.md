@@ -212,16 +212,19 @@ python scripts/experiments.py --help                      # 나머지 명령
 ### 자체 원장: 단일 진실
 
 ```
-서버  <서버>/delivery-discount-api/data/events.jsonl
+서버  <서버>/delivery-discount-api/data/events/YYYY-MM-DD.jsonl   (한국 날짜로 하루 한 파일)
+      <서버>/delivery-discount-api/data/events.jsonl              (한 파일로 쓰던 때의 기록)
 형식  한 줄 = 이벤트 하나 (JSONL)
 ```
+
+`scripts/experiments.py`가 파일을 날짜순으로 모아 읽고, 원본을 지운 날의 방문자별 값은 `visitor-table.json`에서 더한다. 자리와 순서는 [ADR-011](../api/docs/decisions/ADR-011-event-log-incremental-read.md)에 있다. 아래처럼 `jq`로 직접 볼 때는 두 자리를 함께 준다.
 
 ```bash
 # 집계 (개발 트래픽 제외는 기본값)
 python scripts/experiments.py segments
 
 # 직접 볼 때
-ssh <서버> "jq -c 'select(.dev != true)' <서버>/delivery-discount-api/data/events.jsonl"
+ssh <서버> "jq -c 'select(.dev != true)' <서버>/delivery-discount-api/data/events/*.jsonl"
 ```
 
 ### PostHog: 탐색용
@@ -290,7 +293,7 @@ GROUP BY entry_from
 원장에서는:
 
 ```bash
-ssh <서버> "jq -r 'select(.dev != true and .event == \"page_view\" and .props.entryFrom == \"resume\") | .visitorId' <서버>/delivery-discount-api/data/events.jsonl | sort -u | wc -l"
+ssh <서버> "jq -r 'select(.dev != true and .event == \"page_view\" and .props.entryFrom == \"resume\") | .visitorId' <서버>/delivery-discount-api/data/events/*.jsonl | sort -u | wc -l"
 ```
 
 - 재방문은 새 세션이라 안 센다. 같은 사람이 이력서 링크를 두 번 열면 세션 둘, 방문자 하나다.

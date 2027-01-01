@@ -63,22 +63,21 @@ class EventLogTest {
     @Test
     void readFromGivesOnlyCompleteNewLines(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("events.jsonl");
-        EventLog log = new EventLog(file.toString(), new ObjectMapper());
-        assertEquals(0, log.readFrom(0, l -> fail("파일이 없으면 줄도 없다")));
+        assertEquals(0, EventLog.readFrom(file, 0, l -> fail("파일이 없으면 줄도 없다")));
 
         Files.writeString(file, "가\n나\n다", java.nio.charset.StandardCharsets.UTF_8);
         List<String> seen = new java.util.ArrayList<>();
-        long next = log.readFrom(0, seen::add);
+        long next = EventLog.readFrom(file, 0, seen::add);
         assertEquals(List.of("가", "나"), seen);
         assertEquals("가\n나\n".getBytes(java.nio.charset.StandardCharsets.UTF_8).length, next);
 
         Files.writeString(file, "라\n", java.nio.charset.StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
         seen.clear();
-        long after = log.readFrom(next, seen::add);
+        long after = EventLog.readFrom(file, next, seen::add);
         assertEquals(List.of("다라"), seen, "반쪽이던 줄이 끝나면 그때 한 줄로 온다");
         assertEquals(Files.size(file), after);
 
         Files.writeString(file, "새\n", java.nio.charset.StandardCharsets.UTF_8);
-        assertEquals(-1, log.readFrom(after, seen::add), "파일이 짧아졌으면 갈아끼운 것이다");
+        assertEquals(-1, EventLog.readFrom(file, after, seen::add), "파일이 짧아졌으면 갈아끼운 것이다");
     }
 }

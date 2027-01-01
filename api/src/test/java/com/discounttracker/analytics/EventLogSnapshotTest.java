@@ -57,7 +57,7 @@ class EventLogSnapshotTest {
     }
 
     private Map<String, Object> survey(Path log, boolean snap) {
-        SurveyEligibility e = new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), snap);
+        SurveyEligibility e = new SurveyEligibility(new EventLog(log.toString(), new ObjectMapper()), clock, snap, SurveyEligibility.MAX_VISITORS);
         e.warmUp();
         Map<String, Object> out = new HashMap<>();
         for (int i = 0; i < 40; i++) out.put("v" + i, e.count("v" + i));
