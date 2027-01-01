@@ -32,6 +32,7 @@ KNOWN_NON_READS = {
     ('web/scripts/api-repo.mjs', 'export function apiDir() {'): 'apiDir 정의',
     ('web/scripts/api-repo.mjs', 'return path.join(apiDir(), ...parts)'): 'apiFile 정의',
     ('web/src/ssrHome.test.js', "const ssr = await readFile(path.join(web, 'api', 'ssr.js'), 'utf8')"): 'web/api/ssr.js(웹 안의 Vercel 함수)를 읽는다',
+    ('web/src/ssrFallback.test.js', "entryPoints: [path.join(web, 'api', 'ssr.js')], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'silent',"): 'web/api/ssr.js(웹 안의 Vercel 함수)를 묶는다',
 }
 SKIP_DIRS = {'node_modules', 'dist', '.vercel'}
 SOURCE_SUFFIXES = {'.js', '.jsx', '.mjs', '.cjs'}

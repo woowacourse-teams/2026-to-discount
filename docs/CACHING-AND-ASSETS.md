@@ -14,7 +14,7 @@
 
 | 경로 | Cache-Control | 수명 |
 |---|---|---|
-| `/` | 브라우저 `public, max-age=0, must-revalidate`(ETag로 재검증), CDN `s-maxage=300, stale-while-revalidate=300`(`api/ssr.js`가 `CDN-Cache-Control`로 지정) | 브라우저 0초, CDN 최대 약 10분 |
+| `/` | 브라우저 `public, max-age=0, must-revalidate`(ETag로 재검증), CDN `s-maxage=300, stale-while-revalidate=300, stale-if-error=21600`(`api/ssr.js`가 `CDN-Cache-Control`로 지정) | 브라우저 0초, CDN 최대 약 10분. API가 멈추면 마지막 정상 화면을 최대 6시간 |
 | `/brand/(.*)` | `public, max-age=600, must-revalidate` | 10분 |
 | `/logos/(.*)` | `public, max-age=31536000, immutable` | 1년 |
 | `/platform-icons/(.*)` | `public, max-age=2592000, immutable` | 30일 |
