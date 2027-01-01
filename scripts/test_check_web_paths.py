@@ -4,6 +4,7 @@
 웹 검사가 안 돌고, 목록에만 있고 시험이 안 읽으면 쓸데없이 돈다. 둘 다 여기서 잡는다.
 PyYAML 은 구조 검사 워크플로에 설치되지 않으므로 쓰지 않는다.
 """
+import os
 import posixpath
 import re
 import unittest
@@ -20,11 +21,42 @@ STRING_ARG = re.compile(r"""['"]([^'"]+)['"]""")
 URL_TO_API = re.compile(r"""new URL\(\s*['"]([^'"]*\.\./api/[^'"]+)['"]\s*,\s*import\.meta\.url""")
 
 
+# 수집하는 두 꼴이 아닌데 api/ 를 가리킬 수 있는 글자. 'api' 조각, ../api 폴더, apiDir() 직접 호출.
+# ../api 뒤는 / 나 따옴표만 본다. '../../api.js'(web/src/api.js 가져오기)는 폴더가 아니다.
+API_HINT = re.compile(r"""['"]api['"]|\.\./api(?:/|['"])|\bapiDir\(""")
+# 위 글자가 있지만 api/ 저장소 파일을 읽는 자리가 아닌 줄. (파일, 앞뒤 공백을 뺀 줄) -> 이유.
+# 줄 단위로 둔다. 같은 파일에 새 읽기 자리가 생기면 그 줄은 여기 없으므로 실패한다.
+KNOWN_NON_READS = {
+    ('web/scripts/api-repo.mjs', "path.join(WEB, '..', 'api'),"): 'apiFile 이 쓰는 api 폴더 후보(apiFile 읽기는 따로 수집한다)',
+    ('web/scripts/api-repo.mjs', 'export function apiDir() {'): 'apiDir 정의',
+    ('web/scripts/api-repo.mjs', 'return path.join(apiDir(), ...parts)'): 'apiFile 정의',
+    ('web/src/ssrHome.test.js', "const ssr = await readFile(path.join(web, 'api', 'ssr.js'), 'utf8')"): 'web/api/ssr.js(웹 안의 Vercel 함수)를 읽는다',
+}
+SKIP_DIRS = {'node_modules', 'dist', '.vercel'}
+SOURCE_SUFFIXES = {'.js', '.jsx', '.mjs', '.cjs'}
+
+
 def web_sources():
-    web = ROOT / 'web'
-    yield from sorted((web / 'src').rglob('*.js'))
-    yield from sorted((web / 'src').rglob('*.jsx'))
-    yield from sorted((web / 'scripts').glob('*.mjs'))
+    """web/ 아래 모든 js 계열 파일(의존성, 빌드 결과 제외). npm test 가 도는 하위 폴더도 포함한다."""
+    found = []
+    for dirpath, dirnames, filenames in os.walk(ROOT / 'web'):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]  # node_modules 는 들어가지도 않는다
+        found += [Path(dirpath) / f for f in filenames if Path(f).suffix in SOURCE_SUFFIXES]
+    return sorted(found)
+
+
+def unknown_api_hints():
+    """api/ 를 가리킬 수 있는데 수집하는 두 꼴로 잡히지 않는 줄. (파일, 줄 번호, 줄)."""
+    result = []
+    for src in web_sources():
+        rel_src = src.relative_to(ROOT).as_posix()
+        for no, line in enumerate(src.read_text(encoding='utf-8').splitlines(), 1):
+            if not API_HINT.search(line) or URL_TO_API.search(line):
+                continue
+            if (rel_src, line.strip()) in KNOWN_NON_READS:
+                continue
+            result.append((rel_src, no, line.strip()))
+    return result
 
 
 def collect_read_paths():
@@ -84,6 +116,30 @@ class CheckWebPathsTest(unittest.TestCase):
         found = collect_read_paths()
         self.assertGreaterEqual(len(found), KNOWN_MIN, f'웹이 읽는 api 파일을 {len(found)}건만 찾았다(수집 정규식 점검): {sorted(found)}')
         self.assertIn('api/src/main/java/com/discounttracker/analytics/EventController.java', found)
+
+    def test_sources_include_nested_scripts(self):
+        # 양성 신호: npm test 가 직접 돌리는 하위 폴더 시험도 훑는다.
+        rels = {s.relative_to(ROOT).as_posix() for s in web_sources()}
+        self.assertIn('web/scripts/dev/load-tbt.test.mjs', rels)
+        self.assertIn('web/src/report.test.js', rels)
+        self.assertIn('web/scripts/api-repo.mjs', rels)
+        self.assertFalse(any('/node_modules/' in r for r in rels))
+
+    def test_no_unknown_api_read_form(self):
+        unknown = unknown_api_hints()
+        self.assertEqual(unknown, [], 'api/ 를 가리키는 줄인데 apiFile(...) 나 new URL(\'../../api/...\') 꼴이 아니다. '
+                         'apiFile 로 바꾸거나, 읽기가 아니면 KNOWN_NON_READS 에 이유와 함께 더한다: ' + repr(unknown))
+
+    def test_known_non_reads_still_present(self):
+        # 예외 목록이 낡으면 지워야 한다. 남은 예외는 실제 줄과 맞아야 한다.
+        present = set()
+        for src in web_sources():
+            rel_src = src.relative_to(ROOT).as_posix()
+            for line in src.read_text(encoding='utf-8').splitlines():
+                if API_HINT.search(line):
+                    present.add((rel_src, line.strip()))
+        stale = [k for k in KNOWN_NON_READS if k not in present]
+        self.assertEqual(stale, [], f'KNOWN_NON_READS 에 있지만 더는 없는 줄: {stale}')
 
     def test_read_files_exist(self):
         missing = [p for p in collect_read_paths() if not (ROOT / p).is_file()]
