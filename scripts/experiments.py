@@ -213,7 +213,7 @@ def fetch(src):
         tmp = cache + ".part"
         # 윈도에는 /dev/stdout이 없어 scp가 매번 실패했다(2026-12-03 예약 실행). 파일로 바로 받는다.
         subprocess.check_call(
-            ["scp", "-q", "-i", REMOTE_KEY, "-o", "StrictHostKeyChecking=no",
+            ["scp", "-q", "-i", REMOTE_KEY, "-o", "StrictHostKeyChecking=accept-new",
              "%s:%s" % (REMOTE_HOST, REMOTE_PATH), tmp])
         os.replace(tmp, cache)
     return cache
