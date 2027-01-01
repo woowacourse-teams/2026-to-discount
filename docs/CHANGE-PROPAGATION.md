@@ -385,6 +385,21 @@
 - **끊기면**: 클라우드가 커밋 없이 끝나거나, 물러났는데 꺼내 갈 곳이 없어 이슈가 멈춘다.
 - **막는 것**: 각자 시험뿐이다. `scripts/test_wf_shell_steps.py`, tracker `tests/test_local_implement.py`.
 
+## 22. 검사 작업 이름과 `/approve`의 필수 검사 (check job names)
+
+`/approve`는 PR이 바꾼 경로를 보고 어떤 검사가 성공해야 하는지 정한다(#623).
+
+| 자리 | 파일 |
+| --- | --- |
+| 작업 id(check run 이름) | `.github/workflows/check-api.yml`의 `check-api`, `check-web.yml`의 `check-web`. 구조 검사 `check-project-structure.yml`의 `check`는 그대로다 |
+| 요구하는 쪽 | `.github/workflows/wf-approve.yml`의 `required=`(`api/`면 `check-api`, `web/`이면 `check-web`)와 `VERDICT_JQ`의 `missing` |
+| 웹이 읽는 api 파일 | `check-web.yml`의 두 `paths` ↔ `web/`의 `apiFile(...)`, `new URL('../../api/...')` 읽기 |
+
+- **묶인 이유**: 이름 두 개를 작업 id와 판정이 각자 적는다(이름의 커네선스). 경로 목록은 시험이 읽는 파일과 맞아야 한다.
+- **끊기면**: 작업 id를 바꾸면 모든 `/approve`가 "필요한 검사가 없거나 성공하지 않았다"로 멈춘다. 웹 시험이 새 api 파일을 읽기 시작하는데 `paths`에 없으면 API만 바꾼 PR에서 웹 계약 시험이 안 돌고 초록 없이 병합된다.
+- **막는 것**: `scripts/test_wf_approve_verdict.py`(`RequiredChecksTest`, 요구 이름 계산과 missing 판정), `scripts/test_check_web_paths.py`(빠진 쪽, 남는 쪽, 0건 양성 신호, `web/` 아래 모든 js 계열 파일에서 `apiFile(...)`와 `new URL('../../api/...')`가 아닌 꼴로 api를 가리키는 줄). 작업 이름과 요구 이름은 `scripts/test_wf_approve_verdict.py`(`JobNameTest`)가 맞대고, 셸 단계째 판정(missing 안내, 파일 목록 실패나 빈 출력이면 단계 실패)은 `scripts/test_wf_approve_hold.py`(`RequiredCheckShellTest`)가 본다.
+- **순서**: 이름을 바꾸기 전에 연 PR은 `main`을 합쳐 검사를 다시 돌려야 `/approve`가 병합한다.
+
 ## 묶음을 줄이는 법
 
 적어 두는 것은 임시방편이다. 줄이는 수단은 넷이고, 위로 갈수록 좋다.
