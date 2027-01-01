@@ -37,7 +37,7 @@ function trial(req) {
   if (!query.has('failAt')) return null
   const seconds = (name) => Number.parseInt(query.get(name), 10) || 0
   return { cdn: `public, s-maxage=${seconds('fresh')}, stale-while-revalidate=${seconds('swr')}, stale-if-error=${seconds('sie')}`,
-    failed: Date.now() >= seconds('failAt') }
+    failed: Date.now() >= seconds('failAt') && Date.now() < (seconds('okAt') || Infinity) }
 }
 
 export default async function handler(_req, res) {
