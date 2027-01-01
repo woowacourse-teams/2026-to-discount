@@ -400,6 +400,19 @@
 - **막는 것**: `scripts/test_wf_approve_verdict.py`(`RequiredChecksTest`, 요구 이름 계산과 missing 판정), `scripts/test_check_web_paths.py`(빠진 쪽, 남는 쪽, 0건 양성 신호, `web/` 아래 모든 js 계열 파일에서 `apiFile(...)`와 `new URL('../../api/...')`가 아닌 꼴로 api를 가리키는 줄). 작업 이름과 요구 이름은 `scripts/test_wf_approve_verdict.py`(`JobNameTest`)가 맞대고, 셸 단계째 판정(missing 안내, 파일 목록 실패나 빈 출력이면 단계 실패)은 `scripts/test_wf_approve_hold.py`(`RequiredCheckShellTest`)가 본다.
 - **순서**: 이름을 바꾸기 전에 연 PR은 `main`을 합쳐 검사를 다시 돌려야 `/approve`가 병합한다.
 
+## 23. 푸시와 기프티콘 경로 (push and gifticon paths)
+
+푸시 발송과 기프티콘 지급 코드를 바꾼 PR은 자동으로 병합하지 않고 사람이 병합한다.
+
+| 자리 | 파일 |
+| --- | --- |
+| 막을 코드 | `api/src/main/java/com/discounttracker/`의 `push/`, `web/Push*`, `analytics/`의 `Gifticon*`, `Survey*`, `Pmf*` |
+| 경로로 가르는 쪽 | tracker `scripts/local_implement.py`의 `SENSITIVE_MONO` |
+
+- **묶인 이유**: 패키지 경로와 파일 이름 앞머리를 두 저장소가 따로 적는다.
+- **끊기면**: 패키지를 옮기거나 다른 이름으로 파일을 더하면 그 PR이 판정에서 빠져 사람 확인 없이 병합될 수 있다. 오류는 나지 않는다.
+- **막는 것**: 경로가 바뀐 것을 잡는 시험은 없다. 경로를 옮기거나 새 이름을 쓰는 PR에서 `SENSITIVE_MONO`를 먼저 고친다.
+
 ## 묶음을 줄이는 법
 
 적어 두는 것은 임시방편이다. 줄이는 수단은 넷이고, 위로 갈수록 좋다.
