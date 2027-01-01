@@ -35,8 +35,8 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -keyout k.pem -out c.pem -days 2 -subj /CN=localhost -addext "subjectAltName=DNS:localhost" 2>/dev/null
           python3 data.py ../web && mkdir /tmp/vb && python3 variants.py "$PWD/../web" /tmp/vb
           export NODE_EXTRA_CA_CERTS=$PWD/c.pem
-          node serve.mjs /tmp/vb/v0a,/tmp/vb/v0b:4810 /tmp/vb/v1a,/tmp/vb/v1b:4811 /tmp/vb/v2a,/tmp/vb/v2b:4812 /tmp/vb/v3a,/tmp/vb/v3b:4813 &
+          node serve.mjs /tmp/vb/v0a,/tmp/vb/v0b:4810 /tmp/vb/v1a,/tmp/vb/v1b:4811 /tmp/vb/v2a,/tmp/vb/v2b:4812 /tmp/vb/v3a,/tmp/vb/v3b:4813 /tmp/vb/v4a,/tmp/vb/v4b:4814 &
           export SPKI=$(openssl x509 -in c.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl base64)
           sleep 12
           google-chrome --version
-          node run.mjs ${{ matrix.net }} ${{ matrix.runs }} out.json 0,1,2,3 ${{ matrix.mode }}
+          node run.mjs ${{ matrix.net }} ${{ matrix.runs }} out.json 0,1,2,3,4 ${{ matrix.mode }}

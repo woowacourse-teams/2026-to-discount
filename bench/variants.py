@@ -1,4 +1,5 @@
-# 견줄 네 버전을 web/ 사본에 만든다. v0 지금, v1 모두 앱 번들에, v2 모두 따로 한 조각에, v3 첫 화면 몫만 서버 HTML에.
+# 견줄 네 버전을 web/ 사본에 만든다. v0 지금, v1 모두 앱 번들에, v2 모두 따로 한 조각에, v3 첫 화면 몫만 서버 HTML에,
+# v4 첫 화면 몫은 서버 HTML에 넣고 전체는 따로 한 조각에(v2 + v3).
 import shutil,os,sys,subprocess
 W,OUT=sys.argv[1],sys.argv[2]; GONE='스타벅스'
 def sub(p,*rs):
@@ -17,6 +18,11 @@ def v2(d):
 def v3(d):
     sub(f'{d}/api/ssr.js',("const ROOT_OPEN",open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'v3-head.js')).read()+"const ROOT_OPEN"),("body = inject(template, await render(data)","body = inject(template, inlineFirst(await render(data))"))
     sub(f'{d}/src/brandColor.js',("extractSeed(brandLogoSrc(brandName))","extractSeed([...document.images].find((i) => i.alt === brandName && i.src.startsWith('data:'))?.src ?? brandLogoSrc(brandName))"))
+def v4(d):
+    v2(d)
+    sub(f'{d}/src/logos.jsx',("src={inlineLogo(name) ?? undefined}","src={inlineLogo(name) ?? (import.meta.env.SSR ? src : undefined)}"))
+    head=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'v3-head.js')).read().replace("if (seen.size >= FIRST) return m;","if (seen.size >= FIRST) return '';")
+    sub(f'{d}/api/ssr.js',("const ROOT_OPEN",head+"const ROOT_OPEN"),("body = inject(template, await render(data)","body = inject(template, inlineFirst(await render(data))"))
 def plugin(d):
     sub(f'{d}/vite.config.js',("import { resolveApiBase } from './src/apiBase.js'","""import { resolveApiBase } from './src/apiBase.js'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -24,9 +30,9 @@ const logoData = { name: 'logo-data', resolveId: (id) => (id === 'virtual:logo-d
   load: (id) => id === '\\0logo-data' ? `export default ${JSON.stringify(Object.fromEntries(readdirSync('public/logos/webp').map((f) => [f.split('.')[0], 'data:image/webp;base64,' + readFileSync('public/logos/webp/' + f).toString('base64')])))}` : null }"""),("plugins: [react(), {","plugins: [react(), logoData, {"))
 env={**os.environ,'VITE_API_BASE_URL':'https://localhost:4801'}; ps=[]
 for side in 'ab':
-    for name,f in (('v0',None),('v1',v1),('v2',v2),('v3',v3)):
+    for name,f in (('v0',None),('v1',v1),('v2',v2),('v3',v3),('v4',v4)):
         d=f'{OUT}/{name}{side}'; shutil.copytree(W,d,ignore=shutil.ignore_patterns('node_modules','dist','dist-server')); os.symlink(os.path.abspath(f'{W}/node_modules'),f'{d}/node_modules')
-        if f in (v1,v2): plugin(d)
+        if f in (v1,v2,v4): plugin(d)
         if f: f(d)
         if side=='a':
             n=0
