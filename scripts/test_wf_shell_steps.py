@@ -28,8 +28,11 @@ def run(script, replies=(), cwd=None, **env):
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         cases = ''.join(f"  *{shlex.quote(k)}*) printf '%s\\n' {shlex.quote(out)}; exit {rc};;\n" for k, out, rc in replies)
-        (d / 'gh').write_text('#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "$GH_LOG"\n'
-                              f'case "$*" in\n{cases}  *) exit 0;;\nesac\n', encoding='utf-8', newline='\n')
+        # --input <파일>이 있으면 그 내용을 한 줄 JSON으로 호출 줄 끝에 덧붙인다. 같은 인자로 두 번 부르는 호출을 본문으로 가른다.
+        (d / 'gh').write_text('#!/usr/bin/env bash\nline="$*"; prev=""\n'
+                              'for a in "$@"; do if [ "$prev" = --input ]; then line="$line $(jq -c . "$a")"; fi; prev="$a"; done\n'
+                              'printf \'%s\\n\' "$line" >> "$GH_LOG"\n'
+                              f'case "$line" in\n{cases}  *) exit 0;;\nesac\n', encoding='utf-8', newline='\n')
         (d / 'gh').chmod(0o755)
         (d / 's.sh').write_text(script, encoding='utf-8', newline='\n')
         for f in ('calls', 'out'):
@@ -326,6 +329,344 @@ class PriorReviewInputTest(unittest.TestCase):
         self.assertIn('전체 리뷰: PR 파일 목록 실패', log)
         self.assertNotIn('rereview', env)
         self.assertEqual(self.files, {'prior-review.md': None, 'delta.diff': None})
+
+
+KEEP_WORKFLOWS = ('wf-design.yml', 'wf-implement.yml', 'wf-reflect.yml')
+BRANCH = 'feat/7-x'
+
+
+def git(*a, cwd, check=True):
+    return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', *a], cwd=cwd,
+                          check=check, capture_output=True, text=True, encoding='utf-8').stdout.strip()
+
+
+def commit(w, name, text, msg):
+    (w / name).write_bytes(text.encode('utf-8'))
+    git('add', name, cwd=w)
+    git('commit', '-q', '-m', msg, cwd=w)
+    return git('rev-parse', 'HEAD', cwd=w)
+
+
+def cond(workflow, name):
+    """이름이 name인 단계의 if: 식."""
+    text = (WORKFLOWS / workflow).read_text(encoding='utf-8')
+    m = re.search(r'^      - name: ' + re.escape(name) + r'\n(?:        .*\n)*?        if: (.*)\n', text, re.M)
+    assert m, f'{workflow}에서 "{name}" 단계의 if를 못 찾았다'
+    return m[1]
+
+
+def checkout_cond(workflow):
+    """"세션 커밋 보관" 뒤 첫 checkout 단계의 if: 식."""
+    text = (WORKFLOWS / workflow).read_text(encoding='utf-8')
+    text = text[text.index('      - name: 세션 커밋 보관\n'):]
+    m = re.search(r'^      - if: (.*)\n        uses: actions/checkout', text, re.M)
+    assert m, f'{workflow}에서 보관 뒤 checkout 단계를 못 찾았다'
+    return m[1]
+
+
+class GitCase(unittest.TestCase):
+    def tmp(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        return Path(d)
+
+    def repo(self, root, branch=BRANCH, name='work'):
+        """main에 base 커밋 하나, origin/main 참조, branch 체크아웃. 돌려주는 것: 저장소 경로."""
+        w = root / name
+        w.mkdir()
+        git('init', '-q', '-b', 'main', cwd=w)
+        commit(w, 'f.txt', 'base\n', 'base')
+        git('update-ref', 'refs/remotes/origin/main', 'main', cwd=w)
+        if branch != 'main':
+            git('checkout', '-q', '-b', branch, cwd=w)
+        return w
+
+    def keep(self, wf, w, tmp, start='', prev='', branch=BRANCH):
+        """"세션 커밋 보관" 단계를 w에서 돌린다. design은 PREV, START, implement와 reflect는 BRANCH, START를 받는다."""
+        env = {'PREV': prev, 'START': start} if wf == 'wf-design.yml' else {'BRANCH': branch, 'START': start}
+        return run(step(wf, '세션 커밋 보관'), cwd=w, RUNNER_TEMP=tmp.as_posix(), **env)
+
+    def patches(self, tmp):
+        return sorted((tmp / 'patches').glob('*.patch'))
+
+
+class KeepCommitsTest(GitCase):
+    def test_commits_kept_when_session_failed(self):
+        # 세션 실패 여부는 단계 본문에 없다(실패 뒤에도 도는지는 IfConditionTest). 커밋과 안 된 변경이 있는 작업 트리를 준다.
+        for wf in KEEP_WORKFLOWS:
+            with self.subTest(wf):
+                tmp = self.tmp()
+                w = self.repo(tmp)
+                start = git('rev-parse', 'HEAD', cwd=w)
+                commit(w, 'f.txt', 'base\none\n', 'one')
+                commit(w, 's.txt', 'two\n', 'two')
+                (w / 'f.txt').write_bytes(b'base\none\ndirty\n')
+                rc, log, _, out, _ = self.keep(wf, w, tmp, start=start)
+                self.assertEqual(rc, 0, log)
+                self.assertIn(f'branch={BRANCH}', out.splitlines())
+                self.assertEqual(len(self.patches(tmp)), 2)
+                if wf != 'wf-design.yml':
+                    self.assertIn('n=2', out.splitlines())
+                    self.assertIn('dirty=1', out.splitlines())
+                    self.assertTrue((tmp / 'patches' / 'uncommitted.diff').read_text(encoding='utf-8').strip())
+
+    def test_no_new_commit(self):
+        for wf in KEEP_WORKFLOWS:
+            with self.subTest(wf):
+                tmp = self.tmp()
+                w = self.repo(tmp)
+                rc, log, _, out, _ = self.keep(wf, w, tmp, start=git('rev-parse', 'HEAD', cwd=w))
+                self.assertNotIn('branch=', out)
+                self.assertEqual(self.patches(tmp), [])
+                if wf == 'wf-design.yml':
+                    self.assertNotEqual(rc, 0)
+                    self.assertIn('새 커밋 없음', log)
+                else:
+                    self.assertEqual(rc, 0, log)
+                    self.assertIn('n=0', out.splitlines())  # 양성 신호: 세어서 0이었다
+
+    def test_wrong_branch_name(self):
+        for wf in KEEP_WORKFLOWS:
+            for bad in ('main', 'fix/7-x'):
+                with self.subTest(wf=wf, branch=bad):
+                    tmp = self.tmp()
+                    w = self.repo(tmp, branch=bad)
+                    start = git('rev-parse', 'HEAD', cwd=w)
+                    commit(w, 's.txt', 'x\n', 'x')
+                    rc, log, _, out, _ = self.keep(wf, w, tmp, start=start, branch=bad)
+                    self.assertNotEqual(rc, 0, log)
+                    self.assertNotIn('branch=', out)
+                    self.assertEqual(self.patches(tmp), [])
+
+    def test_design_redo_keeps_only_this_run(self):
+        tmp = self.tmp()
+        w = self.repo(tmp)
+        commit(w, 'old.txt', 'old\n', 'earlier run')
+        start = git('rev-parse', 'HEAD', cwd=w)
+        commit(w, 'new.txt', 'new\n', 'this run')
+        rc, log, _, out, _ = self.keep('wf-design.yml', w, tmp, start=start, prev=BRANCH)
+        self.assertEqual(rc, 0, log)
+        self.assertEqual(len(self.patches(tmp)), 1)  # 양성 신호: 이전 실행 커밋은 빠지고 이번 것만 있다
+        self.assertIn('this run', self.patches(tmp)[0].read_text(encoding='utf-8'))
+
+    def test_design_redo_on_other_branch_fails(self):
+        tmp = self.tmp()
+        w = self.repo(tmp, branch='feat/7-y')
+        start = git('rev-parse', 'HEAD', cwd=w)
+        commit(w, 'new.txt', 'new\n', 'this run')
+        rc, log, _, out, _ = self.keep('wf-design.yml', w, tmp, start=start, prev=BRANCH)
+        self.assertNotEqual(rc, 0, log)
+        self.assertNotIn('branch=', out)
+
+
+class IfConditionTest(unittest.TestCase):
+    """세션이 실패해도 커밋이 올라가려면 보관, 두 번째 checkout, push가 모두 !cancelled()여야 한다(CHANGE-PROPAGATION 18절)."""
+
+    def test_keep_checkout_push_run_after_failure(self):
+        for wf in KEEP_WORKFLOWS:
+            with self.subTest(wf):
+                for what, expr in (('세션 커밋 보관', cond(wf, '세션 커밋 보관')), ('checkout', checkout_cond(wf)),
+                                   ('브랜치 push', cond(wf, '브랜치 push'))):
+                    self.assertIn('!cancelled()', expr, f'{wf} {what}')
+
+    def test_draft_pr_only_after_success(self):
+        self.assertNotIn('cancelled()', cond('wf-design.yml', '초안 PR 만들기'))
+
+
+class PushTest(GitCase):
+    """실제 bare 저장소를 origin으로 두고, 보관 단계가 만든 패치를 두 번째 checkout 역할의 클론에 적용해 push한다."""
+
+    def setup_flow(self, wf):
+        """돌려주는 것: origin(bare), 클론, 패치 폴더의 부모, 세션 작업 저장소, START(design은 쓰지 않음)."""
+        root = self.tmp()
+        origin = root / 'origin.git'
+        git('init', '-q', '--bare', '-b', 'main', str(origin), cwd=root)
+        w = self.repo(root)
+        git('remote', 'add', 'origin', origin.as_posix(), cwd=w)
+        git('push', '-q', 'origin', 'main', cwd=w)
+        if wf != 'wf-design.yml':  # 설계가 올려 둔 브랜치에서 이어 간다
+            commit(w, 'design.md', 'design\n', 'design')
+            git('push', '-q', 'origin', BRANCH, cwd=w)
+        start = git('rev-parse', 'HEAD', cwd=w)
+        commit(w, 'f.txt', 'base\nsession\n', 'one')
+        commit(w, 's.txt', 'two\n', 'two')
+        rc, log, *_ = self.keep(wf, w, root, start=start)
+        self.assertEqual(rc, 0, log)
+        return origin, root, w, start
+
+    def other_push(self, origin, wf):
+        """그사이 다른 사람이 같은 줄을 바꿔 올린다. 돌려주는 것: 그 커밋."""
+        o = self.tmp()
+        git('clone', '-q', origin.as_posix(), str(o / 'o'), cwd=o)
+        c = o / 'o'
+        if wf == 'wf-design.yml':
+            git('checkout', '-q', '-b', BRANCH, cwd=c)
+        else:
+            git('checkout', '-q', BRANCH, cwd=c)
+        sha = commit(c, 'f.txt', 'base\nother\n', 'other')
+        git('push', '-q', 'origin', f'HEAD:refs/heads/{BRANCH}', cwd=c)
+        return sha
+
+    def push(self, wf, origin, root, start):
+        """두 번째 checkout 역할의 클론(implement, reflect는 브랜치 끝, design은 main)에서 "브랜치 push"를 돌린다."""
+        c = self.tmp() / 'clone'
+        args = ['clone', '-q'] + (['-b', BRANCH] if wf != 'wf-design.yml' else []) + [origin.as_posix(), str(c)]
+        git(*args, cwd=root)
+        env = {'B': BRANCH} if wf == 'wf-design.yml' else {'BRANCH': BRANCH, 'START': start}
+        return c, run(step(wf, '브랜치 push'), cwd=c, RUNNER_TEMP=root.as_posix(), **env)
+
+    def remote(self, origin):
+        """origin의 feat/7-x 끝 커밋. 없으면 빈 문자열."""
+        return git('rev-parse', '-q', '--verify', f'refs/heads/{BRANCH}', cwd=origin, check=False)
+
+    def test_pushes_patches(self):
+        for wf in KEEP_WORKFLOWS:
+            with self.subTest(wf):
+                origin, root, w, start = self.setup_flow(wf)
+                c, (rc, log, *_) = self.push(wf, origin, root, start)
+                self.assertEqual(rc, 0, log)
+                # 양성 신호: 원격 브랜치가 생겼고 세션이 만든 작업 트리와 같다(거부 시험이 환경 탓으로 초록이 되지 않게).
+                self.assertEqual(git('rev-parse', f'refs/heads/{BRANCH}^{{tree}}', cwd=origin), git('rev-parse', 'HEAD^{tree}', cwd=w))
+                self.assertEqual(self.remote(origin), git('rev-parse', 'HEAD', cwd=c))
+
+    def test_rejected_push_fails(self):
+        for wf in KEEP_WORKFLOWS:
+            with self.subTest(wf):
+                origin, root, w, start = self.setup_flow(wf)
+                before = self.remote(origin)
+                hook = origin / 'hooks' / 'pre-receive'
+                hook.write_text('#!/bin/sh\necho denied >&2\nexit 1\n', newline='\n')
+                hook.chmod(0o755)
+                _, (rc, log, *_) = self.push(wf, origin, root, start)
+                self.assertNotEqual(rc, 0, log)
+                self.assertEqual(self.remote(origin), before)
+
+    def test_patch_conflict_fails(self):
+        for wf in KEEP_WORKFLOWS:
+            with self.subTest(wf):
+                origin, root, w, start = self.setup_flow(wf)
+                other = self.other_push(origin, wf)
+                _, (rc, log, *_) = self.push(wf, origin, root, start)
+                self.assertNotEqual(rc, 0, log)
+                self.assertEqual(self.remote(origin), other)
+
+
+class FailCommentPushTest(unittest.TestCase):
+    """push가 거부되거나 건너뛰어졌는데 실패 댓글이 "올렸다"고 적지 않는다(CHANGE-PROPAGATION 20절)."""
+
+    def comment(self, wf, push_ok, session='failure', pushed='2', dirty='1'):
+        rc, log, _, _, fail = run(step(wf, '실패하면 blocked 라벨과 원인 댓글'), BRANCH=BRANCH, PUSHED=pushed, PUSH_OK=push_ok,
+                                  SESSION=session, DIRTY=dirty, SUBTYPE='', DENIED='', DENIED_READ='', RUN_URL='https://x/runs/9')
+        self.assertEqual(rc, 0, log)
+        return fail
+
+    def test_says_pushed_only_when_push_succeeded(self):
+        for wf in ('wf-implement.yml', 'wf-reflect.yml'):
+            with self.subTest(wf):
+                fail = self.comment(wf, 'success')
+                self.assertIn('커밋 2개를 올렸다', fail)  # 양성 신호
+                self.assertIn('커밋 안 된 파일: 1개', fail)
+                for name, kw in (('push 실패', dict(push_ok='failure')), ('push 건너뜀', dict(push_ok='')),
+                                 ('세션은 성공', dict(push_ok='success', session='success')),
+                                 ('새 커밋 없음', dict(push_ok='success', pushed='0'))):
+                    with self.subTest(wf=wf, case=name):
+                        fail = self.comment(wf, **kw)
+                        self.assertNotIn('올렸다', fail)
+                        self.assertIn('실패했다', fail)
+
+    def test_unknown_dirty_is_not_zero(self):
+        for wf in ('wf-implement.yml', 'wf-reflect.yml'):
+            with self.subTest(wf):
+                self.assertIn('커밋 안 된 파일: 모름', self.comment(wf, 'failure', dirty=''))
+
+
+def step_keys(workflow, name):
+    """이름이 name인 단계의 id와 env. 돌려주는 것: (id 또는 None, env 사전)."""
+    text = (WORKFLOWS / workflow).read_text(encoding='utf-8')
+    m = re.search(r'^      - name: ' + re.escape(name) + r'\n((?:        .*\n)*?)        run: \|', text, re.M)
+    assert m, f'{workflow}에서 "{name}" 단계를 못 찾았다'
+    head = m[1]
+    sid = re.search(r'^        id: (\S+)$', head, re.M)
+    env = {}
+    e = re.search(r'^        env:\n((?:          .*\n)+)', head, re.M)
+    if e:
+        for line in e[1].splitlines():
+            k, _, v = line.strip().partition(': ')
+            env[k] = v
+    return (sid[1] if sid else None), env
+
+
+class FailCommentWiringTest(unittest.TestCase):
+    """FailCommentPushTest는 PUSH_OK, PUSHED, DIRTY를 손으로 넣는다. 워크플로가 그 값을 실패 댓글 단계로 넘기는 연결을 여기서 본다.
+    연결이 끊기면 PUSH_OK가 늘 비어 "올렸다"가 조용히 사라지거나, keep을 가리켜 push 거부에도 "올렸다"가 찍힌다."""
+
+    def test_push_result_reaches_fail_comment(self):
+        for wf in ('wf-implement.yml', 'wf-reflect.yml'):
+            with self.subTest(wf):
+                self.assertEqual(step_keys(wf, '세션 커밋 보관')[0], 'keep')
+                self.assertEqual(step_keys(wf, '브랜치 push')[0], 'push')
+                text = (WORKFLOWS / wf).read_text(encoding='utf-8')
+                for sid in ('keep', 'push'):  # 같은 id가 다른 단계에 또 있으면 steps.<id>가 어느 쪽인지 흐려진다
+                    self.assertEqual(len(re.findall(r'^        id: ' + sid + r'$', text, re.M)), 1, sid)
+                _, env = step_keys(wf, '실패하면 blocked 라벨과 원인 댓글')
+                self.assertEqual(env.get('PUSH_OK'), '${{ steps.push.outcome }}')
+                self.assertEqual(env.get('PUSHED'), '${{ steps.keep.outputs.n }}')
+                self.assertEqual(env.get('DIRTY'), '${{ steps.keep.outputs.dirty }}')
+
+
+class ReviewPostTest(GitCase):
+    SHA = 'c' * 40
+    REVIEW = {'summary': '리뷰: 지적 2건\n결함 2, 시험 0, 문서 0',
+              'comments': [{'path': 'f.txt', 'line': 2, 'body': '[결함] 첫째'}, {'path': 'f.txt', 'line': 3, 'body': '[결함] 둘째'}]}
+
+    def go(self, replies, review=None, sha=SHA, write=True):
+        """리뷰 등록 단계. review는 review.json에 쓸 글(기본은 REVIEW). 돌려주는 것: 종료 코드, 로그, POST 본문들."""
+        tmp = self.tmp()
+        w = self.repo(tmp)
+        if write:
+            (tmp / 'review.json').write_text(review if review is not None else json.dumps(self.REVIEW, ensure_ascii=False), encoding='utf-8')
+        rc, log, calls, *_ = run(step('wf-review.yml', '리뷰 등록'), replies, cwd=w, RUNNER_TEMP=tmp.as_posix(), REVIEW_SHA=sha, PR='8')
+        posts = [json.loads(re.search(r'(\{.*\})$', l)[1]) for l in calls.splitlines() if l.startswith('api -X POST')]
+        return rc, log, posts
+
+    def test_line_comments(self):
+        rc, log, posts = self.go([('reviews', self.SHA, 0)])
+        self.assertEqual(rc, 0, log)
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(posts[0]['commit_id'], self.SHA)
+        self.assertEqual([(c['path'], c['line'], c['side']) for c in posts[0]['comments']], [('f.txt', 2, 'RIGHT'), ('f.txt', 3, 'RIGHT')])
+
+    def test_rejected_line_comments_fall_back_to_summary(self):
+        # 줄 댓글이 든 첫 요청에만 "side" 키가 있다. 그것으로 가른다.
+        rc, log, posts = self.go([('"side"', '', 1), ('reviews', self.SHA, 0)])
+        self.assertEqual(rc, 0, log)
+        self.assertIn('줄 단위 등록 실패, 요약으로 등록', log)
+        self.assertEqual(len(posts), 2)
+        self.assertNotIn('comments', posts[1])
+        self.assertEqual(posts[1]['commit_id'], self.SHA)
+        self.assertIn(self.REVIEW['summary'], posts[1]['body'])
+        self.assertIn('- `f.txt:2` [결함] 첫째', posts[1]['body'])
+        self.assertIn('- `f.txt:3` [결함] 둘째', posts[1]['body'])
+
+    def test_both_rejected_fails(self):
+        rc, log, posts = self.go([('reviews', '', 1)])
+        self.assertNotEqual(rc, 0, log)
+        self.assertEqual(len(posts), 2)
+
+    def test_bad_input_posts_nothing(self):
+        for name, kw in (('파일 없음', dict(write=False)), ('빈 파일', dict(review='')),
+                         ('summary 없음', dict(review='{"comments": []}')), ('summary가 문자열 아님', dict(review='{"summary": 5}')),
+                         ('head 없음', dict(sha=''))):
+            with self.subTest(name):
+                rc, log, posts = self.go([], **kw)
+                self.assertNotEqual(rc, 0, log)
+                self.assertEqual(posts, [])
+
+    def test_no_comments_key(self):
+        rc, log, posts = self.go([('reviews', self.SHA, 0)], review='{"summary": "리뷰: 지적 없음"}')
+        self.assertEqual(rc, 0, log)
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(posts[0]['comments'], [])
 
 
 if __name__ == '__main__':

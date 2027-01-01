@@ -306,7 +306,7 @@
 - 자동 리뷰의 첫 줄(`리뷰: 지적 없음`)과 작성자(`github-actions[bot]`), `commit_id`는 결과 댓글과 `wf-approve.yml`의 병합 보류가 같이 읽는다. `wf-review.yml`이 꼴을 바꾸면 `/approve`가 늘 한 번 보류된다.
 - `wf-review.yml` "앞 리뷰 입력 준비"(재리뷰, #622)도 같은 조건(작성자, 첫 줄 `리뷰: `)으로 앞 리뷰를 고른다(가장 늦은 것 하나). 고르기 조건을 바꾸면 세 곳을 같이 본다. 변경분(`delta.diff`)은 base 브랜치와 견준 앞 커밋과 지금 커밋의 파일 목록을 합쳐 한정한다. 체크아웃의 `fetch-depth: 0`을 줄이면 이 목록을 못 만들어 늘 전체 리뷰가 된다.
 - **끊기면**: 한 곳만 `author_association`으로 남으면 권한자의 댓글이 그 단계 세션에서만 조용히 빠진다.
-- **막는 것**: 없다. `grep -rn author_association .github`이 0건이어야 한다.
+- **막는 것**: `grep -rn author_association .github`이 0건이어야 한다. 리뷰 등록의 `commit_id`와 줄 댓글 거부 시 요약 재등록은 `scripts/test_wf_shell_steps.py`(`ReviewPostTest`)가 본다.
 
 ## 16. 창 깨우기 결과 줄 (scrcpy wake line)
 
@@ -343,7 +343,7 @@
 | "세션 커밋 보관", 두 번째 checkout, push 단계 | `.github/workflows/wf-design.yml`, `wf-implement.yml`, `wf-reflect.yml` |
 
 - **묶인 이유**: 세 단계 중 하나라도 `!cancelled()`가 빠지면 뒤가 건너뛰어져 커밋이 artifact로만 남는다.
-- **막는 것**: 없다. 확인은 `grep -n 'cancelled()' .github/workflows/wf-design.yml`에서 keep, 두 번째 checkout, push가 `!cancelled()`이고 "초안 PR 만들기"에는 없어야 한다.
+- **막는 것**: `scripts/test_wf_shell_steps.py`(`IfConditionTest`는 keep, 두 번째 checkout, push의 `!cancelled()`와 "초안 PR 만들기"에 없음을, `KeepCommitsTest`와 `PushTest`는 보관과 push 본문의 실패 경로를 본다). 이 파일은 CI가 돌리지 않으니 워크플로를 고친 사람이 손으로 돌린다(`python3 -m unittest scripts/test_wf_shell_steps.py`, jq 필요).
 
 ## 19. 배포 로그 문구 (deploy log lines)
 
@@ -370,7 +370,7 @@
 
 - **묶인 이유**: 한쪽만 고치면 구현 댓글과 반영 댓글 중 한쪽에서만 까닭이 빠진다.
 - **끊기면**: 실패 댓글에 `커밋 안 된 파일:`, `거절된 도구:` 줄이 없거나 `모름`으로만 나온다. `read=1` 조건이 jq 종료 코드만 보면, result 항목이 없는 파일에서도 `없음`이 찍혀 미관측이 0으로 보인다.
-- **막는 것**: 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다. `read=1` 앞의 `jq -e 'any(.[]; .type == "result" and ...` 조건도 두 파일이 같아야 한다.
+- **막는 것**: 보관 단계의 `dirty`, `n` 출력과 실패 댓글의 "올렸다" 문장 조건(`PUSH_OK`)은 `scripts/test_wf_shell_steps.py`(`KeepCommitsTest`, `FailCommentPushTest`)가 본다. 그 값을 실패 댓글 단계로 넘기는 env 연결(`steps.push.outcome`, `steps.keep.outputs.n`, `steps.keep.outputs.dirty`)과 두 단계의 `id: keep`, `id: push`는 `FailCommentWiringTest`가 본다. `denied`, `read`는 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다. `read=1` 앞의 `jq -e 'any(.[]; .type == "result" and ...` 조건도 두 파일이 같아야 한다.
 
 ## 21. 로컬 전용 설계 판별 (local-only design)
 
