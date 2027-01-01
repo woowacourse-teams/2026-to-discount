@@ -50,7 +50,7 @@ jobs:
             # 리뷰가 없으면 "" | split("\n")이 []라 [0]이 null이다. // ""로 받아 sub가 오류를 내지 않게 한다.
             rv="리뷰 조회 실패"
             if raw=$(gh api "repos/$REPO/pulls/$pr/reviews" --paginate); then
-              if line=$(jq -rs --arg sha "$sha" 'add // [] | [.[] | select(.commit_id == $sha and .user.login == "github-actions[bot]" and ((.body // "") | startswith("리뷰: ")))] | last | (.body // "") | (split("\n")[0] // "") | sub("^리뷰: "; "")' <<< "$raw"); then
+              if line=$(jq -rs --arg sha "$sha" 'add // [] | [.[] | select(.commit_id == $sha and .user.login == "github-actions[bot]" and ((.body // "") | startswith("리뷰: ")))] | last | (.body // "") | split("\n") as $ls | (($ls[0] // "") | rtrimstr("\r")) as $line | (($ls[1] // "") | rtrimstr("\r")) as $l2 | ([$line | capture("^리뷰: 지적 (?<n>[0-9]+)건$")] + [$l2 | capture("^결함 (?<a>[0-9]+), 시험 (?<b>[0-9]+), 문서 (?<c>[0-9]+)$")]) as $m | ($line | sub("^리뷰: "; "")) + (if ($m | length) == 2 and ($m[0].n | tonumber) == ($m[1].a | tonumber) + ($m[1].b | tonumber) + ($m[1].c | tonumber) then " (\($l2))" else "" end)' <<< "$raw"); then
                 rv=${line:-리뷰 없음}
               fi
             fi
