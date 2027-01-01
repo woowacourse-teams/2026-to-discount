@@ -298,6 +298,87 @@ class NewOfferNotificationServiceTest {
         assertThat(store().dailyOffer(DATE, 0).complete()).isFalse();
     }
 
+    /** 쓰기 한 번마다 디스크를 다시 읽으므로 읽은 횟수로 쓴 횟수를 센다. */
+    private static class CountingStore extends PushStateStore {
+        int reads;
+        CountingStore(PushProperties properties, ObjectMapper mapper, Clock clock) { super(properties, mapper, clock); }
+        @Override
+        String readText(Path path) throws java.io.IOException {
+            reads++;
+            return super.readText(path);
+        }
+    }
+
+    private void seedSubscriptions(int count) throws Exception {
+        var one = store().upsert("https://fcm.googleapis.com/fcm/send/seed", "key", "auth", "seed", true);
+        var root = (tools.jackson.databind.node.ObjectNode) mapper.readTree(java.nio.file.Files.readString(properties().statePath()));
+        var subscriptions = (tools.jackson.databind.node.ObjectNode) root.get("subscriptions");
+        var template = (tools.jackson.databind.node.ObjectNode) subscriptions.get(one.id());
+        subscriptions.removeAll();
+        for (int i = 0; i < count; i++) {
+            subscriptions.set("s" + i, template.deepCopy().put("id", "s" + i).put("endpoint", "https://fcm.googleapis.com/fcm/send/" + i));
+        }
+        java.nio.file.Files.writeString(properties().statePath(), mapper.writeValueAsString(root));
+    }
+
+    private BrandComparisonService oneOffer() {
+        var comparisons = mock(BrandComparisonService.class);
+        var bhc = brand("BHC", offer(8000, "2026-10-08T01:00:00Z"));
+        when(comparisons.compare()).thenReturn(List.of(bhc));
+        return comparisons;
+    }
+
+    @Test
+    void writesStateInBatchesNotTwicePerSubscription() throws Exception {
+        seedSubscriptions(2000);
+        store().dailyOffer(DATE, clock.instant().getEpochSecond());
+        var counting = new CountingStore(properties(), mapper, clock);
+        var sender = mock(WebPushSender.class, withSettings().stubOnly());
+        when(sender.send(any(), any())).thenReturn(201);
+        service(counting, sender, oneOffer()).sendDueOffer();
+        assertThat(counting.reads).isLessThan(60);
+        var after = store();
+        assertThat(after.dailyOffer(DATE, 0).complete()).isTrue();
+        assertThat(java.util.stream.IntStream.range(0, 2000).allMatch(i -> after.wasDelivered("new_offer:" + DATE + ":s" + i))).isTrue();
+    }
+
+    @Test
+    void resumesAfterCrashWithoutMissingAnyoneAndRepeatsAtMostOneBatch() throws Exception {
+        seedSubscriptions(180);
+        store().dailyOffer(DATE, clock.instant().getEpochSecond());
+        var sent = new java.util.ArrayList<String>();
+        var sender = mock(WebPushSender.class);
+        when(sender.send(any(), any())).thenAnswer(call -> {
+            if (sent.size() == 120) throw new OutOfMemoryError("서버가 죽음(시험)");
+            sent.add(((PushSubscription) call.getArgument(0)).id());
+            return 201;
+        });
+        assertThatThrownBy(() -> service(store(), sender, oneOffer()).sendDueOffer()).isInstanceOf(OutOfMemoryError.class);
+
+        var resumedSender = mock(WebPushSender.class);
+        when(resumedSender.send(any(), any())).thenAnswer(call -> {
+            sent.add(((PushSubscription) call.getArgument(0)).id());
+            return 201;
+        });
+        service(store(), resumedSender, oneOffer()).sendDueOffer();
+        assertThat(new java.util.HashSet<>(sent)).hasSize(180);
+        assertThat(sent.size() - 180).isBetween(1, NewOfferNotificationService.RECORD_EVERY);
+        assertThat(store().dailyOffer(DATE, 0).complete()).isTrue();
+    }
+
+    @Test
+    void turnsOffGoneSubscriptionsButKeepsOneRegisteredAgainMeanwhile() throws Exception {
+        seedSubscriptions(3);
+        var store = store();
+        var before = store.activeSubscriptions();
+        var again = before.get(1);
+        var renewed = new PushSubscription(again.id(), again.endpoint(), again.p256dh(), again.auth(), again.visitorId(),
+                again.analyticsEnabled(), again.createdAt(), again.updatedAt().minusSeconds(5), true);
+        store.recordDeliveries(List.of("new_offer:" + DATE + ":s2"), List.of(before.get(0), renewed));
+        assertThat(store().activeSubscriptions()).extracting(PushSubscription::id).containsExactly("s1", "s2");
+        assertThat(store().wasDelivered("new_offer:" + DATE + ":s2")).isTrue();
+    }
+
     private PushProperties properties() {
         return new PushProperties(true, "public", "private", "mailto:test@example.com", temp.resolve("state.json"), "https://front.example/", "https://api.example");
     }
