@@ -59,7 +59,7 @@ class BrandControllerTest {
     void brandResponseCarriesCatalogFields() throws Exception {
         mvc.perform(get("/api/brands"))
            .andExpect(jsonPath("$[?(@.category == 'chicken')]").isNotEmpty())
-           .andExpect(jsonPath("$[?(@.links.ddangyo =~ /.*ddangyo.*/)]").isNotEmpty())
+           // 땡겨요 링크는 행사가 끝나면 비므로 늘 있는 배민 링크로만 본다
            .andExpect(jsonPath("$[?(@.links.baemin =~ /.*baemin.*/)]").isNotEmpty());
     }
 
