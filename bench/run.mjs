@@ -28,7 +28,7 @@ async function visit(ctx, port, scroll) {
   const m = await p.evaluate(() => { const f = performance.getEntriesByName('first-contentful-paint')[0]?.startTime; return { fcp: Math.round(f), lcp: Math.round(__lcp), lcpEl: String(__lcpEl).slice(0, 40), cls: +__cls.toFixed(3), tbt: Math.round(__lt.reduce((s, [, d]) => s + Math.max(0, d - 50), 0)), logoT: Math.round(__logoT), logoVis: __logoN, appT: Math.round(__appT), banT: Math.round(__banT) } })
   const r = { ...m, n, bytes, html, js, logo, logoN, errs }
   if (scroll) { await c.send('Emulation.setCPUThrottlingRate', { rate: 1 }); for (let i = 0; i < 14; i++) { await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(350) } Object.assign(r, { endN: n, endBytes: bytes, endLogoN: logoN, endLogo: logo, cards: await p.evaluate(() => document.querySelectorAll('article').length) }) }
-  if (mode === 'scroll' && !fs.existsSync(`shot-${port}.png`)) { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400) await p.screenshot({ path: `shot-${port}.png` }) }
+  if (mode === 'scroll' && !fs.existsSync(`shot-${port}.png`)) { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400); await p.screenshot({ path: `shot-${port}.png` }) }
   await p.close(); return r
 }
 const rows = []
