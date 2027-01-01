@@ -244,3 +244,5 @@ public class EventController {
     ) {
     }
 }
+
+// 검사 확인용 시험 PR(#623). 병합하지 않는다.
