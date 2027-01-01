@@ -370,7 +370,7 @@
 
 - **묶인 이유**: 한쪽만 고치면 구현 댓글과 반영 댓글 중 한쪽에서만 까닭이 빠진다.
 - **끊기면**: 실패 댓글에 `커밋 안 된 파일:`, `거절된 도구:` 줄이 없거나 `모름`으로만 나온다. `read=1` 조건이 jq 종료 코드만 보면, result 항목이 없는 파일에서도 `없음`이 찍혀 미관측이 0으로 보인다.
-- **막는 것**: 보관 단계의 `dirty`, `n` 출력과 실패 댓글의 "올렸다" 문장 조건(`PUSH_OK`)은 `scripts/test_wf_shell_steps.py`(`KeepCommitsTest`, `FailCommentPushTest`)가 본다. `denied`, `read`는 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다. `read=1` 앞의 `jq -e 'any(.[]; .type == "result" and ...` 조건도 두 파일이 같아야 한다.
+- **막는 것**: 보관 단계의 `dirty`, `n` 출력과 실패 댓글의 "올렸다" 문장 조건(`PUSH_OK`)은 `scripts/test_wf_shell_steps.py`(`KeepCommitsTest`, `FailCommentPushTest`)가 본다. 그 값을 실패 댓글 단계로 넘기는 env 연결(`steps.push.outcome`, `steps.keep.outputs.n`, `steps.keep.outputs.dirty`)과 두 단계의 `id: keep`, `id: push`는 `FailCommentWiringTest`가 본다. `denied`, `read`는 없다. 확인은 `grep -c 'DENIED' .github/workflows/wf-implement.yml .github/workflows/wf-reflect.yml`이 같은 값이어야 한다. `read=1` 앞의 `jq -e 'any(.[]; .type == "result" and ...` 조건도 두 파일이 같아야 한다.
 
 ## 21. 로컬 전용 설계 판별 (local-only design)
 

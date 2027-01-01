@@ -580,6 +580,40 @@ class FailCommentPushTest(unittest.TestCase):
                 self.assertIn('커밋 안 된 파일: 모름', self.comment(wf, 'failure', dirty=''))
 
 
+def step_keys(workflow, name):
+    """이름이 name인 단계의 id와 env. 돌려주는 것: (id 또는 None, env 사전)."""
+    text = (WORKFLOWS / workflow).read_text(encoding='utf-8')
+    m = re.search(r'^      - name: ' + re.escape(name) + r'\n((?:        .*\n)*?)        run: \|', text, re.M)
+    assert m, f'{workflow}에서 "{name}" 단계를 못 찾았다'
+    head = m[1]
+    sid = re.search(r'^        id: (\S+)$', head, re.M)
+    env = {}
+    e = re.search(r'^        env:\n((?:          .*\n)+)', head, re.M)
+    if e:
+        for line in e[1].splitlines():
+            k, _, v = line.strip().partition(': ')
+            env[k] = v
+    return (sid[1] if sid else None), env
+
+
+class FailCommentWiringTest(unittest.TestCase):
+    """FailCommentPushTest는 PUSH_OK, PUSHED, DIRTY를 손으로 넣는다. 워크플로가 그 값을 실패 댓글 단계로 넘기는 연결을 여기서 본다.
+    연결이 끊기면 PUSH_OK가 늘 비어 "올렸다"가 조용히 사라지거나, keep을 가리켜 push 거부에도 "올렸다"가 찍힌다."""
+
+    def test_push_result_reaches_fail_comment(self):
+        for wf in ('wf-implement.yml', 'wf-reflect.yml'):
+            with self.subTest(wf):
+                self.assertEqual(step_keys(wf, '세션 커밋 보관')[0], 'keep')
+                self.assertEqual(step_keys(wf, '브랜치 push')[0], 'push')
+                text = (WORKFLOWS / wf).read_text(encoding='utf-8')
+                for sid in ('keep', 'push'):  # 같은 id가 다른 단계에 또 있으면 steps.<id>가 어느 쪽인지 흐려진다
+                    self.assertEqual(len(re.findall(r'^        id: ' + sid + r'$', text, re.M)), 1, sid)
+                _, env = step_keys(wf, '실패하면 blocked 라벨과 원인 댓글')
+                self.assertEqual(env.get('PUSH_OK'), '${{ steps.push.outcome }}')
+                self.assertEqual(env.get('PUSHED'), '${{ steps.keep.outputs.n }}')
+                self.assertEqual(env.get('DIRTY'), '${{ steps.keep.outputs.dirty }}')
+
+
 class ReviewPostTest(GitCase):
     SHA = 'c' * 40
     REVIEW = {'summary': '리뷰: 지적 2건\n결함 2, 시험 0, 문서 0',
