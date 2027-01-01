@@ -22,9 +22,9 @@ ALL_STRINGS = re.compile(r"""\s*(?:['"][^'"]+['"]\s*,?\s*)+""")
 URL_TO_API = re.compile(r"""new URL\(\s*['"]([^'"]*\.\./api/[^'"]+)['"]\s*,\s*import\.meta\.url""")
 
 
-# 수집하는 두 꼴이 아닌데 api/ 를 가리킬 수 있는 글자. 'api' 조각, ../api 폴더, apiDir() 직접 호출.
+# 수집하는 두 꼴이 아닌데 api/ 를 가리킬 수 있는 글자. 'api' 조각, 'api/src… 경로, ../api 폴더, apiDir() 직접 호출.
 # ../api 뒤는 / 나 따옴표만 본다. '../../api.js'(web/src/api.js 가져오기)는 폴더가 아니다.
-API_HINT = re.compile(r"""['"]api['"]|\.\./api(?:/|['"])|\bapiDir\(""")
+API_HINT = re.compile(r"""['"]api['"]|['"`]api/src/|\.\./api(?:/|['"])|\bapiDir\(""")
 # 위 글자가 있지만 api/ 저장소 파일을 읽는 자리가 아닌 줄. (파일, 앞뒤 공백을 뺀 줄) -> 이유.
 # 줄 단위로 둔다. 같은 파일에 새 읽기 자리가 생기면 그 줄은 여기 없으므로 실패한다.
 KNOWN_NON_READS = {
@@ -144,6 +144,9 @@ class CheckWebPathsTest(unittest.TestCase):
         self.assertEqual(unreadable_api_file_calls(), [], 'apiFile 인자는 문자열 상수로만 쓴다(변수, 백틱이면 읽는 파일을 못 모은다)')
         for bad in ('...CONTRACT', 'p', '`src/x`', "'src', name"):
             self.assertIsNone(ALL_STRINGS.fullmatch(bad), bad)
+
+    def test_repo_root_path_is_a_hint(self):
+        self.assertRegex("path.join(REPO, 'api/src/main/resources/brands.yml')", API_HINT)
 
     def test_known_non_reads_still_present(self):
         # 예외 목록이 낡으면 지워야 한다. 남은 예외는 실제 줄과 맞아야 한다.
