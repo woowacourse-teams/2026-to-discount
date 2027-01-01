@@ -25,7 +25,7 @@ class HoldTest(unittest.TestCase):
     def go(self, reviews, comments=(), *first):
         return run(step('wf-approve.yml', '병합'),
                    [*first, ('/permission', 'write', 0), ('pr view', HEAD, 0), ('/check-runs', lines([done('a', 'success')]), 0),
-                    ('/reviews', lines(reviews), 0), ('/comments', lines(comments), 0)],
+                    ('/files', 'docs/x.md', 0), ('/reviews', lines(reviews), 0), ('/comments', lines(comments), 0)],
                    REPO='o/r', NUM='8', IS_PR='true', WHO='u', BODY='/approve', BOT=APP, GITHUB_RUN_ID='999', VERDICT_JQ=verdict_jq())
 
     def merged(self, *a):
@@ -90,6 +90,42 @@ class HoldTest(unittest.TestCase):
                 rc, log, calls, *_ = self.go([review('리뷰: 지적 없음')], [hold()], (path, '', 1))
                 self.assertNotEqual(rc, 0, log)
                 self.assertIn('pr comment 8', calls)
+                self.assertNotIn('pr merge', calls)
+
+
+class RequiredCheckShellTest(unittest.TestCase):
+    """바뀐 경로가 요구하는 검사(#623)를 셸 단계째로 돌린다. files 가 None 이면 /files 응답을 두지 않는다(가짜 gh 가 빈 출력으로 끝난다)."""
+
+    def go(self, files, checks, files_rc=0):
+        # 안내 본문(m.txt)은 gh 에 파일로만 넘어가므로 끝날 때 로그에 붙인다.
+        script = 'trap \'cat "$RUNNER_TEMP/m.txt" 2>/dev/null || true\' EXIT\n' + step('wf-approve.yml', '병합')
+        replies = [('/permission', 'write', 0), ('pr view', HEAD, 0), ('/check-runs', lines(checks), 0)]
+        if files is not None:
+            replies.append(('/files', files, files_rc))
+        replies += [('/reviews', lines([review('리뷰: 지적 없음')]), 0), ('/comments', '', 0)]
+        return run(script, replies, REPO='o/r', NUM='8', IS_PR='true', WHO='u', BODY='/approve', BOT=APP,
+                   GITHUB_RUN_ID='999', VERDICT_JQ=verdict_jq())
+
+    def test_api_change_without_check_api_holds(self):
+        rc, log, calls, *_ = self.go('api/x', [done('check', 'success')])
+        self.assertEqual(rc, 0, log)
+        self.assertNotIn('pr merge', calls)
+        self.assertIn('pr comment 8', calls)
+        self.assertIn('"missing"', log)
+        self.assertIn('필요한 검사가 성공하지 않았다: check-api', log)
+        self.assertIn('main을 합쳐', log)
+
+    def test_api_change_with_check_api_merges(self):
+        rc, log, calls, *_ = self.go('api/x\nweb/y', [done('check', 'success'), done('check-api', 'success'), done('check-web', 'success')])
+        self.assertEqual(rc, 0, log)
+        self.assertIn('pr merge 8', calls)
+
+    def test_file_list_failure_or_empty_never_merges(self):
+        for name, files, files_rc in (('읽기 실패', '', 1), ('빈 출력', None, 0)):
+            with self.subTest(name):
+                rc, log, calls, *_ = self.go(files, [done('check-api', 'success')], files_rc)
+                self.assertNotEqual(rc, 0, log)
+                self.assertIn('/files', calls)  # 양성 신호: 파일 목록을 실제로 물었다
                 self.assertNotIn('pr merge', calls)
 
 

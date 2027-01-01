@@ -132,5 +132,23 @@ class RequiredChecksTest(unittest.TestCase):
         self.assertEqual(required_for(['apiary/x', 'webs/y']), [])
 
 
+def check_name(workflow):
+    """workflow 의 jobs: 아래 첫 작업이 만드는 check run 이름(작업 name: 이 있으면 그것, 없으면 작업 id)."""
+    text = (WORKFLOW.parent / workflow).read_text(encoding='utf-8')
+    m = re.search(r'^jobs:\n(?:[ \t]*(?:#.*)?\n)*  ([A-Za-z0-9_-]+):\n((?:    .*\n|[ \t]*\n)*)', text, re.M)
+    assert m, f'{workflow} 에서 jobs: 아래 작업 id 를 못 읽었다'
+    name = re.search(r'^    name: *(.+?) *$', m.group(2), re.M)
+    return name.group(1).strip('\'"') if name else m.group(1)
+
+
+class JobNameTest(unittest.TestCase):
+    """작업 이름(check run 이름)과 required 계산의 이름이 어긋나면 모든 /approve 가 missing 으로 멈춘다(#623, CHANGE-PROPAGATION 22절)."""
+
+    def test_job_names_match_required(self):
+        names = {check_name('check-api.yml'), check_name('check-web.yml')}
+        self.assertEqual(len(names), 2, names)  # 양성 신호: 두 파일에서 서로 다른 이름을 읽었다
+        self.assertEqual(names, set(required_for(['api/x', 'web/x'])))
+
+
 if __name__ == '__main__':
     unittest.main()
