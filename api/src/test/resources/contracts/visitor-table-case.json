@@ -1,0 +1,184 @@
+{
+ "_설명": "방문자 표의 계약. days는 날짜 파일마다의 원본 줄, table은 through까지를 담은 표다. 운영 도구가 이 줄에서 이 표를 만들고, API는 표와 그 뒤의 원본으로 전체 원본과 같은 판정을 낸다.",
+ "days": {
+  "2026-11-10": [
+   {
+    "ts": "2026-11-10T10:00:00+09:00",
+    "event": "page_view",
+    "visitorId": "v_a",
+    "sessionId": "s_v_a"
+   },
+   {
+    "ts": "2026-11-10T10:01:00+09:00",
+    "event": "offer_link_click",
+    "visitorId": "v_a",
+    "sessionId": "s_v_a",
+    "props": {
+     "brand": "bhc"
+    }
+   },
+   {
+    "ts": "2026-11-09T15:30:00Z",
+    "event": "banner_click",
+    "visitorId": "v_a",
+    "sessionId": "s_v_a"
+   },
+   {
+    "ts": "깨진 시각",
+    "event": "offer_link_click",
+    "visitorId": "v_a",
+    "sessionId": "s_v_a"
+   },
+   {
+    "ts": "2026-11-10T11:00:00+09:00",
+    "event": "survey_answer",
+    "visitorId": "v_a",
+    "sessionId": "s_v_a",
+    "props": {
+     "rewarded": "true"
+    }
+   },
+   {
+    "ts": "2026-11-10T11:00:00+09:00",
+    "event": "survey_answer",
+    "visitorId": "v_b",
+    "sessionId": "s_v_b",
+    "props": {
+     "rewarded": "false"
+    }
+   },
+   {
+    "ts": "2026-11-10T12:00:00+09:00",
+    "event": "page_view",
+    "visitorId": "v_dev",
+    "sessionId": "s_v_dev",
+    "dev": true
+   },
+   {
+    "ts": "2026-11-10T12:00:00+09:00",
+    "event": "page_view",
+    "visitorId": "v_bot",
+    "sessionId": "s_v_bot",
+    "bot": "googlebot"
+   },
+   {
+    "ts": "2026-11-10T12:30:00+09:00",
+    "event": "survey_closed",
+    "visitorId": "v_c",
+    "sessionId": "s_v_c",
+    "props": {
+     "surveyId": "pmf-2026-11",
+     "rewarded": "false"
+    }
+   }
+  ],
+  "2026-11-11": [
+   {
+    "ts": "2026-11-11T00:10:00+09:00",
+    "event": "offer_link_click",
+    "visitorId": "v_dev",
+    "sessionId": "s_v_dev"
+   },
+   {
+    "ts": "2026-11-11T09:00:00+09:00",
+    "event": "survey_answer",
+    "visitorId": "v_b",
+    "sessionId": "s_v_b",
+    "props": {
+     "surveyId": "pmf-2026-11",
+     "rewarded": "false",
+     "round": "2",
+     "choice": "very_disappointed"
+    }
+   },
+   {
+    "ts": "2026-11-11T09:00:00+09:00",
+    "event": "survey_answer",
+    "visitorId": "v_d",
+    "sessionId": "s_v_d",
+    "props": {
+     "surveyId": "pmf-2026-11",
+     "rewarded": "false",
+     "choice": "very_disappointed"
+    }
+   }
+  ],
+  "2026-11-12": [
+   {
+    "ts": "2026-11-12T09:00:00+09:00",
+    "event": "offer_link_click",
+    "visitorId": "v_a",
+    "sessionId": "s_v_a"
+   },
+   {
+    "ts": "2026-11-12T09:00:00+09:00",
+    "event": "page_view",
+    "visitorId": "v_b",
+    "sessionId": "s_v_b"
+   },
+   {
+    "ts": "2026-11-12T09:00:00+09:00",
+    "event": "page_view",
+    "visitorId": "v_c",
+    "sessionId": "s_v_c"
+   },
+   {
+    "ts": "2026-11-12T09:00:00+09:00",
+    "event": "page_view",
+    "visitorId": "v_new",
+    "sessionId": "s_v_new"
+   }
+  ]
+ },
+ "table": {
+  "version": 1,
+  "through": "2026-11-11",
+  "visitors": {
+   "v_a": {
+    "last": "2026-11-10",
+    "days": [
+     "2026-11-10"
+    ],
+    "clicks": {
+     "2026-11-10": 3
+    },
+    "answered": true
+   },
+   "v_b": {
+    "last": "2026-11-11",
+    "days": [
+     "2026-11-10",
+     "2026-11-11"
+    ],
+    "pmfRounds": 2,
+    "pmfLast": "2026-11-11"
+   },
+   "v_dev": {
+    "last": "2026-11-11",
+    "dev": true,
+    "days": [
+     "2026-11-11"
+    ],
+    "clicks": {
+     "2026-11-11": 1
+    }
+   },
+   "v_c": {
+    "last": "2026-11-10",
+    "pmfClosed": true,
+    "days": [
+     "2026-11-10"
+    ]
+   },
+   "v_d": {
+    "last": "2026-11-11",
+    "pmfRounds": 1,
+    "pmfLast": "2026-11-11",
+    "days": [
+     "2026-11-11"
+    ]
+   }
+  },
+  "totals": {}
+ }
+}

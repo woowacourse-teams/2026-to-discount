@@ -29,6 +29,9 @@ discount:
   # 방문 이벤트 원장(append). 설문 판정과 인기가 이 파일에서 새로 붙은 줄만 읽는다.
   share-links-path: ${DISCOUNT_SHARE_LINKS_PATH:}
   event-log-path: ${DISCOUNT_EVENT_LOG_PATH:data/events.jsonl}
+  # 새 방문 이벤트를 하루 한 파일(events/YYYY-MM-DD.jsonl)에 쓴다. 옛 파일과 하루 파일은 이 값과 관계없이 늘 함께 읽는다.
+  # 켜기 전에 이 원장을 읽는 다른 도구가 하루 파일을 읽을 수 있어야 한다(ADR-011).
+  event-log-daily: ${DISCOUNT_EVENT_LOG_DAILY:false}
   # 브랜드 링크(brands.yml links.<앱>)가 없으면 그 앱 오퍼를 숨긴다. 요기요는 링크 없이 누르면 앱만 켜진다.
   hide-unlinked-platforms: ${DISCOUNT_HIDE_UNLINKED_PLATFORMS:yogiyo}
   # 기프티콘 코드. 값을 가진 문자열이라 저장소에 안 두고 서버에 직접 올린다.
@@ -44,6 +47,8 @@ discount:
     # 같은 화면을 본다. 2026-09-02: 하루 만에 322회 전환한 visitorId를
     # 사람이 직접 판단해 여기 넣었다(자동 판정 아님).
     blocked-visitors: ${DISCOUNT_SURVEY_BLOCKED_VISITORS:}
+    # 판정 집계에 두는 방문자 수의 상한.
+    max-visitors: ${DISCOUNT_SURVEY_MAX_VISITORS:200000}
     # 아래 다섯 칸은 survey-settings.json(운영 콘솔 "설문" 카드가 씀, 비우면 이벤트 원장 옆)이 없을 때의 기본값이다.
     # 파일이 있으면 파일이 정본이고 재시작 없이 따라온다(설계 317).
     settings-path: ${DISCOUNT_SURVEY_SETTINGS_PATH:}

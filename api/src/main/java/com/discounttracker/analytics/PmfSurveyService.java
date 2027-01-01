@@ -20,7 +20,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
-/** 쿠폰 설문과 별도로 집계한다. 재기동 시 원장부터 복원하고 이후에는 새 줄만 읽는다. */
+/** 쿠폰 설문과 별도로 집계한다. 재기동 시 방문자 표와 원장부터 복원하고 이후에는 새 줄만 읽는다. */
 @Service
 public class PmfSurveyService {
     public static final String ID = "pmf-2026-11";
@@ -52,8 +52,8 @@ public class PmfSurveyService {
     private final Clock clock;
     private final boolean enabled;
     private final boolean local;
-    private final Map<String, User> users = new HashMap<>();
-    private long offset;
+    private Map<String, User> users = new HashMap<>();
+    private EventLogPosition position;
 
     public PmfSurveyService(EventLog log, AnalyticsEventService events, ObjectMapper mapper, Clock clock,
                             @Value("${discount.pmf.enabled:false}") boolean enabled, Environment env) {
@@ -210,16 +210,35 @@ public class PmfSurveyService {
 
     private void catchUp() {
         try {
-            long next = log.readFrom(offset, this::add);
-            if (next < 0) {
-                users.clear();
-                next = log.readFrom(0, this::add);
+            if (position == null) start();
+            if (!log.readNew(position, null, this::add)) {
+                start();
+                if (!log.readNew(position, null, this::add)) throw new IOException("원장이 읽는 중에 바뀌었다");
             }
-            offset = next;
         } catch (IOException e) {
             // 미관측을 대상 아님으로 둔갑시키지 않는다. 조회 실패는 API 오류로 전달한다.
             throw new UncheckedIOException(e);
         }
+    }
+
+    /**
+     * 방문자 표에 굳은 답과 닫음에서 시작한다. 표를 못 읽으면 던지고 지금 집계를 그대로 둔다.
+     * 답한 때는 날짜만 남아 그날의 끝으로 본다. 원본을 지운 날은 다시 묻는 간격(8주)보다 오래돼 판정이 달라지지 않는다.
+     */
+    private void start() throws IOException {
+        VisitorTable table = VisitorTable.load(log.files());
+        Map<String, User> loaded = new HashMap<>();
+        table.rows().forEach((id, row) -> {
+            if (!validId(id) || !(row.dev() || row.pmfClosed() || row.pmfRounds() > 0)) return;
+            User u = new User();
+            u.dev = row.dev();
+            u.dismissed = row.pmfClosed();
+            u.answeredRounds = row.pmfRounds();
+            if (row.pmfLast() != null) u.lastAnsweredAt = row.pmfLast().plusDays(1).atStartOfDay(KST).toInstant().minusMillis(1);
+            loaded.put(id, u);
+        });
+        users = loaded;
+        position = new EventLogPosition(table.through());
     }
 
     private void add(String line) {
@@ -228,7 +247,12 @@ public class PmfSurveyService {
         if (n == null || !n.isObject()) return;
         String visitor = n.path("visitorId").asString("");
         if (!validId(visitor) || n.hasNonNull("bot")) return;
-        User u = users.computeIfAbsent(visitor, k -> new User());
+        User u = users.get(visitor);
+        if (u == null) {
+            // SurveyEligibility와 같은 상한. 넘으면 처음 보는 번호만 받지 않는다(대상 아님).
+            if (users.size() >= SurveyEligibility.MAX_VISITORS) return;
+            users.put(visitor, u = new User());
+        }
         u.dev |= n.path("dev").asBoolean(false);
         String event = n.path("event").asString("");
         JsonNode props = n.path("props");

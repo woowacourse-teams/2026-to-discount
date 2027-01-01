@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
@@ -68,7 +69,7 @@ public class PopularityIndex {
         this.eventLog = eventLog;
         this.mapper = mapper;
         this.clock = clock;
-        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.path(), "popularity", 4) : null;  // 2: 사람 키를 ipHash로(2026-11-26), 3: 오퍼 열쇠, 4: 글자 금액(2026-11-29)
+        this.snapshot = snapshotEnabled ? new EventLogSnapshot(eventLog.files(), "popularity", 5) : null;  // 5: 자리를 파일마다(ADR-011), 2: 사람 키를 ipHash로(2026-11-26), 3: 오퍼 열쇠, 4: 글자 금액(2026-11-29)
     }
 
     /**
@@ -122,7 +123,8 @@ public class PopularityIndex {
     }
 
     private final java.util.ArrayDeque<Click> clicks = new java.util.ArrayDeque<>();
-    private long offset;
+    private EventLogPosition position = new EventLogPosition(null);
+    private long erasures;
 
     public synchronized void reload() {
         Instant now = clock.instant();
@@ -134,21 +136,21 @@ public class PopularityIndex {
             restore();
         }
         try {
-            long next = eventLog.readFrom(offset, this::add);
-            if (next < 0) {                                         // 원장을 갈아끼웠다
+            // 7일 창이라 여드레 앞 하루 파일부터만 연다. 방문자 표는 쓰지 않는다.
+            LocalDate from = LocalDate.ofInstant(weekSince, VisitorTable.KST).minusDays(1);
+            if (!eventLog.readNew(position, from, this::add)) {     // 원장을 갈아끼웠다
                 clicks.clear();
-                next = eventLog.readFrom(0, this::add);
+                position = new EventLogPosition(null);
+                eventLog.readNew(position, from, this::add);
             }
-            offset = next;
         } catch (IOException e) {
-            log.warn("events.jsonl을 읽지 못해 인기 점수를 비운다: {}", e.toString());
-            clicks.clear();
-            offset = 0;
+            // 읽은 데까지는 자리와 맞으므로 두고 다음 갱신에서 이어 읽는다.
+            log.warn("원장을 끝까지 읽지 못해 읽은 데까지로 인기 점수를 낸다: {}", e.toString());
         }
         // 원장은 대개 시간순이지만 늦게 온 배치가 섞일 수 있어 앞에서 끊지 않고 전부 본다(800건 남짓).
         clicks.removeIf(c -> c.at().isBefore(weekSince));
         // 10분에 한 번 도는 reload마다 쓴다. 7일 안 누름만이라 작다(주 800건 남짓).
-        if (snapshot != null) snapshot.save(offset, state());
+        if (snapshot != null) snapshot.save(position, erasures, state());
         Map<String, Map<String, Set<String>>> weekO = new HashMap<>(), dayO = new HashMap<>(), prevO = new HashMap<>();
         for (Click c : clicks) {
             put(weekO, c);
@@ -176,21 +178,26 @@ public class PopularityIndex {
 
     private void restore() {
         if (snapshot == null) return;
-        JsonNode n = snapshot.load();
-        if (n == null) return;
+        try {
+            erasures = eventLog.files().erasures();
+        } catch (IOException | RuntimeException e) {
+            log.warn("지운 횟수를 읽지 못해 인기를 처음부터 센다: {}", e.toString());
+            return;
+        }
+        EventLogSnapshot.Loaded saved = snapshot.load();
+        if (saved == null) return;
         try {
             java.util.List<Click> loaded = new java.util.ArrayList<>();
-            for (JsonNode c : n.path("state").path("clicks")) {
+            for (JsonNode c : saved.state().path("clicks")) {
                 loaded.add(new Click(Instant.parse(c.get(0).asString()), c.get(1).asString(), c.get(2).asString(),
                         c.size() > 3 ? c.get(3).asString() : ANY));
             }
             clicks.addAll(loaded);
-            offset = n.path("offset").asLong();
-            log.info("인기 스냅샷에서 이어 읽는다: 자리 {}, 누름 {}건", offset, loaded.size());
+            position = saved.position();
+            log.info("인기 스냅샷에서 이어 읽는다: 누름 {}건", loaded.size());
         } catch (RuntimeException e) {
             log.warn("인기 스냅샷 내용이 깨져 처음부터 읽는다: {}", e.toString());
             clicks.clear();
-            offset = 0;
         }
     }
 

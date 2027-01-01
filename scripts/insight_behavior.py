@@ -45,15 +45,20 @@ def reaction_key(pr):
     return p
 
 
-def build(people, rows, args=None):
+def counts(people, rows, args=None):
+    """원장에서 센 숫자만 담은 겹친 dict. 사람은 수로만 남긴다.
+
+    칸마다 더하고 뺄 수 있다(ex.add_counts). 원본을 지우는 도구가 "지우기 전 - 지운 뒤"를 방문자 표의
+    totals.behavior에 굳히고, build()가 그것을 지금 센 값에 더한다. 그래서 지우는 순간의 화면 숫자는 그대로다.
+    그 뒤로는 원본이 다 지워질 만큼(3개월 넘게) 쉬었다가 다시 누른 사람을 한 번 더 센다.
+    """
     args = args or sn.base_args()
     week_click = collections.defaultdict(collections.Counter)
     week_brand = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))  # 주 -> 앱|all -> 브랜드 -> 카드 칩 클릭
-    plat = {p: collections.defaultdict(int) for p in REACTION}
+    plat = {p: collections.Counter() for p in REACTION}
     clickers = {p: set() for p in REACTION}
     seen = collections.defaultdict(set)  # 깔때기: 단계 -> 방문자
-    days = []
-    brand = collections.defaultdict(lambda: collections.defaultdict(int))
+    brand = collections.defaultdict(collections.Counter)
     brand_clickers = collections.defaultdict(set)
     brand_plat = collections.defaultdict(collections.Counter)  # 브랜드 -> 앱 -> 카드 칩 클릭(할인 유형별 반응을 앱별로 나눈다)
     # 배너 대 카드: 노출과 클릭 이벤트 수, 노출을 본 사람과 그중 누른 사람
@@ -61,12 +66,9 @@ def build(people, rows, args=None):
     bands = {b: collections.Counter() for b, _lo in AMOUNT_BANDS}
     reactions = collections.defaultdict(collections.Counter)  # 브랜드 -> 반응 값 -> 수
     reactors = collections.defaultdict(set)
-    kept = set()
     for day, vid, ev, props, _ts, _sid, _path in rows:
         if not ex.keep(people[vid], args):
             continue
-        kept.add(vid)
-        days.append(day)
         pr = props if isinstance(props, dict) else {}
         p = pr.get("platform")
         side = {"banner_impression": ("banner", "impressions"), "banner_click": ("banner", "clicks"),
@@ -116,48 +118,83 @@ def build(people, rows, args=None):
                "banner_dismiss": "bannerDismisses"}.get(ev)
         if key:
             plat[p][key] += 1
+    return {
+        "weekClicks": {w: dict(c) for w, c in week_click.items()},
+        "weekBrands": {w: {k: dict(c) for k, c in per.items()} for w, per in week_brand.items()},
+        "platforms": {p: dict(plat[p], clickers=len(clickers[p])) for p in REACTION},
+        "seen": {k: len(v) for k, v in seen.items()},
+        "brands": {b: dict(c, clickers=len(brand_clickers[b])) for b, c in brand.items()},
+        "brandPlatforms": {b: dict(c) for b, c in brand_plat.items()},
+        "bannerVsCard": {k: {"impressions": v["impressions"], "clicks": v["clicks"], "viewers": len(v["viewers"]),
+                             "viewerClickers": len(v["viewers"] & v["clickers"])} for k, v in bvc.items()},
+        "bands": {b: dict(c) for b, c in bands.items()},
+        "reactions": {b: dict(c) for b, c in reactions.items()},
+        "reactors": {b: len(v) for b, v in reactors.items()},
+    }
+
+
+def build(people, rows, args=None, totals=None):
+    """화면에 낼 표. totals는 방문자 표에 굳은 숫자(원본을 지운 날의 몫)다."""
+    args = args or sn.base_args()
+    n = counts(people, rows, args)
+    if totals:
+        n = ex.add_counts(totals, n)
+    # 사람의 방문 날짜는 원본과 방문자 표를 합친 것이다.
+    kept = {vid for _day, vid, *_ in rows if ex.keep(people[vid], args)}
+    kept |= {vid for vid, v in people.items() if getattr(v, "table_days", None) and ex.keep(v, args)}
+    days = [day for day, vid, *_ in rows if vid in kept]
+    days += [d for vid in kept for d in getattr(people[vid], "table_days", ())]
+
+    def some(d):
+        """0이 된 칸은 없는 칸이다."""
+        return {k: v for k, v in d.items() if v}
 
     out_plat = {}
     for p in REACTION:
-        d = plat[p]
+        d = collections.Counter(n["platforms"][p])
         out_plat[p] = {
-            "clicks": d["clicks"], "clickers": len(clickers[p]),
+            "clicks": d["clicks"], "clickers": d["clickers"],
             "bannerImpressions": d["bannerImpressions"], "bannerClicks": d["bannerClicks"],
             "bannerDismisses": d["bannerDismisses"],
             "bannerClickRate": rate(d["bannerClicks"], d["bannerImpressions"]),
             "bannerDismissRate": rate(d["bannerDismisses"], d["bannerImpressions"]),
         }
+    brand = {b: collections.Counter(c) for b, c in n["brands"].items() if any(c.values())}
     top = sorted(brand, key=lambda b: -brand[b]["clicks"])[:TOP_BRANDS]
-    brands = [{"brand": b, "clicks": brand[b]["clicks"], "clickers": len(brand_clickers[b]),
+    brands = [{"brand": b, "clicks": brand[b]["clicks"], "clickers": brand[b]["clickers"],
                "impressions": brand[b]["impressions"], "expands": brand[b]["expands"],
                "bannerClicks": brand[b]["bannerClicks"], "cartAdds": brand[b]["cartAdds"],
                "clickRate": rate(brand[b]["clicks"], brand[b]["impressions"]),
-               "byPlatform": {p: brand_plat[b][p] for p in PLATFORMS}} for b in top]
+               "byPlatform": {p: n["brandPlatforms"].get(b, {}).get(p, 0) for p in PLATFORMS}} for b in top]
+
     def top1(c):
+        c = some(c)
         if not c:
             return None
-        b, n = max(sorted(c.items()), key=lambda kv: kv[1])  # 같으면 이름순 앞
-        return {"brand": b, "clicks": n}
+        b, clicks = max(sorted(c.items()), key=lambda kv: kv[1])  # 같으면 이름순 앞
+        return {"brand": b, "clicks": clicks}
 
     total_brand = collections.defaultdict(collections.Counter)  # 앱|all -> 브랜드 -> 전체 기간 카드 칩 클릭
-    for per in week_brand.values():
+    for per in n["weekBrands"].values():
         for k, c in per.items():
             total_brand[k].update(c)
     weeks = [{"week": w, "byPlatform": {p: c.get(p, 0) for p in REACTION},
-              "topBrands": {k: top1(week_brand[w][k]) for k in ("all",) + PLATFORMS}}
-             for w, c in sorted(week_click.items())]
-    funnel = [{"step": s, "visitors": len(seen[k])} for s, k in (
+              "topBrands": {k: top1(n["weekBrands"].get(w, {}).get(k, {})) for k in ("all",) + PLATFORMS}}
+             for w, c in sorted(n["weekClicks"].items()) if some(c)]
+    funnel = [{"step": s, "visitors": n["seen"].get(k, 0)} for s, k in (
         ("방문", "page_view"), ("브랜드 노출", "brand_impression"),
         ("앱으로 이동", "click"))]  # 펼침은 뺀다: 칩을 바로 눌러 나가는 길이 있어 단계가 겹치지 않는다
     banner_vs_card = {k: {"impressions": v["impressions"], "clicks": v["clicks"],
                           "clickRate": rate(v["clicks"], v["impressions"]),
-                          "viewers": len(v["viewers"]), "viewerClickers": len(v["viewers"] & v["clickers"]),
-                          "visitorRate": rate(len(v["viewers"] & v["clickers"]), len(v["viewers"]))}
-                      for k, v in bvc.items()}
+                          "viewers": v["viewers"], "viewerClickers": v["viewerClickers"],
+                          "visitorRate": rate(v["viewerClickers"], v["viewers"])}
+                      for k, v in n["bannerVsCard"].items()}
+    bands = {b: collections.Counter(n["bands"][b]) for b, _lo in AMOUNT_BANDS}
     amount_bands = [{"band": b, "impressions": bands[b]["impressions"], "clicks": bands[b]["clicks"],
                      "clickRate": rate(bands[b]["clicks"], bands[b]["impressions"])} for b, _lo in AMOUNT_BANDS]
+    reactions = {b: some(c) for b, c in n["reactions"].items() if some(c)}
     top_react = sorted(reactions, key=lambda b: (-sum(reactions[b].values()), b))[:TOP_BRANDS]
-    brand_reactions = [{"brand": b, "total": sum(reactions[b].values()), "people": len(reactors[b]),
+    brand_reactions = [{"brand": b, "total": sum(reactions[b].values()), "people": n["reactors"][b],
                         "byReaction": dict(sorted(reactions[b].items()))} for b in top_react]
     return {
         "generatedAt": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -218,11 +255,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not a.src:
         # ex.fetch는 캐시가 있으면 다시 안 받는다. 낡은 원장에 새 generatedAt을 붙여 내보내지 않는다.
-        stale = os.path.join(os.path.dirname(os.path.abspath(ex.__file__)), ".events.jsonl")
-        if os.path.exists(stale):
-            os.remove(stale)
-    people, rows = ex.load(ex.fetch(a.src))
-    report = build(people, rows)
+        ex.drop_cache()
+    src = ex.fetch(a.src)
+    people, rows = ex.load(src)
+    report = build(people, rows, totals=ex.visitor_table(src).get("totals", {}).get("behavior"))
     tmp = a.out + ".tmp"  # API가 이 파일을 읽는다. 다 쓴 뒤 바꿔 끼워 반쪽 파일을 보이지 않는다.
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(report, fh, ensure_ascii=False, indent=1)

@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.Map;
 
 /**
  * 추가 전용 원장(한 줄에 JSON 하나)에 줄을 붙인다. 배포 중에는 두 인스턴스가 같은 파일에 쓴다.
@@ -23,14 +24,25 @@ public final class AppendOnlyFile {
 
     /** {@code lines}는 줄바꿈으로 끝나야 한다. */
     public static void append(Path path, String lines) throws IOException {
-        Path parent = path.toAbsolutePath().getParent();
-        Files.createDirectories(parent);
-        InterProcessFileLock.withLock(path.resolveSibling(path.getFileName() + ".lock"), LOCK_TIMEOUT, () -> {
-            String text = endsWithoutNewline(path) ? "\n" + lines : lines;
-            Files.writeString(path, text, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        append(path, () -> Map.of(path, lines));
+    }
+
+    /**
+     * 파일 여러 개로 나뉜 원장에 쓴다. 잠금은 늘 {@code ledger} 옆의 하나다. 파일마다 잠그면 날짜가 바뀔 때 두 인스턴스가
+     * 서로 다른 잠금을 잡는다. 어느 파일에 쓸지({@code target})도 잠근 안에서 정한다.
+     */
+    public static void append(Path ledger, InterProcessFileLock.IOAction<Map<Path, String>> target) throws IOException {
+        Files.createDirectories(ledger.toAbsolutePath().getParent());
+        InterProcessFileLock.withLock(ledger.resolveSibling(ledger.getFileName() + ".lock"), LOCK_TIMEOUT, () -> {
+            for (Map.Entry<Path, String> e : target.run().entrySet()) write(e.getKey(), e.getValue());
             return null;
         });
+    }
+
+    private static void write(Path path, String lines) throws IOException {
+        Files.createDirectories(path.toAbsolutePath().getParent());
+        String text = endsWithoutNewline(path) ? "\n" + lines : lines;
+        Files.writeString(path, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     }
 
     private static boolean endsWithoutNewline(Path path) throws IOException {
