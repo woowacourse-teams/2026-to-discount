@@ -30,10 +30,22 @@ export function inject(html, appHtml, data) {
     .replace('<html lang="ko">', `<html lang="ko" data-variant="${uiVariant}">`)
 }
 
+// 프리뷰 확인용. 합치지 않는다: /?fresh=초&swr=초&sie=초&failAt=밀리초 로 캐시 시간과 실패 시작을 정한다.
+function trial(req) {
+  if (process.env.VERCEL_ENV !== 'preview') return null
+  const query = new URL(req.url, 'http://x').searchParams
+  if (!query.has('failAt')) return null
+  const seconds = (name) => Number.parseInt(query.get(name), 10) || 0
+  return { cdn: `public, s-maxage=${seconds('fresh')}, stale-while-revalidate=${seconds('swr')}, stale-if-error=${seconds('sie')}`,
+    failed: Date.now() >= seconds('failAt') }
+}
+
 export default async function handler(_req, res) {
+  const check = trial(_req)
   let body = template
   let status = 200
   try {
+    if (check?.failed) throw new Error('프리뷰 확인')
     const data = await loadData()
     // 서버가 HTML을 그린 시각. 브라우저가 하이드레이션 동안 같은 시각으로 "n시 오픈"을 판정한다(src/pageNow.js).
     const renderedAt = Date.now()
@@ -43,6 +55,7 @@ export default async function handler(_req, res) {
     // 하루 세 번 바뀌는 금액이 최대 약 10분 늦는다(2026-10-14, 요청 수 줄이기). 실패한 응답은 CDN에 안 둔다.
     // stale-if-error: API가 답하지 않을 때만 쓴다. 금액이 하루 세 번 바뀌므로 6시간으로 묶는다.
     res.setHeader('CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=300, stale-if-error=21600')
+    if (check) res.setHeader('CDN-Cache-Control', check.cdn)
   } catch (e) {
     console.error('[ssr] 실패, 사전 렌더링으로 대신한다:', e?.message)
     res.setHeader('x-ssr', '0')
