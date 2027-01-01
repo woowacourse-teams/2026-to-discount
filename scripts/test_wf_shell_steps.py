@@ -178,5 +178,83 @@ class ReviewCheckoutTest(unittest.TestCase):
             self.assertTrue((work / 'new.txt').exists())
 
 
+class PriorReviewInputTest(unittest.TestCase):
+    """재리뷰 입력(#622). 실제 git 저장소(A→B)와 가짜 gh로 돌린다."""
+    BOT = 'github-actions[bot]'
+
+    def git(self, *a, cwd):
+        return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *a], cwd=cwd, check=True,
+                              capture_output=True, text=True, encoding='utf-8').stdout.strip()
+
+    def go(self, reviews, comments=((), 0), sha_of=None):
+        """reviews: 리뷰 dict 목록(None이면 조회 실패), sha_of: 리뷰 commit_id를 A, B로 바꾸는 함수."""
+        with tempfile.TemporaryDirectory() as d:
+            w = Path(d)
+            self.git('init', '-q', cwd=w)
+            (w / 'f.txt').write_text('a\n')
+            self.git('add', 'f.txt', cwd=w)
+            self.git('commit', '-q', '-m', 'A', cwd=w)
+            a = self.git('rev-parse', 'HEAD', cwd=w)
+            (w / 'f.txt').write_text('a\nb\n')
+            self.git('commit', '-q', '-am', 'B', cwd=w)
+            b = self.git('rev-parse', 'HEAD', cwd=w)
+            sub = {'A': a, 'B': b}
+            raw = '\n'.join(json.dumps({**r, 'commit_id': sub.get(r['commit_id'], r['commit_id'])}, ensure_ascii=False)
+                            for r in (reviews or []))
+            cm = '\n'.join(json.dumps(c, ensure_ascii=False) for c in comments[0])
+            genv = w / 'genv'
+            genv.touch()
+            (w / 'tmp').mkdir()
+            rc, log, calls, *_ = run(step('wf-review.yml', '앞 리뷰 입력 준비'),
+                                     [('/comments', cm, comments[1]), ('reviews?per', raw, 0 if reviews is not None else 1)],
+                                     cwd=w, REVIEW_SHA=b, GITHUB_ENV=genv.as_posix(), RUNNER_TEMP=(w / 'tmp').as_posix())
+            self.files = {n: (w / 'tmp' / n).read_text(encoding='utf-8') if (w / 'tmp' / n).exists() else None
+                          for n in ('prior-review.md', 'delta.diff')}
+            self.want_diff = self.git('diff', a, b, cwd=w)
+            return rc, log, a, b, genv.read_text(encoding='utf-8')
+
+    def rv(self, body='리뷰: 지적 1건', sha='A', user=None, id=11, at='2027-01-01T00:00:00Z'):
+        return {'id': id, 'user': {'login': user or self.BOT}, 'commit_id': sha, 'body': body, 'submitted_at': at}
+
+    def test_rereview(self):
+        c = {'path': 'f.txt', 'line': 2, 'body': '[결함] 줄 지적'}
+        rc, log, a, b, env = self.go([self.rv()], ([c], 0))
+        self.assertEqual(rc, 0, log)
+        self.assertIn(f'재리뷰: 앞 리뷰 11 @{a[:7]}, 변경분 ', log)
+        self.assertIn('REVIEW_MODE=rereview', env)
+        prior = self.files['prior-review.md']
+        for s in ('리뷰: 지적 1건', 'f.txt:2', '[결함] 줄 지적', a):
+            self.assertIn(s, prior)
+        self.assertEqual(self.files['delta.diff'].strip(), self.want_diff)
+
+    def test_full_review_cases(self):
+        for name, reviews, says in (
+                ('앞 리뷰 없음', [], '앞 리뷰 없음'),
+                ('작성자 다름', [self.rv(user='someone')], '앞 리뷰 없음'),
+                ('첫 줄 다름', [self.rv(body='요약\n리뷰: 지적 1건')], '앞 리뷰 없음'),
+                ('같은 커밋', [self.rv(sha='B')], '같은 커밋'),
+                ('저장소에 없는 커밋', [self.rv(sha='f' * 40)], '조상 아님'),
+                ('리뷰 목록 조회 실패', None, '리뷰 목록 조회 실패')):
+            with self.subTest(name):
+                rc, log, _, _, env = self.go(reviews)
+                self.assertEqual(rc, 0, log)
+                self.assertIn(f'전체 리뷰: {says}', log)
+                self.assertIn('REVIEW_MODE=full', env)
+                self.assertNotIn('rereview', env)
+                self.assertEqual(self.files, {'prior-review.md': None, 'delta.diff': None})
+
+    def test_comment_failure_is_full_review(self):
+        rc, log, _, _, env = self.go([self.rv()], ([], 1))
+        self.assertEqual(rc, 0, log)
+        self.assertIn('전체 리뷰: 줄 댓글 조회 실패', log)
+        self.assertNotIn('rereview', env)
+        self.assertEqual(self.files, {'prior-review.md': None, 'delta.diff': None})
+
+    def test_last_of_many(self):
+        rc, log, a, _, _ = self.go([self.rv(id=1, at='2027-01-01T00:00:00Z'), self.rv(id=2, at='2027-01-01T01:00:00Z')])
+        self.assertEqual(rc, 0, log)
+        self.assertIn('재리뷰: 앞 리뷰 2 ', log)
+
+
 if __name__ == '__main__':
     unittest.main()
