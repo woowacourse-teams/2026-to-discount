@@ -114,16 +114,20 @@ class EventControllerTest {
                               {"event":"push_subscription_disabled","visitorId":"v_push_off",
                                "sessionId":"s_push","props":{"source":"prompt"}},
                               {"event":"push_permission_denied","visitorId":"v_push_denied",
-                               "sessionId":"s_push","props":{"source":"header"}}
+                               "sessionId":"s_push","props":{"source":"header"}},
+                              {"event":"push_enable_failed","visitorId":"v_push_failed",
+                               "sessionId":"s_push","props":{"source":"prompt","reason":"save","status":"503"}}
                             ]
                             """))
            .andExpect(status().isOk())
-           .andExpect(jsonPath("$.accepted").value(3));
+           .andExpect(jsonPath("$.accepted").value(4));
 
         String logged = Files.readString(Path.of(logPath));
         assertTrue(logged.contains("\"event\":\"push_subscription_enabled\""));
         assertTrue(logged.contains("\"event\":\"push_subscription_disabled\""));
         assertTrue(logged.contains("\"event\":\"push_permission_denied\""));
+        assertTrue(logged.contains("\"event\":\"push_enable_failed\""));
+        assertTrue(logged.contains("\"reason\":\"save\""));
         assertTrue(logged.contains("\"source\":\"header\""));
         assertTrue(logged.contains("\"source\":\"prompt\""));
     }

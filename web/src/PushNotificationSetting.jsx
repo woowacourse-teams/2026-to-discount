@@ -11,6 +11,7 @@ import {
   enablePush,
   currentSubscription,
   pushAvailability,
+  pushFailureProps,
   startSubscriptionSync,
 } from './pushNotifications.js'
 import { createPushSyncRetry } from './pushSyncRetry.js'
@@ -244,11 +245,17 @@ export default function PushNotificationSetting({ toggleSlot }) {
           setFailed(true)
           if (globalThis.Notification?.permission === 'denied') {
             track('push_permission_denied', { source })
+          } else {
+            track('push_enable_failed', { source, reason: 'dismissed' })
           }
         }
         if (!subscribed) setAvailability(pushAvailability())
       }
-    } catch {
+    } catch (error) {
+      if (!previous) {
+        // 권한 창을 띄울 수 없는 기기(아이폰 브라우저 등)는 오류 이름보다 그 사정이 이유다
+        track('push_enable_failed', { source, ...pushFailureProps(error), ...(availability === 'ready' ? {} : { reason: availability }) })
+      }
       setEnabled(previous)
       storePushEnabled(previous)
       setFailed(true)
@@ -316,8 +323,10 @@ export default function PushNotificationSetting({ toggleSlot }) {
               if (enabled) {
                 setFeedback('이미 알림이 켜져 있습니다')
               } else if (availability === 'denied') {
+                track('push_enable_failed', { source: 'prompt', reason: 'denied' })
                 setFeedback('브라우저 설정에서 알림을 허용해 주세요')
               } else if (availability === 'ios-install') {
+                track('push_enable_failed', { source: 'prompt', reason: 'ios-install' })
                 setIosGuideClosing(false)
                 setShowIosGuide(true)
               } else {

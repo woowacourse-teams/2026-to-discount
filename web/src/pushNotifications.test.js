@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   disablePush,
   enablePush,
+  pushFailureProps,
   isIos,
   isStandalone,
   pushAvailability,
@@ -242,4 +243,40 @@ test('PushNotificationSetting이 앱 시작 때 currentSubscription → startSub
   assert.match(source, /import \{[^}]*\bstartSubscriptionSync\b[^}]*\} from '\.\/pushNotifications\.js'/)
   assert.match(source, /currentSubscription\(\)[\s\S]*?startSubscriptionSync\(\{/)
   assert.match(source, /refreshSubscription\(\{ initialize: true \}\)/)
+})
+
+// 알림 켜기가 어느 단계에서 왜 끝났는지(push_enable_failed). 그 전에는 거절만 남고 나머지는 기록 없이 끝났다.
+async function failureOf(options) {
+  try {
+    await enablePush({ visitorId: 'v', analyticsEnabled: true, navigatorValue: navigatorWith(),
+      notificationValue: { permission: 'granted' },
+      fetchValue: async (url) => url.endsWith('/public-key') ? { ok: true, json: async () => ({ publicKey: 'AQ' }) } : { ok: true },
+      ...options })
+  } catch (error) { return pushFailureProps(error) }
+  throw new Error('실패하지 않았다')
+}
+const named = (name) => Object.assign(new Error('https://push.example/비밀 원문'), { name })
+
+test('실패한 단계와 오류 이름을 남긴다', async () => {
+  assert.deepEqual(await failureOf({ notificationValue: { permission: 'default', requestPermission: async () => { throw named('TypeError') } } }),
+    { reason: 'permission', error: 'TypeError' })
+  assert.deepEqual(await failureOf({ notificationValue: undefined }), { reason: 'permission', error: 'TypeError' })
+  assert.deepEqual(await failureOf({ fetchValue: async () => { throw named('TypeError') } }), { reason: 'key', error: 'TypeError' })
+  assert.deepEqual(await failureOf({ navigatorValue: { serviceWorker: { register: async () => { throw named('SecurityError') } } } }),
+    { reason: 'worker', error: 'SecurityError' })
+  const blocked = { serviceWorker: { register: async () => undefined, ready: Promise.resolve({
+    pushManager: { getSubscription: async () => null, subscribe: async () => { throw named('AbortError') } } }) } }
+  assert.deepEqual(await failureOf({ navigatorValue: blocked }), { reason: 'subscribe', error: 'AbortError' })
+})
+
+test('서버가 거절하면 HTTP 상태를 남긴다', async () => {
+  assert.deepEqual(await failureOf({ fetchValue: async () => ({ ok: false, status: 503 }) }), { reason: 'key', error: 'Error', status: 503 })
+  assert.deepEqual(await failureOf({ fetchValue: async (url) => url.endsWith('/public-key')
+    ? { ok: true, json: async () => ({ publicKey: 'AQ' }) } : { ok: false, status: 429 } }),
+  { reason: 'save', error: 'Error', status: 429 })
+})
+
+test('오류 문구는 싣지 않는다. 구독 주소가 섞일 수 있다', () => {
+  assert.equal(JSON.stringify(pushFailureProps(named('AbortError'))).includes('push.example'), false)
+  assert.deepEqual(pushFailureProps(undefined), { reason: 'unknown', error: 'unknown' })
 })

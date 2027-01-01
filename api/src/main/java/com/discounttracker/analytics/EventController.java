@@ -56,6 +56,8 @@ public class EventController {
             // 웹 푸시 결과. 브라우저 SDK가 차단돼도 서버 릴레이로 남아야 한다.
             // 상단 종 클릭(push_setting_clicked)은 2026-10-19 종을 제보 버튼으로 바꾸며 뺐다.
             "push_subscription_enabled", "push_subscription_disabled", "push_permission_denied",
+            // 거절(push_permission_denied) 말고 켜지지 못한 이유와 단계(2026-12-31, PushNotificationSetting.jsx).
+            "push_enable_failed",
             "push_prompt_viewed", "push_prompt_enable_clicked", "push_prompt_closed",
             // 설문 노출·닫기는 프론트가 쏜다. 응답(survey_answer)은 SurveyService가
             // 직접 적는다 — 이 경로는 인증이 없어 위조하면 응답 수와 코드 발급
