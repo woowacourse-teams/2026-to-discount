@@ -4,6 +4,7 @@
 // dist/index.html은 지운다. 정적 파일이 있으면 Vercel이 "/"를 파일로 내보내 함수까지
 // 안 온다(파일이 rewrite보다 먼저다).
 import { readFile, writeFile, rm } from 'node:fs/promises'
+import { readLogoData } from './logo-data.mjs'
 
 async function replaceAsync(s, re, fn) {
   const parts = await Promise.all([...s.matchAll(re)].map((m) => fn(...m)))
@@ -20,5 +21,8 @@ html = await replaceAsync(html, /<link rel="stylesheet" crossorigin href="(\/ass
 // 홈 카드(시안) CSS는 본 CSS에 묶여 위에서 함께 인라인된다(#546).
 await writeFile(new URL('../dist-server/template.js', import.meta.url),
   `export default ${JSON.stringify(html)}\n`)
+// 함수가 첫 화면 로고를 HTML에 넣을 때 쓴다(src/firstLogos.js). 함수는 public/을 읽지 못한다.
+await writeFile(new URL('../dist-server/logo-data.js', import.meta.url),
+  `export default ${JSON.stringify(readLogoData())}\n`)
 await rm(src)
-console.log('[ssr] template.js 생성, dist/index.html 제거')
+console.log('[ssr] template.js와 logo-data.js 생성, dist/index.html 제거')

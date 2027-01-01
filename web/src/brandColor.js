@@ -5,7 +5,7 @@
 // 색을 진짜 브랜드색인 양 입히게 되고, 나중에 로고를 확보하면 색이 통째로
 // 바뀌어 "어제 본 그 배너"가 아니게 된다.
 
-import { brandLogoSrc } from './logoSrc.js'
+import { whenLogoSrc } from './logoData.js'
 
 // 플랫폼 폴백 색. public/platform-icons/*.png에서 가장 넓은 채도 있는
 // 색 구간을 실제로 추출한 값이다(아이콘이 바뀌면 다시 뽑아야 한다).
@@ -143,11 +143,11 @@ const MIN_PIXELS = 8
  * 투명·흰색·무채색 픽셀은 버린다. 남는 게 없으면 실패로 보고 null을 준다
  * (흰 배경만 있는 로고가 여기 걸린다) — 부르는 쪽이 플랫폼 색으로 간다.
  *
- * 같은 출처(public/logos/) 이미지라 canvas가 오염되지 않는다.
+ * 로고 묶음의 data URI나 같은 출처(public/logos/) 이미지라 canvas가 오염되지 않는다.
  */
 export function brandSeed(brandName) {
   if (!seedCache.has(brandName)) {
-    seedCache.set(brandName, extractSeed(brandLogoSrc(brandName)))
+    seedCache.set(brandName, whenLogoSrc(brandName).then(extractSeed))
   }
   return seedCache.get(brandName)
 }

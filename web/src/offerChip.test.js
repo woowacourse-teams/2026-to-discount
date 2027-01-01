@@ -17,6 +17,7 @@ const out = path.join(dir, 'chip.mjs')
 await build({
   entryPoints: [path.join(here, 'OfferChip.jsx')], outfile: out, bundle: true, format: 'esm', platform: 'node',
   jsx: 'automatic', external: ['react', 'react-dom', 'react/jsx-runtime'], logLevel: 'silent',
+  define: { 'import.meta.env': '{"SSR":true}' }, // 서버가 그리는 HTML을 본다(로고 주소가 파일로 나온다, ADR-005)
   loader: { '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.webp': 'dataurl' },
 })
 const { default: OfferChip } = await import(pathToFileURL(out).href)

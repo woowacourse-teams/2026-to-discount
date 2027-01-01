@@ -7,7 +7,9 @@
 // 실패하면(API 장애, 렌더 오류) 503을 준다. CDN은 오류를 받으면 마지막 정상 화면을 6시간까지 대신 준다.
 // 200으로 주면 CDN이 정상으로 보고 사본을 안 쓴다. 사본도 없을 때만 503 본문(사전 렌더링 HTML)이 사용자에게 간다.
 import { loadData, render } from '../dist-server/entry-server.js'
+import logoData from '../dist-server/logo-data.js'
 import template from '../dist-server/template.js'
+import { inlineFirstLogos } from '../src/firstLogos.js'
 import { ssrJson } from '../src/ssrJson.js'
 import { uiVariant } from '../src/variant.js'
 
@@ -37,7 +39,7 @@ export default async function handler(_req, res) {
     const data = await loadData()
     // 서버가 HTML을 그린 시각. 브라우저가 하이드레이션 동안 같은 시각으로 "n시 오픈"을 판정한다(src/pageNow.js).
     const renderedAt = Date.now()
-    body = inject(template, await render(data), { ...data, renderedAt })
+    body = inject(template, inlineFirstLogos(await render(data), logoData), { ...data, renderedAt })
     res.setHeader('x-ssr', '1')
     // CDN이 5분 들고, 그 뒤 5분까지는 낡은 걸 주면서 뒤에서 새로 그린다.
     // 하루 세 번 바뀌는 금액이 최대 약 10분 늦는다(2026-10-14, 요청 수 줄이기). 실패한 응답은 CDN에 안 둔다.

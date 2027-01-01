@@ -10,6 +10,7 @@ const out = path.join(web, 'node_modules', '.cache', 'ssr-fallback-test', 'ssr.m
 const standIn = {
   'entry-server.js': `export const loadData = () => globalThis.__loadData()
     export const render = async (data) => '<b>' + data.brands[0] + '</b>'`,
+  'logo-data.js': 'export default {}',
   'template.js': 'export default \'<html lang="ko"><body><div id="root">빈 틀</div></body></html>\'',
 }
 await build({
