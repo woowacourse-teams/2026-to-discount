@@ -227,6 +227,7 @@ api/src/test/java/com/discounttracker/web/PerformanceMetricsIntegrationTest.java
 api/src/test/java/com/discounttracker/web/PushAdminControllerTest.java
 api/src/test/java/com/discounttracker/web/PushAdminCorsTest.java
 api/src/test/java/com/discounttracker/web/PushStateWriteEntryPointTest.java
+api/src/test/java/com/discounttracker/web/PushSubscriptionHttpTest.java
 api/src/test/java/com/discounttracker/web/PushTrackingControllerTest.java
 api/src/test/java/com/discounttracker/web/ReportCorsTest.java
 api/src/test/java/com/discounttracker/web/RequestIdFilterTest.java
@@ -529,7 +530,7 @@ flowchart TB
 
 | 실행 단위 | 책임 | 자동 집계한 구조 입력 파일 수 |
 |---|---|---:|
-| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 245 |
+| `api/` | 별칭 정규화, 만료 판정, 비교, 배너, 분석 | 246 |
 | `web/` | 브랜드 비교 UI와 행동 이벤트 | 236 |
 
 공개 모노레포에는 수집기(tracker)가 없다 - `tracker/`에는 README만 있다. 이
