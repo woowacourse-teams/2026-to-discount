@@ -379,10 +379,10 @@
 | 자리 | 파일 |
 | --- | --- |
 | 클라우드가 물러나는 쪽 | `.github/workflows/wf-implement.yml` "로컬 전용 설계인지 확인"(tracker에서만 돈다) |
-| 줄에 세우고 꺼내 가는 쪽 | tracker `scripts/local_implement.py`의 `spec_paths`, `touches_agents`, `dequeue` |
+| 줄에서 꺼내 사람에게 넘기는 쪽 | tracker `scripts/local_implement.py`의 `spec_paths`, `touches_agents`, `dequeue`, `handoff_human`(`local-queue`를 떼고 `human`을 단다. 구현 창은 띄우지 않는다) |
 
 - **묶인 이유**: 같은 판별 규칙(절 제목, 경로 줄의 꼴)과 라벨 약속(`local`, `local-queue`)을 두 저장소가 따로 구현한다.
-- **끊기면**: 클라우드가 커밋 없이 끝나거나, 물러났는데 꺼내 갈 곳이 없어 이슈가 멈춘다.
+- **끊기면**: 클라우드가 커밋 없이 끝나거나, 물러났는데 사람에게 넘기는 곳이 없어 이슈가 멈춘다.
 - **막는 것**: 각자 시험뿐이다. `scripts/test_wf_shell_steps.py`, tracker `tests/test_local_implement.py`.
 
 ## 22. 검사 작업 이름과 `/approve`의 필수 검사 (check job names)
@@ -412,6 +412,19 @@
 - **묶인 이유**: 패키지 경로와 파일 이름 앞머리를 두 저장소가 따로 적는다.
 - **끊기면**: 패키지를 옮기거나 다른 이름으로 파일을 더하면 그 PR이 판정에서 빠져 사람 확인 없이 병합될 수 있다. 오류는 나지 않는다.
 - **막는 것**: 경로가 바뀐 것을 잡는 시험은 없다. 경로를 옮기거나 새 이름을 쓰는 PR에서 `SENSITIVE_MONO`를 먼저 고친다.
+
+## 24. 구현 작업 폴더의 이름과 정리 명령 (implementation worktree names)
+
+로컬 구현 창은 작업 폴더를 정해진 이름으로 만들고, 정리 명령은 그 이름만 보고 끝난 폴더를 찾는다.
+
+| 자리 | 파일 |
+| --- | --- |
+| 이름을 짓는 쪽 | tracker `scripts/local_implement.py`의 `_run`(`wt-impl-<저장소 키>-<이슈 번호>`, 옆에 `.issue.md`, `.pr-update.md`, `.pr-title.txt`, `.comment.md`) |
+| 이름으로 찾는 쪽 | tracker `scripts/weekly_reset.py`의 `impl_dirs`(같은 이름 식을 정규식으로 다시 적는다)와 옆 파일을 저장하는 단계 |
+
+- **묶인 이유**: 이름 식을 두 스크립트가 따로 적는다(이름의 커네선스).
+- **끊기면**: 정리가 오류 없이 0개를 찾는다. 폴더가 계속 쌓여도 알림에는 지울 것이 없다고만 나온다.
+- **막는 것**: 두 이름 식을 맞대는 시험은 없다. tracker `tests/test_weekly_reset.py`는 지금 이름을 글자로 적어 놓고 본다. 이름을 바꾸면 `impl_dirs`와 그 시험을 같은 PR에서 고친다.
 
 ## 묶음을 줄이는 법
 
