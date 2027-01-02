@@ -68,8 +68,10 @@ jobs:
           # 자체 실행기만 bun 캐시를 원래 홈 아래 실행기별 폴더에 둔다(#641). 세션 설정은 빈 HOME에 남는다.
           if [ "$SELF_HOSTED" = true ]; then
             c="$HOME/.cache/wf-bun/${RUNNER_NAME:-default}"
-            if [ -z "$(find "$c/.stamp" -mtime -30 2>/dev/null)" ]; then rm -rf "$c"; mkdir -p "$c"; touch "$c/.stamp"; fi
-            echo "BUN_INSTALL_CACHE_DIR=$c" >> "$GITHUB_ENV"
+            # 폴더를 준비하지 못하면 적지 않는다. 그러면 전처럼 새로 받는다.
+            if [ -n "$(find "$c/.stamp" -mtime -30 2>/dev/null)" ] || { rm -rf "$c" && mkdir -p "$c" && touch "$c/.stamp"; }; then
+              echo "BUN_INSTALL_CACHE_DIR=$c" >> "$GITHUB_ENV"
+            fi
           fi
           mkdir -p "$RUNNER_TEMP/home" && echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
       - name: 댓글 작성자 권한 확인

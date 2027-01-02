@@ -632,12 +632,12 @@ BUN_WORKFLOWS = ('wf-design.yml', 'wf-followups.yml', 'wf-implement.yml', 'wf-re
 class BunCacheStepTest(unittest.TestCase):
     """#641: 자체 실행기만 bun 캐시를 원래 홈 아래 실행기별 폴더에 고정한다. 여섯 파일이 같은 단계를 갖는다."""
 
-    def go(self, self_hosted='true', before=None):
+    def go(self, self_hosted='true', before=None, bad_home=False):
         """단계를 돌린다. before(cache 폴더)로 사전 상태를 만든다. 돌려주는 것: (GITHUB_ENV 줄들, 캐시 폴더, HOME, RUNNER_TEMP)."""
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             home, tmp, genv = d / 'h', d / 't', d / 'env'
-            home.mkdir()
+            home.touch() if bad_home else home.mkdir()
             tmp.mkdir()
             genv.touch()
             cache = home / '.cache' / 'wf-bun' / 'r1'
@@ -672,6 +672,11 @@ class BunCacheStepTest(unittest.TestCase):
         lines, names, *_ = self.go('false')
         self.assertTrue(any(l.startswith('HOME=') for l in lines))  # 양성 신호: 같은 실행에서 단계는 돌았다
         self.assertFalse(any(l.startswith('BUN_INSTALL_CACHE_DIR') for l in lines))
+        self.assertIs(names, False)
+
+    def test_unusable_home_keeps_session_going(self):
+        lines, names, _, tmp = self.go(bad_home=True)
+        self.assertEqual(lines, [f'HOME={tmp.as_posix()}/home'])
         self.assertIs(names, False)
 
     def age(self, days):
