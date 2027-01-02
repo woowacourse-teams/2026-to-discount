@@ -626,6 +626,69 @@ class FailCommentWiringTest(unittest.TestCase):
                 self.assertEqual(env.get('DIRTY'), '${{ steps.keep.outputs.dirty }}')
 
 
+BUN_WORKFLOWS = ('wf-design.yml', 'wf-followups.yml', 'wf-implement.yml', 'wf-reflect.yml', 'wf-review.yml', 'wf-summary.yml')
+
+
+class BunCacheStepTest(unittest.TestCase):
+    """#641: 자체 실행기만 bun 캐시를 원래 홈 아래 실행기별 폴더에 고정한다. 여섯 파일이 같은 단계를 갖는다."""
+
+    def go(self, self_hosted='true', before=None):
+        """단계를 돌린다. before(cache 폴더)로 사전 상태를 만든다. 돌려주는 것: (GITHUB_ENV 줄들, 캐시 폴더, HOME, RUNNER_TEMP)."""
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            home, tmp, genv = d / 'h', d / 't', d / 'env'
+            home.mkdir()
+            tmp.mkdir()
+            genv.touch()
+            cache = home / '.cache' / 'wf-bun' / 'r1'
+            if before:
+                cache.mkdir(parents=True)
+                before(cache)
+            rc, log, *_ = run(step('wf-design.yml', '빈 HOME'), HOME=home.as_posix(), RUNNER_TEMP=tmp.as_posix(),
+                              GITHUB_ENV=genv.as_posix(), RUNNER_NAME='r1', SELF_HOSTED=self_hosted)
+            self.assertEqual(rc, 0, log)
+            lines = genv.read_text(encoding='utf-8').splitlines()
+            return lines, cache.exists() and sorted(p.name for p in cache.iterdir()), home, tmp
+
+    def test_six_files_same_step(self):
+        first = None
+        for wf in BUN_WORKFLOWS:
+            with self.subTest(wf):
+                cur = (step(wf, '빈 HOME'), step_keys(wf, '빈 HOME')[1])
+                first = first or cur
+                self.assertEqual(cur, first)
+        self.assertEqual(first[1], {'SELF_HOSTED': "${{ runner.environment == 'self-hosted' }}"})
+
+    def test_self_hosted_sets_cache_dir(self):
+        lines, names, home, tmp = self.go()
+        cache = [l for l in lines if l.startswith('BUN_INSTALL_CACHE_DIR=')]
+        self.assertEqual(len(cache), 1)
+        self.assertTrue(cache[0].endswith('/h/.cache/wf-bun/r1'), cache)  # 윈도 bash는 경로 앞을 /tmp로 적기도 해 끝만 본다
+        self.assertNotIn('/t/home', cache[0])  # 빈 HOME 아래가 아니다
+        self.assertIn(f'HOME={tmp.as_posix()}/home', lines)
+        self.assertEqual(names, ['.stamp'])
+
+    def test_host_runner_leaves_cache_dir_alone(self):
+        lines, names, *_ = self.go('false')
+        self.assertTrue(any(l.startswith('HOME=') for l in lines))  # 양성 신호: 같은 실행에서 단계는 돌았다
+        self.assertFalse(any(l.startswith('BUN_INSTALL_CACHE_DIR') for l in lines))
+        self.assertIs(names, False)
+
+    def age(self, days):
+        def before(cache):
+            (cache / 'pkg').write_text('x')
+            (cache / '.stamp').touch()
+            t = (cache / '.stamp').stat().st_mtime - days * 86400
+            os.utime(cache / '.stamp', (t, t))
+        return before
+
+    def test_old_stamp_clears_cache(self):
+        self.assertEqual(self.go(before=self.age(40))[1], ['.stamp'])
+
+    def test_recent_stamp_keeps_cache(self):
+        self.assertEqual(self.go(before=self.age(10))[1], ['.stamp', 'pkg'])
+
+
 class ReviewPostTest(GitCase):
     SHA = 'c' * 40
     REVIEW = {'summary': '리뷰: 지적 2건\n결함 2, 시험 0, 문서 0',
