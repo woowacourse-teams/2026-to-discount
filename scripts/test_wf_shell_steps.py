@@ -749,5 +749,87 @@ class ReviewPostTest(GitCase):
         self.assertEqual(posts[0]['comments'], [])
 
 
+class ReviewNoIssueCommentTest(unittest.TestCase):
+    """#632: 이슈 번호 없는 브랜치의 PR에 자동 리뷰를 하지 않은 까닭을 한 번만 남긴다."""
+    MARK = '<!-- wf-review:no-issue -->'
+
+    def go(self, replies):
+        """돌려주는 것: 종료 코드, 로그, `pr comment` 호출 수, skip.md 글."""
+        with tempfile.TemporaryDirectory() as d:
+            rc, log, calls, *_ = run(step('wf-review.yml', '이슈 번호 없으면 PR 댓글'), replies, RUNNER_TEMP=Path(d).as_posix(), BRANCH='fix/no-number')
+            skip = Path(d, 'skip.md')
+            return rc, log, calls.count('pr comment'), skip.read_text(encoding='utf-8') if skip.exists() else ''
+
+    def existing(self, login, body):
+        return [('issues/8/comments', json.dumps({'user': {'login': login}, 'body': body}), 0)]
+
+    def test_posts_once_when_no_marker(self):
+        rc, log, n, skip = self.go([('issues/8/comments', '', 0)])
+        self.assertEqual(rc, 0, log)
+        self.assertEqual(n, 1)  # 양성 신호
+        self.assertIn(self.MARK, skip)
+        self.assertIn('fix/no-number', skip)
+
+    def test_bot_marker_is_not_repeated(self):
+        rc, log, n, skip = self.go(self.existing('github-actions[bot]', self.MARK + '\n본문'))
+        self.assertEqual(rc, 0, log)
+        self.assertEqual((n, skip), (0, ''))
+
+    def test_marker_by_someone_else_does_not_count(self):
+        rc, log, n, _ = self.go(self.existing('someone', self.MARK))
+        self.assertEqual((rc, n), (0, 1), log)
+
+    def test_unreadable_comments_fail_without_posting(self):
+        rc, log, n, _ = self.go([('issues/8/comments', '', 1)])
+        self.assertNotEqual(rc, 0, log)
+        self.assertEqual(n, 0)
+
+    def test_job_runs_for_non_feat_branch(self):
+        text = (WORKFLOWS / 'wf-review.yml').read_text(encoding='utf-8')
+        cond = re.search(r'^  review:\n    if: >-\n((?:      .*\n)+)', text, re.M)[1]
+        self.assertNotIn('startsWith', cond)
+        self.assertIn('head.repo.full_name == github.repository', cond)
+        self.assertIn('!github.event.pull_request.draft', cond)
+
+
+class ReviewFailCommentTest(unittest.TestCase):
+    """#632: 워크플로 검증으로 건너뛴 리뷰에는 실제로 풀리는 다음 할 일을 적는다. 모르면 지금 문구를 쓴다."""
+    NAME = '실패하면 PR 댓글'
+    PLAIN = '리뷰 세션이 실패했다. 로그: http://run/1 . 다시 돌리려면 rereview 라벨을 단다.\n'
+
+    def go(self, files='web/a.js', rc=0, outcome='success', exec_file=''):
+        code, log, calls, _, body = run(step('wf-review.yml', self.NAME), [('pulls/8/files', files, rc)], RUN_URL='http://run/1',
+                                        CLAUDE=outcome, EXEC_FILE=exec_file, GITHUB_WORKFLOW_REF='o/r/.github/workflows/review-session.yml@refs/pull/8/merge')
+        self.assertEqual((code, calls.count('pr comment 8')), (0, 1), log)
+        return body
+
+    def test_pr_changes_review_workflow(self):
+        for f in ('.github/workflows/review-session.yml', '.github/workflows/wf-review.yml'):
+            with self.subTest(f):
+                body = self.go('web/a.js\n' + f)
+                self.assertIn('이 커밋에는 실패한 검사가 남아 /approve 로 병합되지 않는다', body)  # wf-approve는 실패한 검사를 보류보다 먼저 거절한다
+                self.assertIn('사람이 직접 병합한다', body)
+                self.assertNotIn('rereview 라벨을 단다', body)
+
+    def test_pr_leaves_review_workflow_alone(self):
+        for f in ('web/a.js', '.github/workflows/tests.yml', 'docs/.github/workflows/wf-review.yml'):
+            with self.subTest(f):
+                body = self.go(f)
+                self.assertIn('기본 브랜치를 합쳐 push한 뒤 rereview 라벨을 단다', body)
+                self.assertNotIn('/approve', body)
+
+    def test_other_failures_keep_the_plain_text(self):
+        f = '.github/workflows/wf-review.yml'
+        self.assertEqual(self.go(f, outcome='failure'), self.PLAIN)  # 세션 단계가 실패
+        self.assertEqual(self.go(f, outcome='skipped'), self.PLAIN)  # 세션 앞에서 실패
+        self.assertEqual(self.go(f, exec_file='/tmp/e.json'), self.PLAIN)  # 세션은 돌았고 리뷰 파일이 없음
+        self.assertEqual(self.go(f, rc=1), self.PLAIN)  # 바뀐 파일을 못 읽음
+
+    def test_env_wiring(self):
+        env = step_keys('wf-review.yml', self.NAME)[1]
+        self.assertEqual(env['CLAUDE'], '${{ steps.claude.outcome }}')
+        self.assertEqual(env['EXEC_FILE'], '${{ steps.claude.outputs.execution_file }}')
+
+
 if __name__ == '__main__':
     unittest.main()
