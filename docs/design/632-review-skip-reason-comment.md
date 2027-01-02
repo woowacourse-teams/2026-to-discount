@@ -123,3 +123,8 @@ PR이 `.github/workflows/` 아래를 바꿨는지: `git diff --name-only "origin
   - `action.yml` 169~190행 `outputs:`에 그 출력이 없다(`conclusion`, `execution_file`, `branch_name`, `github_token`, `structured_output`, `session_id`만). 워크플로 쪽에서 구조로 읽을 수 없다.
   - 실제 실패 자리는 뒤의 "리뷰 등록"(`리뷰 파일 없음`)이다. 신호를 새로 세우려면 설계 갱신이 필요해 남겨 둔다(인계 댓글 참고).
   - A(이슈 번호 없으면 PR 댓글)와 그 시험만 구현했다. 끝 조건 1, 2가 대상이고 끝 조건 3의 "검증으로 건너뛴 두 경우" 시험은 B와 함께 남는다.
+- 2027-01-02 B 구현: 위 B 절의 판정 신호와 새 단계를 아래로 바꾼다.
+  - 신호: `steps.claude.outcome == 'success'`이고 `execution_file`이 비었다. 같은 커밋의 `run.ts`에서 세션을 돌리지 않고 성공으로 끝나는 길은 검증 건너뜀과 프롬프트 없음 둘뿐이고, 이 워크플로는 프롬프트를 늘 넘긴다. 로그 문구는 읽지 않는다. 액션 커밋을 올리면 이 전제를 다시 확인한다.
+  - 가르기: PR이 바꾼 파일(`pulls/<PR>/files`)에 부르는 워크플로(`GITHUB_WORKFLOW_REF`에서 뽑음)나 `wf-review.yml`이 있으면 `/approve` 안내, 없으면 기본 브랜치 병합 안내. 다른 워크플로만 바꾼 PR은 기본 브랜치 병합으로 풀린다.
+  - 단계를 따로 두지 않고 `실패하면 PR 댓글` 안에서 판정한다. `git fetch`와 `git diff`가 필요 없다. 바뀐 파일을 못 읽으면 지금 문구 그대로다.
+  - 시험: `ReviewFailCommentTest` 4건. 위 시험 절의 2~4번(`WorkflowCheckTest`, `wfcheck` 연결)을 대신한다.

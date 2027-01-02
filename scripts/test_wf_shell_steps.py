@@ -792,5 +792,43 @@ class ReviewNoIssueCommentTest(unittest.TestCase):
         self.assertIn('!github.event.pull_request.draft', cond)
 
 
+class ReviewFailCommentTest(unittest.TestCase):
+    """#632: 워크플로 검증으로 건너뛴 리뷰에는 실제로 풀리는 다음 할 일을 적는다. 모르면 지금 문구를 쓴다."""
+    NAME = '실패하면 PR 댓글'
+    PLAIN = '리뷰 세션이 실패했다. 로그: http://run/1 . 다시 돌리려면 rereview 라벨을 단다.\n'
+
+    def go(self, files='web/a.js', rc=0, outcome='success', exec_file=''):
+        code, log, calls, _, body = run(step('wf-review.yml', self.NAME), [('pulls/8/files', files, rc)], RUN_URL='http://run/1',
+                                        CLAUDE=outcome, EXEC_FILE=exec_file, GITHUB_WORKFLOW_REF='o/r/.github/workflows/review-session.yml@refs/pull/8/merge')
+        self.assertEqual((code, calls.count('pr comment 8')), (0, 1), log)
+        return body
+
+    def test_pr_changes_review_workflow(self):
+        for f in ('.github/workflows/review-session.yml', '.github/workflows/wf-review.yml'):
+            with self.subTest(f):
+                body = self.go('web/a.js\n' + f)
+                self.assertIn('/approve', body)
+                self.assertNotIn('rereview 라벨을 단다', body)
+
+    def test_pr_leaves_review_workflow_alone(self):
+        for f in ('web/a.js', '.github/workflows/tests.yml', 'docs/.github/workflows/wf-review.yml'):
+            with self.subTest(f):
+                body = self.go(f)
+                self.assertIn('기본 브랜치를 합쳐 push한 뒤 rereview 라벨을 단다', body)
+                self.assertNotIn('/approve', body)
+
+    def test_other_failures_keep_the_plain_text(self):
+        f = '.github/workflows/wf-review.yml'
+        self.assertEqual(self.go(f, outcome='failure'), self.PLAIN)  # 세션 단계가 실패
+        self.assertEqual(self.go(f, outcome='skipped'), self.PLAIN)  # 세션 앞에서 실패
+        self.assertEqual(self.go(f, exec_file='/tmp/e.json'), self.PLAIN)  # 세션은 돌았고 리뷰 파일이 없음
+        self.assertEqual(self.go(f, rc=1), self.PLAIN)  # 바뀐 파일을 못 읽음
+
+    def test_env_wiring(self):
+        env = step_keys('wf-review.yml', self.NAME)[1]
+        self.assertEqual(env['CLAUDE'], '${{ steps.claude.outcome }}')
+        self.assertEqual(env['EXEC_FILE'], '${{ steps.claude.outputs.execution_file }}')
+
+
 if __name__ == '__main__':
     unittest.main()

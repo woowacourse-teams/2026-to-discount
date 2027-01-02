@@ -270,9 +270,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CLAUDE: ${{ steps.claude.outcome }}
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
           # 실패 단계 이름은 jobs API(actions: read)가 필요하다. 권한을 넓히지 않으려 실행 주소만 적는다(#607).
-          printf '%s\n' "리뷰 세션이 실패했다. 로그: $RUN_URL . 다시 돌리려면 rereview 라벨을 단다." > "$RUNNER_TEMP/fail.md"
+          msg="리뷰 세션이 실패했다. 로그: $RUN_URL . 다시 돌리려면 rereview 라벨을 단다."
+          # 세션 단계가 성공인데 실행 기록이 없으면 워크플로 검증으로 건너뛴 것이다(#632). 고정한 액션 커밋의 run.ts에서 세션 없이 성공으로
+          # 끝나는 길은 검증 건너뜀과 "프롬프트 없음" 둘이고, 여기는 프롬프트가 늘 있다. 액션 커밋을 올리면 다시 확인한다.
+          # 검증 대상은 부르는 워크플로와 이 파일이다. 바뀐 파일을 못 읽으면 추측하지 않고 위 문구를 쓴다.
+          if [ "$CLAUDE" = success ] && [ -z "$EXEC_FILE" ] && files=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files?per_page=100" --jq '.[].filename'); then
+            caller="${GITHUB_WORKFLOW_REF#"$GH_REPO"/}"
+            if grep -qxF -e "${caller%%@*}" -e .github/workflows/wf-review.yml <<< "$files"; then
+              msg="자동 리뷰가 돌지 못했다. 이 PR이 리뷰 워크플로를 바꿔서, 기본 브랜치와 다르면 건너뛰는 세션 액션의 검증에 걸렸다. rereview 라벨로는 풀리지 않는다. 다른 리뷰로 대신하고 /approve 를 단다. 로그: $RUN_URL"
+            else
+              msg="자동 리뷰가 돌지 못했다. 리뷰 워크플로가 기본 브랜치와 달라 세션 액션의 검증에 걸렸다. 이 PR은 그 파일을 바꾸지 않았으니, 기본 브랜치를 합쳐 push한 뒤 rereview 라벨을 단다. 로그: $RUN_URL"
+            fi
+          fi
+          printf '%s\n' "$msg" > "$RUNNER_TEMP/fail.md"
           gh pr comment "$PR" -R "$GH_REPO" --body-file "$RUNNER_TEMP/fail.md"
       # 세션 액션이 origin 주소를 바꿔 두면 다음 작업의 checkout이 작업 폴더를 지우고 새로 받는다(#567).
       - name: origin 주소 되돌리기
