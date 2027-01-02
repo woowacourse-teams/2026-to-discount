@@ -30,9 +30,9 @@
 
 | 이름 | 경로 | 테스트 실행 |
 | --- | --- | --- |
-| mono | `C:\Users\Jaewun\_dev\delivery-discount-tracker\mono` | API는 `cd api && ./gradlew test`, 웹은 `cd web && node --test src/<파일>.test.js` |
-| 트래커 | `C:\Users\Jaewun\_dev\delivery-discount-tracker` | `python -m pytest tests/<파일>.py -q` |
-| ops | `C:\Users\Jaewun\_dev\beggars-ops` | `python tools/test_convert.py`, `node --test tools/<파일>.mjs` |
+| mono | `<workspace>/delivery-discount-tracker/mono` | API는 `cd api && ./gradlew test`, 웹은 `cd web && node --test src/<파일>.test.js` |
+| 트래커 | `<workspace>/delivery-discount-tracker` | `python -m pytest tests/<파일>.py -q` |
+| ops | `<workspace>/beggars-ops` | `python tools/test_convert.py`, `node --test tools/<파일>.mjs` |
 
 살아 있는 `banners.yml`은 서버에 있다(`<서버>/delivery-discount-api/data/banners.yml`). mono 저장소의 `api/src/main/resources/banners.yml`은 주석과 `banners: []`뿐인 빈 파일이라 테스트 기본값으로만 쓴다.
 
@@ -1844,13 +1844,13 @@ git commit -m "feat(api): 배너 표식을 칸에서 만들고 자사 행사도 
 
 ```bash
 scp <서버>:<서버>/delivery-discount-api/data/banners.yml \
-    "C:/Users/Jaewun/_dev/beggars-ops/archive/banners-2026-09-22.yml"
+    "<workspace>/beggars-ops/archive/banners-2026-09-22.yml"
 ```
 
 - [ ] **Step 2: 건수를 세어 적는다**
 
 ```bash
-cd "C:/Users/Jaewun/_dev/beggars-ops" && \
+cd "<workspace>/beggars-ops" && \
 python -c "import yaml,io; d=yaml.safe_load(io.open('archive/banners-2026-09-22.yml',encoding='utf-8')); print(len(d['banners']))"
 ```
 Expected: 배너 건수가 찍힌다. 그 숫자를 아래 README에 적는다.
@@ -1878,7 +1878,7 @@ Expected: 배너 건수가 찍힌다. 그 숫자를 아래 README에 적는다.
 - [ ] **Step 4: 커밋한다**
 
 ```bash
-cd "C:/Users/Jaewun/_dev/beggars-ops"
+cd "<workspace>/beggars-ops"
 git add archive/
 git commit -m "chore: 배너 모델 변환 전 banners.yml 보관"
 ```
@@ -2012,7 +2012,7 @@ if __name__ == "__main__":
 
 - [ ] **Step 2: 실패를 확인한다**
 
-Run: `cd "C:/Users/Jaewun/_dev/beggars-ops" && python tools/test_convert.py`
+Run: `cd "<workspace>/beggars-ops" && python tools/test_convert.py`
 Expected: `ModuleNotFoundError: No module named 'convert_banners'`
 
 - [ ] **Step 3: 최소 구현을 쓴다**
@@ -2190,13 +2190,13 @@ if __name__ == "__main__":
 
 - [ ] **Step 4: 통과를 확인한다**
 
-Run: `cd "C:/Users/Jaewun/_dev/beggars-ops" && python tools/test_convert.py`
+Run: `cd "<workspace>/beggars-ops" && python tools/test_convert.py`
 Expected: `11건 통과`
 
 - [ ] **Step 5: 커밋한다**
 
 ```bash
-cd "C:/Users/Jaewun/_dev/beggars-ops"
+cd "<workspace>/beggars-ops"
 git add tools/convert_banners.py tools/test_convert.py
 git commit -m "feat(tools): 배너 파일 변환기. 기본은 안 쓰는 미리보기"
 ```
@@ -2337,8 +2337,8 @@ curl -s -X POST http://bebeggars.duckdns.org/api/reload
 
 ```bash
 scp <서버>:<서버>/delivery-discount-api/data/banners.yml \
-    "C:/Users/Jaewun/_dev/beggars-ops/archive/banners-2026-09-22-converted.yml"
-cd "C:/Users/Jaewun/_dev/beggars-ops"
+    "<workspace>/beggars-ops/archive/banners-2026-09-22-converted.yml"
+cd "<workspace>/beggars-ops"
 git add tools/compare_banner_text.py archive/
 git commit -m "feat(tools): 변환 전후 문구 비교. 적용 결과 보관"
 ```
@@ -2386,7 +2386,7 @@ test('스키마가 2026-09-22 새 칸을 그린다', () => {
 
 - [ ] **Step 2: 실패를 확인한다**
 
-Run: `cd "C:/Users/Jaewun/_dev/beggars-ops" && node --test tools/test_schema_form.mjs`
+Run: `cd "<workspace>/beggars-ops" && node --test tools/test_schema_form.mjs`
 Expected: FAIL. `새 칸이 없다: group`
 
 - [ ] **Step 3: 최소 구현을 쓴다**
@@ -2445,13 +2445,13 @@ LIST_KEYS = []
 
 - [ ] **Step 4: 통과를 확인한다**
 
-Run: `cd "C:/Users/Jaewun/_dev/beggars-ops" && node --test tools/test_schema_form.mjs`
+Run: `cd "<workspace>/beggars-ops" && node --test tools/test_schema_form.mjs`
 Expected: PASS
 
 - [ ] **Step 5: 커밋한다**
 
 ```bash
-cd "C:/Users/Jaewun/_dev/beggars-ops"
+cd "<workspace>/beggars-ops"
 git add ops_apply.py tools/test_schema_form.mjs
 git commit -m "feat(ops): 콘솔 스키마를 배너 새 칸으로 바꾼다"
 ```
@@ -2548,7 +2548,7 @@ if __name__ == "__main__":
 
 - [ ] **Step 2: 실패를 확인한다**
 
-Run: `cd "C:/Users/Jaewun/_dev/beggars-ops" && python tools/test_group_guard.py`
+Run: `cd "<workspace>/beggars-ops" && python tools/test_group_guard.py`
 Expected: `ImportError: cannot import name 'group_problem'`
 
 - [ ] **Step 3: 최소 구현을 쓴다**
@@ -2618,13 +2618,13 @@ def shape_problem(banner: dict) -> str | None:
 
 - [ ] **Step 4: 통과를 확인한다**
 
-Run: `cd "C:/Users/Jaewun/_dev/beggars-ops" && python tools/test_group_guard.py`
+Run: `cd "<workspace>/beggars-ops" && python tools/test_group_guard.py`
 Expected: `7건 통과`
 
 - [ ] **Step 5: 커밋하고 배포한다**
 
 ```bash
-cd "C:/Users/Jaewun/_dev/beggars-ops"
+cd "<workspace>/beggars-ops"
 git add ops_apply.py tools/test_group_guard.py
 git commit -m "feat(ops): 묶음 알림과 모양 혼용을 적용 전에 막는다"
 git push
@@ -2696,7 +2696,7 @@ console.log('grouping: PASS')
 
 - [ ] **Step 2: 실패를 확인한다**
 
-Run: `cd "C:/Users/Jaewun/_dev/beggars-ops" && node tools/test_grouping.mjs`
+Run: `cd "<workspace>/beggars-ops" && node tools/test_grouping.mjs`
 Expected: `groupBanners가 콘솔에 없다`
 
 - [ ] **Step 3: 최소 구현을 쓴다**
@@ -2737,13 +2737,13 @@ function ungroupBanners(banners){
 
 - [ ] **Step 4: 통과를 확인한다**
 
-Run: `cd "C:/Users/Jaewun/_dev/beggars-ops" && node tools/test_grouping.mjs && node --test tools/test_schema_form.mjs`
+Run: `cd "<workspace>/beggars-ops" && node tools/test_grouping.mjs && node --test tools/test_schema_form.mjs`
 Expected: `grouping: PASS`와 스키마 테스트 PASS
 
 - [ ] **Step 5: 커밋하고 배포한다**
 
 ```bash
-cd "C:/Users/Jaewun/_dev/beggars-ops"
+cd "<workspace>/beggars-ops"
 git add web/index.html tools/test_grouping.mjs
 git commit -m "feat(ops): 묶기와 풀기가 group 칸을 쓴다"
 git push
