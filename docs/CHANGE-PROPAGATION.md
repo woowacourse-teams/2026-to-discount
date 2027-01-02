@@ -426,6 +426,19 @@
 - **끊기면**: 정리가 오류 없이 0개를 찾는다. 폴더가 계속 쌓여도 알림에는 지울 것이 없다고만 나온다.
 - **막는 것**: 두 이름 식을 맞대는 시험은 없다. tracker `tests/test_weekly_reset.py`는 지금 이름을 글자로 적어 놓고 본다. 이름을 바꾸면 `impl_dirs`와 그 시험을 같은 PR에서 고친다.
 
+## 25. 세션 빈 HOME과 bun 캐시 (session empty HOME and bun cache)
+
+세션 워크플로 여섯 개는 `빈 HOME` 단계에서 HOME을 바꾸기 전에 자체 실행기의 bun 캐시 폴더를 정한다.
+
+| 자리 | 파일 |
+| --- | --- |
+| `빈 HOME` 단계 | `.github/workflows/`의 `wf-design.yml`, `wf-followups.yml`, `wf-implement.yml`, `wf-reflect.yml`, `wf-review.yml`, `wf-summary.yml` |
+| 막는 시험 | `scripts/test_wf_shell_steps.py`의 `BunCacheStepTest` |
+
+- **묶인 이유**: 같은 단계를 여섯 파일이 각자 적는다.
+- **끊기면**: 한 파일만 빠지면 그 워크플로만 매번 부품을 새로 받아 `Fail extracting tarball`이 다시 난다. 오류 없이 느려지기만 한다.
+- **막는 것**: 여섯 파일의 `run`과 `env`가 글자까지 같은지, 자체 실행기와 호스트에서 `GITHUB_ENV`에 적히는 줄, 30일 비우기를 `BunCacheStepTest`가 본다. 단계를 고치면 여섯 파일을 같이 고친다.
+
 ## 묶음을 줄이는 법
 
 적어 두는 것은 임시방편이다. 줄이는 수단은 넷이고, 위로 갈수록 좋다.
