@@ -115,3 +115,11 @@ PR이 `.github/workflows/` 아래를 바꿨는지: `git diff --name-only "origin
 - 번호 없는 브랜치까지 리뷰하지 않는다.
 - 세션 액션의 검증을 우회하지 않는다.
 - `wf-approve.yml`, `review-session.yml`은 고치지 않는다.
+
+## 변경 이력
+
+- 2027-01-02 구현: B(워크플로 검증 실패 댓글)는 구현하지 않았다. 구현자 확인 1의 결과, 설계의 판정 신호가 성립하지 않는다.
+  - 고정 액션 커밋 `a5a423f7…`의 `src/entrypoints/run.ts` 179~183행: 검증 건너뜀(`WorkflowValidationSkipError`)은 `skipped_due_to_workflow_validation_mismatch` 출력을 쓰고 `return`한다. 세션 단계는 실패가 아니라 성공으로 끝난다(`core.setFailed` 없음). 신호 1(`steps.claude.outcome == 'failure'`)이 거짓이다.
+  - `action.yml` 169~190행 `outputs:`에 그 출력이 없다(`conclusion`, `execution_file`, `branch_name`, `github_token`, `structured_output`, `session_id`만). 워크플로 쪽에서 구조로 읽을 수 없다.
+  - 실제 실패 자리는 뒤의 "리뷰 등록"(`리뷰 파일 없음`)이다. 신호를 새로 세우려면 설계 갱신이 필요해 남겨 둔다(인계 댓글 참고).
+  - A(이슈 번호 없으면 PR 댓글)와 그 시험만 구현했다. 끝 조건 1, 2가 대상이고 끝 조건 3의 "검증으로 건너뛴 두 경우" 시험은 B와 함께 남는다.

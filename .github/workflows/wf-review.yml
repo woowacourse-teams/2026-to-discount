@@ -26,7 +26,6 @@ on:
 jobs:
   review:
     if: >-
-      startsWith(github.event.pull_request.head.ref, 'feat/') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft
     concurrency:
@@ -61,6 +60,19 @@ jobs:
           if [ -z "$n" ]; then echo "브랜치에 이슈 번호 없음: $BRANCH"; exit 0; fi
           echo "num=$n" >> "$GITHUB_OUTPUT"
           echo "SPEC=${{ inputs.spec_prefix }}$n" >> "$GITHUB_ENV"
+      # 번호가 없으면 리뷰는 건너뛴다(#632). 초록 검사만 남으면 리뷰가 없다는 것이 PR에 안 보이므로 까닭을 한 번 남긴다.
+      # 표식 댓글이 이미 있는지 모르면(조회 실패) 중복도 침묵도 피하려고 잡을 빨갛게 한다.
+      - name: 이슈 번호 없으면 PR 댓글
+        if: steps.issue.outputs.num == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mark='<!-- wf-review:no-issue -->'
+          gh api --paginate "repos/$GH_REPO/issues/$PR/comments?per_page=100" --jq '.[]' > "$RUNNER_TEMP/pc.json" || { echo "::error::PR 댓글을 읽지 못함"; exit 1; }
+          found=$(jq -s --arg mark "$mark" 'any(.[]; .user.login == "github-actions[bot]" and ((.body // "") | startswith($mark)))' "$RUNNER_TEMP/pc.json") || { echo "::error::PR 댓글을 읽지 못함"; exit 1; }
+          if [ "$found" = true ]; then echo "까닭 댓글 이미 있음"; exit 0; fi
+          printf '%s\n' "$mark" "자동 리뷰를 하지 않았다. 까닭: 브랜치 \`$BRANCH\`가 \`feat/<이슈 번호>-\` 꼴이 아니다." "리뷰가 필요하면 다른 리뷰로 대신한다." > "$RUNNER_TEMP/skip.md"
+          gh pr comment "$PR" -R "$GH_REPO" --body-file "$RUNNER_TEMP/skip.md"
       - if: steps.issue.outputs.num != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
