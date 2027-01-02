@@ -128,3 +128,5 @@ PR이 `.github/workflows/` 아래를 바꿨는지: `git diff --name-only "origin
   - 가르기: PR이 바꾼 파일(`pulls/<PR>/files`)에 부르는 워크플로(`GITHUB_WORKFLOW_REF`에서 뽑음)나 `wf-review.yml`이 있으면 `/approve` 안내, 없으면 기본 브랜치 병합 안내. 다른 워크플로만 바꾼 PR은 기본 브랜치 병합으로 풀린다.
   - 단계를 따로 두지 않고 `실패하면 PR 댓글` 안에서 판정한다. `git fetch`와 `git diff`가 필요 없다. 바뀐 파일을 못 읽으면 지금 문구 그대로다.
   - 시험: `ReviewFailCommentTest` 4건. 위 시험 절의 2~4번(`WorkflowCheckTest`, `wfcheck` 연결)을 대신한다.
+- 2027-01-02 리뷰 반영: B 절의 `changed` 문구와 "한 번 보류하고, 한 번 더 달면 병합한다"는 설명은 같은 커밋에서는 틀리다. 검증에 걸린 커밋에는 `run / review` 실패가 남고, `wf-approve.yml`은 실패한 검사를 보류보다 먼저 거절한다(#601). #625와 #642에서 `/approve`가 통한 것은 그 뒤 새 커밋이 올라가서다. 문구를 "새 커밋이 올라간 뒤 `/approve`, 없으면 사람이 직접 병합"으로 바꿨다. 이슈 본문의 "`/approve`를 단다"도 이것으로 대신한다.
+  - `wf-approve.yml`의 보류 문구에 리뷰 워크플로를 바꾼 PR은 자동 리뷰를 받을 수 없다는 것을 더했다. 판정은 바꾸지 않았다.

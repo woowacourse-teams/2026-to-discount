@@ -807,7 +807,8 @@ class ReviewFailCommentTest(unittest.TestCase):
         for f in ('.github/workflows/review-session.yml', '.github/workflows/wf-review.yml'):
             with self.subTest(f):
                 body = self.go('web/a.js\n' + f)
-                self.assertIn('/approve', body)
+                self.assertIn('이 커밋에는 실패한 검사가 남아 /approve 로 병합되지 않는다', body)  # wf-approve는 실패한 검사를 보류보다 먼저 거절한다
+                self.assertIn('사람이 직접 병합한다', body)
                 self.assertNotIn('rereview 라벨을 단다', body)
 
     def test_pr_leaves_review_workflow_alone(self):

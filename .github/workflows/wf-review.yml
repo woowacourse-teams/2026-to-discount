@@ -281,7 +281,7 @@ jobs:
           if [ "$CLAUDE" = success ] && [ -z "$EXEC_FILE" ] && files=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files?per_page=100" --jq '.[].filename'); then
             caller="${GITHUB_WORKFLOW_REF#"$GH_REPO"/}"
             if grep -qxF -e "${caller%%@*}" -e .github/workflows/wf-review.yml <<< "$files"; then
-              msg="자동 리뷰가 돌지 못했다. 이 PR이 리뷰 워크플로를 바꿔서, 기본 브랜치와 다르면 건너뛰는 세션 액션의 검증에 걸렸다. rereview 라벨로는 풀리지 않는다. 다른 리뷰로 대신하고 /approve 를 단다. 로그: $RUN_URL"
+              msg="자동 리뷰가 돌지 못했다. 이 PR이 리뷰 워크플로를 바꿔서, 기본 브랜치와 다르면 건너뛰는 세션 액션의 검증에 걸렸다. rereview 라벨로는 풀리지 않으니 다른 리뷰로 대신한다. 이 커밋에는 실패한 검사가 남아 /approve 로 병합되지 않는다. 지적을 반영한 새 커밋이 올라간 뒤 /approve 를 달거나, 새 커밋이 없으면 사람이 직접 병합한다. 로그: $RUN_URL"
             else
               msg="자동 리뷰가 돌지 못했다. 리뷰 워크플로가 기본 브랜치와 달라 세션 액션의 검증에 걸렸다. 이 PR은 그 파일을 바꾸지 않았으니, 기본 브랜치를 합쳐 push한 뒤 rereview 라벨을 단다. 로그: $RUN_URL"
             fi
