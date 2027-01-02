@@ -1,2 +1,2 @@
-POST https://nonosoju.duckdns.org/api/reload HTTP/1.1
+POST https://<your-api-host>/api/reload HTTP/1.1
 Content-Type: application/json
